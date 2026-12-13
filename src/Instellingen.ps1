@@ -43,20 +43,26 @@ $body=@"
  <TabItem Header="Programma's"><Border Style="{StaticResource Card}"><StackPanel>
   <TextBlock Text="Opstartvolgorde" Style="{StaticResource Section}"/>
   <TextBlock Text="Vul de lege rij in om een programma toe te voegen. Selecteer een rij en druk op Delete om die te verwijderen." Style="{StaticResource Hint}"/>
-  <DataGrid Name="Programs" Margin="0,14" Height="220" Background="White" RowHeaderWidth="18" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True" CanUserSortColumns="False"
+  <StackPanel><StackPanel.Resources>
+   <Style x:Key="CellText" TargetType="TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="6,0"/>
+    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    <Setter Property="ToolTip" Value="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+   </Style>
+  </StackPanel.Resources>
+  <DataGrid Name="Programs"  Margin="0,14" Height="220" Background="White" RowHeaderWidth="18" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True" CanUserSortColumns="False"
    CanUserReorderColumns="False" SelectionMode="Single" AlternatingRowBackground="#F6F6F6" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EEEEEE" BorderBrush="#DDDDDD" RowHeight="36" ColumnHeaderHeight="34">
    <DataGrid.Resources>
     <Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="#EEEEEE"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="6,0"/></Style>
     <Style TargetType="DataGridCell"><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Padding" Value="5,0"/></Style>
-    <Style TargetType="TextBlock"><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="5,0"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="ToolTip" Value="{Binding Text,RelativeSource={RelativeSource Self}}"/></Style>
    </DataGrid.Resources>
    <DataGrid.Columns>
-    <DataGridTextColumn Header="Naam" Binding="{Binding Name}" MinWidth="165" Width="2*"/>
-    <DataGridTextColumn Header="EXE-pad" Binding="{Binding Path}" MinWidth="200" Width="3*"/>
-    <DataGridTextColumn Header="Afhankelijk van" Binding="{Binding Dependencies}" MinWidth="150" Width="2*"/>
+    <DataGridTextColumn ElementStyle="{StaticResource CellText}" Header="Naam" Binding="{Binding Name}" MinWidth="190" Width="205"/>
+    <DataGridTextColumn ElementStyle="{StaticResource CellText}" Header="EXE-pad" Binding="{Binding Path}" MinWidth="205" Width="302"/>
+    <DataGridTextColumn ElementStyle="{StaticResource CellText}" Header="Afhankelijk van" Binding="{Binding Dependencies}" MinWidth="150" Width="160"/>
     <DataGridCheckBoxColumn Header="Actief" Binding="{Binding Enabled}" Width="64"/>
    </DataGrid.Columns>
-  </DataGrid>
+  </DataGrid></StackPanel>
   <StackPanel Orientation="Horizontal"><Button Name="Up" Content="Omhoog"/><Button Name="Down" Content="Omlaag"/></StackPanel>
   <TextBlock Text="Scheid namen van eerdere programma's met een puntkomma." Style="{StaticResource Hint}"/>
  </StackPanel></Border></TabItem>

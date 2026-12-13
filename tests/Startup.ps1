@@ -68,11 +68,21 @@ try{
  }
  if(Select-String -Path "$base\Opstart.log" -Pattern 'FATAAL|Startprobleem|Time-out na'){throw 'Startup error'}
  Write-Host 'Unlock first, concurrent Startup and duplicate Startup: three live test windows OK'
+ $c.TrayEnabled=$true
  $c.DonationEnabled=$true
  $c.MaxAppWait=8
  $c|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
- & cscript.exe //NoLogo "$app\TaskHost.vbs" Donation
- if($LASTEXITCODE -or !(Test-Path "$base\PWMTrial1.exe.closed") -or (Test-Path "$base\PWMTrial3.exe.closed")){throw 'Wrong donation dialog handling'}
+ $idsBefore=@(Get-Process PWMTrial1,PWMTrial2,PWMTrial3|Sort-Object Id|ForEach-Object Id)
+ & "$app\Tray.ps1" -Preview {
+  param($popup)
+  $action=$popup.Items|Where-Object Text -eq "Ontbrekende programma's starten"
+  if(!$action){throw 'Missing recovery command'}
+  $action.PerformClick()
+ }
+ Wait-Log '[Donation] Sluitopdracht donatiemelding uitgevoerd.'
+ $idsAfter=@(Get-Process PWMTrial1,PWMTrial2,PWMTrial3|Sort-Object Id|ForEach-Object Id)
+ if(($idsBefore -join ',') -ne ($idsAfter -join ',')){throw 'Tray recovery changed a running process'}
+ if(!(Test-Path "$base\PWMTrial1.exe.closed") -or (Test-Path "$base\PWMTrial3.exe.closed")){throw 'Wrong donation dialog handling'}
  $null=Get-Process PWMTrial1
  Write-Host 'Only the matching camera test dialog was closed'
 }finally{Get-Content "$base\Opstart.log" -ErrorAction SilentlyContinue}
