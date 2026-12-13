@@ -35,6 +35,7 @@ $c.CompanyName='Test'
 $c|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
 $hash=(Get-FileHash "$app\config.json").Hash
 & "$src\Installeren.ps1"
+$null=New-Item -ItemType Directory $backups -Force
 Assert ((Get-FileHash "$app\config.json").Hash -eq $hash) 'Installer changed config'
 Assert ((Get-ChildItem $base -Filter 'Legacy-*').Count -eq 1) 'No legacy backup'
 $ast=[Management.Automation.Language.Parser]::ParseFile("$base\UpdateWorker.ps1",[ref]$null,[ref]$null)
@@ -67,6 +68,7 @@ try{
  ApplyStage $stage '3.1.4' $c
  Assert ((VersionOf $app) -eq '3.1.4' -and (LoadConfig).UpdateMode -eq 'manual') 'Rollback failed'
  PauseTray
+ Remove-Item $ready -ErrorAction SilentlyContinue
  $id='20000101-000000-abcdef12'
  SaveJson $journal @{BackupId=$id;NewVersion=$v}
  [IO.Directory]::Move($app,(Join-Path $backups $id))
@@ -80,4 +82,5 @@ try{
  if(Test-Path "$base\Opstart.log"){Get-Content "$base\Opstart.log" -Tail 12}
  if(Test-Path $log){Get-Content $log -Tail 12}
  PauseTray
+ Remove-Item $ready -ErrorAction SilentlyContinue
 }
