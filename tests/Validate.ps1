@@ -21,10 +21,28 @@ $legacy=[pscustomobject]@{InitialWait=8;Apps=@([pscustomobject]@{Name='Test';Pat
 $merged=MergeConfig $legacy;Assert ($merged.InitialWait -eq 8 -and $merged.NetworkShares[0].Drive -eq 'Z:' -and $merged.UpdateChannel -eq 'stable') 'Configmigratie mislukt'
 # Exercise actual version and recovery helpers without invoking the updater's network or UI.
 $ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $Source 'Updater.ps1'),[ref]$null,[ref]$null)
-foreach($n in 'ParseVersion','SaveJson','RestorePending','MaintenanceAllowed'){$fn=$ast.Find({param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq $n},$true);Assert ($null -ne $fn) "Helper ontbreekt: $n";. ([scriptblock]::Create($fn.Extent.Text))}
+foreach($n in 'ParseVersion','SaveJson','RestorePending','MaintenanceAllowed','GetRelease'){$fn=$ast.Find({param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq $n},$true);Assert ($null -ne $fn) "Helper ontbreekt: $n";. ([scriptblock]::Create($fn.Extent.Text))}
 $a=ParseVersion '3.2.0-beta.2';$b=ParseVersion '3.2.0';Assert ($a.Core -eq $b.Core -and $a.Rank -lt $b.Rank) 'Versievergelijking onjuist'
 $next=ParseVersion '3.2.0-beta.3'
 Assert ($next.Core -eq $a.Core -and $a.Rank -lt $next.Rank -and $next.Rank -lt $b.Rank) 'Beta ordering failed'
+# Exercise the installed selection logic without network access or publishing a tag.
+& {
+ function Invoke-RestMethod($Uri,$Headers,$TimeoutSec){return $releases}
+ $settings=[pscustomobject]@{UpdateRepo='aranaformae/pasfoto-werkplek-manager';UpdateChannel='stable'}
+ $releases=@(
+  [pscustomobject]@{tag_name='v3.2.1-beta.1';draft=$false;prerelease=$true}
+  [pscustomobject]@{tag_name='v3.3.0';draft=$true;prerelease=$false}
+  [pscustomobject]@{tag_name='v3.2.2-beta.1';draft=$false;prerelease=$false}
+  [pscustomobject]@{tag_name='v3.2.0';draft=$false;prerelease=$true}
+ )
+ Assert ($null -eq (GetRelease $settings $next)) 'Stable selected an unpublished or beta release'
+ $releases[3].prerelease=$false
+ Assert ((GetRelease $settings $next).Version -eq '3.2.0') 'Stable upgrade from beta 3 failed'
+ Assert ($null -eq (GetRelease $settings $b)) 'Already installed version selected'
+ $settings.UpdateChannel='beta'
+ Assert ((GetRelease $settings $next).Version -eq '3.2.2-beta.1') 'Beta ordering failed'
+ Write-Host 'Channel selection with local release fixtures OK'
+}
 $tmp=Join-Path ([IO.Path]::GetTempPath()) ('PWM-test-'+[guid]::NewGuid().ToString('N'));$null=New-Item -ItemType Directory $tmp
 try{$base=$tmp;$app=Join-Path $base 'App';$backups=Join-Path $base 'Backups';$journal=Join-Path $base 'UpdateJournal.json';$pause=Join-Path $base 'UpdatePause.flag';$id='20260101-120000-abcdef12';$null=New-Item -ItemType Directory $app,(Join-Path $backups $id) -Force;Set-Content (Join-Path $app 'candidate.txt') 'new';Set-Content (Join-Path (Join-Path $backups $id) 'original.txt') 'old';function Log($s){Write-Host $s};SaveJson $journal @{BackupId=$id};RestorePending;Assert ((Test-Path (Join-Path $app 'original.txt')) -and !(Test-Path $journal)) 'Herstel na onderbroken update mislukt'}finally{Remove-Item $tmp -Recurse -Force}
 $rsa=[Security.Cryptography.RSACryptoServiceProvider]::new(2048,[Security.Cryptography.CspParameters]::new(24));$pub=[Security.Cryptography.RSACryptoServiceProvider]::new([Security.Cryptography.CspParameters]::new(24));try{$rsa.PersistKeyInCsp=$false;$pub.PersistKeyInCsp=$false;$pub.FromXmlString($rsa.ToXmlString($false));$msg=[Text.Encoding]::UTF8.GetBytes('manifest');$sig=$rsa.SignData($msg,'SHA256');Assert ($pub.VerifyData($msg,'SHA256',$sig)) 'Handtekening verificatie mislukt';$msg[0]=0;Assert (!$pub.VerifyData($msg,'SHA256',$sig)) 'Gewijzigd manifest geaccepteerd'}finally{$rsa.Dispose();$pub.Dispose()}

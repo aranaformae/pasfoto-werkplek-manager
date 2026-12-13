@@ -5,19 +5,19 @@ $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
 if(Test-Path $base){throw 'Existing installation'}
 $root=Split-Path $PSScriptRoot -Parent
 $version=(Get-Content "$root\src\version.json" -Raw|ConvertFrom-Json).version
-$previous='3.2.0-beta.2'
+$previous='3.2.0-beta.3'
 $zip=Join-Path $env:RUNNER_TEMP 'previous.zip'
 $src=Join-Path $env:RUNNER_TEMP 'previous'
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
 Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/aranaformae/pasfoto-werkplek-manager/releases/download/v$previous/PasfotoWerkplek-$previous.zip" -OutFile $zip -TimeoutSec 60
-if((Get-FileHash $zip).Hash -ne 'e90dd4a311472758f6eedcb4da121086f66e046af1b2743d64e9f60bdd1bba02'){throw 'Previous release mismatch'}
+if((Get-FileHash $zip).Hash -ne '9e3ba150c078aa66c9765fcf41bb177f71dfda33e290ff76e7e5cf4cae968d74'){throw 'Previous release mismatch'}
 Expand-Archive -LiteralPath $zip -DestinationPath $src
 Copy-Item "$root\release-public-key.xml" "$src\UpdatePublicKey.xml"
 $app=Join-Path $base 'App'
 $null=New-Item -ItemType Directory $app -Force
 $c=Get-Content "$src\defaults.json" -Raw|ConvertFrom-Json
 $c.UpdateMode='startup'
-$c.UpdateChannel='beta'
+$c.UpdateChannel=if($version -match '-beta[.]'){'beta'}else{'stable'}
 $c|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
 $hash=(Get-FileHash "$app\config.json").Hash
 try{
