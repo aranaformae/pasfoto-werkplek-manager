@@ -67,3 +67,16 @@ jobs:
           $argsList += @("dist/PasfotoWerkplek-$version.zip",'dist/manifest.json','dist/manifest.sig','dist/UpdatePublicKey.xml')
           & gh @argsList
           if ($LASTEXITCODE) { throw 'Publiceren mislukt' }
+  smoke:
+    needs: publish
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Public download from synthetic baseline
+        shell: powershell
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests/Published.ps1
