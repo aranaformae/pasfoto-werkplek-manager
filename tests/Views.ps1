@@ -62,30 +62,33 @@ for($index=0;$index -lt $fixture.Apps.Count;$index++){
 }
 # Exercise the real picker on this isolated runner. Only invoke buttons in
 # our own process, on a dialog carrying a fresh per-test title.
-Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase
-$references=@([Windows.Automation.AutomationElement].Assembly.Location,[Windows.Automation.ControlType].Assembly.Location,[Windows.DependencyObject].Assembly.Location)
-Add-Type -ReferencedAssemblies $references -TypeDefinition @'
+Add-Type -TypeDefinition @'
 using System;
 using System.Threading;
-using System.Windows.Automation;
+using System.Runtime.InteropServices;
 public static class PickerTrial {
- public static void Choose(string title, int pid, string buttonId) {
+ [DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string cls,string title);
+ [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+ [DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr dialog,int id);
+ [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr h);
+ [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h,uint msg,IntPtr w,IntPtr l);
+ public static void Choose(string title, uint pid, int id) {
   Thread worker=new Thread(delegate(){
-   for(int attempt=0;attempt<80;attempt++){
+   bool clicked=false;
+   for(int attempt=0;attempt<120;attempt++){
     Thread.Sleep(150);
-    try {
-     var dialog=AutomationElement.RootElement.FindFirst(TreeScope.Children,
-      new AndCondition(new PropertyCondition(AutomationElement.ProcessIdProperty,pid),
-                       new PropertyCondition(AutomationElement.NameProperty,title)));
-     if(dialog==null) continue;
-     var button=dialog.FindFirst(TreeScope.Descendants,
-      new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty,buttonId),
-                       new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button)));
-     if(button==null || !button.Current.IsEnabled)continue;
-     ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
-     return;
-    } catch(ElementNotAvailableException){} catch(InvalidOperationException){}
+    IntPtr dialog=FindWindow("#32770",title);
+    if(dialog==IntPtr.Zero){if(clicked)return; continue;}
+    uint owner;
+    GetWindowThreadProcessId(dialog,out owner);
+    if(owner!=pid || clicked)continue;
+    IntPtr button=GetDlgItem(dialog,id);
+    if(button==IntPtr.Zero || !IsWindowEnabled(button))continue;
+    Thread.Sleep(350);
+    clicked=PostMessage(dialog,0x111,(IntPtr)id,button);
    }
+   Console.Error.WriteLine("Timed out in fixture file dialog. ID="+id+", click posted="+clicked);
+   Environment.Exit(2);
   });
   worker.IsBackground=true;
   worker.Start();
@@ -106,8 +109,12 @@ $pickQueue.Enqueue($otherExe)
  if($picker.Filter -notlike '*exe*' -or !$picker.CheckFileExists -or $picker.Multiselect){throw 'Picker options'}
  $choice=$pickQueue.Dequeue()
  $picker.Title='PWM-file-'+[guid]::NewGuid().ToString('N')
- $buttonId=if($choice){'1'}else{'2'}
- if($choice){$picker.FileName=$choice}
+ $buttonId=if($choice){1}else{2}
+ if($choice){
+  $picker.InitialDirectory=[IO.Path]::GetDirectoryName($choice)
+  $picker.FileName=[IO.Path]::GetFileName($choice)
+ }
+ Write-Host "Testing native picker, button $buttonId"
  [PickerTrial]::Choose($picker.Title,$PID,$buttonId)
  if($picker.ShowDialog($f)){return $picker.FileName}
  if($choice){throw 'Unexpected cancellation'}
