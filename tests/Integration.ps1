@@ -28,7 +28,7 @@ try{
  $env:PWM_RELEASE_PRIVATE_KEY=$rsa.ToXmlString($true)
  & "$fixture\tools\Build-Release.ps1" -Repository $env:GITHUB_REPOSITORY -Tag "v$v"
 }finally{$rsa.Dispose();Remove-Item Env:PWM_RELEASE_PRIVATE_KEY -ErrorAction SilentlyContinue}
-Copy-Item "$fixture\dist\UpdatePublicKey.xml" $src
+Copy-Item "$root\release-public-key.xml" "$src\UpdatePublicKey.xml"
 $c=Get-Content "$src\defaults.json" -Raw|ConvertFrom-Json
 $c.UpdateMode='manual'
 $c.CompanyName='Test'
@@ -36,6 +36,8 @@ $c|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
 $hash=(Get-FileHash "$app\config.json").Hash
 & "$src\Installeren.ps1"
 $null=New-Item -ItemType Directory $backups -Force
+Assert ((Get-FileHash $keyfile).Hash -eq (Get-FileHash "$root\release-public-key.xml").Hash) 'Installed key mismatch'
+$keyfile="$fixture\dist\UpdatePublicKey.xml"
 Assert ((Get-FileHash "$app\config.json").Hash -eq $hash) 'Installer changed config'
 Assert ((Get-ChildItem $base -Filter 'Legacy-*').Count -eq 1) 'No legacy backup'
 $ast=[Management.Automation.Language.Parser]::ParseFile("$base\UpdateWorker.ps1",[ref]$null,[ref]$null)
@@ -49,6 +51,13 @@ try{
  $assets=Get-ChildItem "$fixture\dist" | Select-Object Name,@{n='size';e={$_.Length}}
  $rel=@{Version=$v;Release=@{tag_name="v$v";assets=$assets}}
  $work=New-Item -ItemType Directory "$base\Update-fixture"
+ $sigFile="$fixture\dist\manifest.sig"
+ $signature=[IO.File]::ReadAllBytes($sigFile)
+ $signature[0]=$signature[0] -bxor 1
+ [IO.File]::WriteAllBytes($sigFile,$signature)
+ try{StageRelease $c $rel $work.FullName;throw 'Accepted invalid signature'}catch{if($_.Exception.Message -notlike '*handtekening*'){throw}}
+ $signature[0]=$signature[0] -bxor 1
+ [IO.File]::WriteAllBytes($sigFile,$signature)
  $zip="$fixture\dist\PasfotoWerkplek-$v.zip"
  $data=[IO.File]::ReadAllBytes($zip)
  $data[0]=0

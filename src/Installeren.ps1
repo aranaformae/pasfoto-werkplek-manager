@@ -12,6 +12,7 @@ $dest=Join-Path $base 'App'
 if(Test-Path (Join-Path $base 'UpdateJournal.json')){throw 'Een eerdere update is nog niet hersteld. Meld opnieuw aan voordat u installeert.'}
 foreach($name in 'Local\PasfotoWerkplek-v31-startup','Local\PasfotoWerkplek-v31-tray','Local\PasfotoWerkplek-settings','Local\PasfotoWerkplek-updater'){try{$m=[Threading.Mutex]::OpenExisting($name)}catch [Threading.WaitHandleCannotBeOpenedException]{continue};try{try{$ok=$m.WaitOne(0)}catch [Threading.AbandonedMutexException]{$ok=$true};if(!$ok){throw 'Sluit de Werkplek Manager en wacht tot de opstartprocedure klaar is voordat u installeert.'};$m.ReleaseMutex()}finally{$m.Dispose()}}
 $keySource=Join-Path $PSScriptRoot 'UpdatePublicKey.xml';$keyDest=Join-Path $base 'UpdatePublicKey.xml'
+if((Test-Path $keySource) -and (Get-FileHash -LiteralPath $keySource -Algorithm SHA256).Hash -ne 'dff5b64676381c574550a8044a82c1826aaacd435db7b8c145a5d4bbc1600b5a'){throw 'Onbekende publieke sleutel in installatiebron.'}
 if((Test-Path $keySource) -and (Test-Path $keyDest) -and ((Get-FileHash $keySource).Hash -ne (Get-FileHash $keyDest).Hash)){throw 'De publieke sleutel verschilt van de eerder vertrouwde sleutel. Wijzig deze niet automatisch.'}
 if((Test-Path $dest) -and !(Test-Path (Join-Path $dest 'version.json'))){$legacy=Join-Path $base ('Legacy-v3.1-'+(Get-Date -Format yyyyMMdd-HHmmss));Copy-Item -LiteralPath $dest -Destination $legacy -Recurse;Write-Host "Vorige installatie geback-upt naar $legacy"}
 New-Item -ItemType Directory -Force -Path $dest|Out-Null
