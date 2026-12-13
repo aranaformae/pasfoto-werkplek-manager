@@ -1,0 +1,93 @@
+# Only disposable, generated fixtures on a hosted Windows runner.
+$ErrorActionPreference='Stop'
+if($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Hosted runner required'}
+$env:LOCALAPPDATA=Join-Path $env:RUNNER_TEMP ('Folders-'+[guid]::NewGuid().ToString('N'))
+$base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
+$app=Join-Path $base 'App'
+$null=New-Item -ItemType Directory $base -Force
+$root=Split-Path $PSScriptRoot -Parent
+Copy-Item "$root\src" $app -Recurse
+Copy-Item "$app\defaults.json" "$app\config.json"
+. "$app\Mapregels.ps1"
+$work=Join-Path $env:LOCALAPPDATA 'photos [1]'
+$outside=Join-Path $env:LOCALAPPDATA 'other'
+$sub=Join-Path $work 'nested'
+foreach($dir in $sub,$outside){[void][IO.Directory]::CreateDirectory($dir)}
+$null=New-Item -ItemType Junction -Path "$outside\link" -Target $base
+function Fixture($path,$age=31){
+ [IO.File]::WriteAllText($path,'fixture')
+ [IO.File]::SetLastWriteTimeUtc($path,[datetime]::UtcNow.AddDays(-$age))
+}
+Fixture "$work\old.JPG"
+Fixture "$work\young.jpg" 29
+Fixture "$work\old.txt"
+Fixture "$sub\a.png"
+Fixture "$sub\ab.png"
+Fixture "$work\readonly.jpg"
+Fixture "$work\locked.jpg"
+Fixture "$outside\safe.jpg"
+[IO.File]::SetAttributes("$work\readonly.jpg",[IO.FileAttributes]::ReadOnly)
+$seen=[PWMFolderFile]::Read("$work\old.JPG")
+if(!$seen){throw 'File inspection failed'}
+Fixture "$work\old.JPG" 32
+if($seen.DeleteIfUnchanged([datetime]::UtcNow.AddDays(-30))){throw 'Changed file removed'}
+function Reject([scriptblock]$action){
+ try{& $action}catch{return}
+ throw "Accepted unsafe input $action"
+}
+foreach($bad in $base,$app,"$outside\link","$work\..",'C:\','\\host\share','..\test',$env:SystemRoot){
+ Reject {Get-CheckedDirectory $bad}
+}
+foreach($age in '0','-1','1.5','36501'){Reject {New-FolderRule $work $age '*' $false $true}}
+foreach($mask in '','*.jpg;','..\*'){Reject {New-FolderRule $work 30 $mask $false $true}}
+$ruleFile="$base\Mapcontrole.json"
+function Click-Button($win,$name){
+ $win.FindName($name).RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+ if($win.FindName('Feedback').Visibility -eq 'Visible'){throw $win.FindName('Feedback').Text}
+}
+function Run-Worker {
+ & cscript.exe //NoLogo "$app\TaskHost.vbs" Cleanup
+ if($LASTEXITCODE){throw 'Cleanup host failed'}
+ $raw=Get-Content "$base\Mapcontrole-status.json" -Raw
+ if($raw -match 'photos|jpg|png'){throw 'Report contains paths'}
+ $raw|ConvertFrom-Json
+}
+$lock=[IO.File]::Open("$work\locked.jpg",'Open','ReadWrite','None')
+try{
+ & "$app\Mapcontrole.ps1" -Preview {
+  param($win)
+  $win.Show()
+  if($win.FindName('Enabled').IsChecked -or $win.FindName('Recursive').IsChecked){throw 'Unsafe defaults'}
+  $win.FindName('Folder').Text=$work
+  $win.FindName('Filters').Text='*.jpg;?.png'
+  Click-Button $win Check
+  if($win.Tag.Found -notin 1,2 -or $win.Tag.Errors -or ![IO.File]::Exists("$work\old.JPG")){throw "Preview failed $($win.Tag)"}
+  Click-Button $win Save
+  $win.Close()
+ }
+ $rule=Read-FolderRules $ruleFile
+ if(!$rule -or $rule.Enabled -or (Run-Worker).Active -or ![IO.File]::Exists("$work\old.JPG")){throw 'Disabled rule failed'}
+ Reject {Invoke-FolderRule $rule -Automatic}
+ $rule.Enabled=$true
+ Save-FolderRules $ruleFile @($rule)
+ $report=Run-Worker
+ if($report.Removed -ne 1 -or $report.Errors -or [IO.File]::Exists("$work\old.JPG") -or ![IO.File]::Exists("$sub\a.png")){throw "Direct selection $report"}
+ $rule.Recursive=$true
+ Save-FolderRules $ruleFile @($rule)
+ $report=Run-Worker
+ if($report.Removed -ne 1 -or $report.Errors -or [IO.File]::Exists("$sub\a.png")){throw "Recursive selection $report"}
+ foreach($keep in "$work\young.jpg","$work\old.txt","$work\readonly.jpg","$work\locked.jpg","$sub\ab.png","$outside\safe.jpg"){
+  if(![IO.File]::Exists($keep)){throw "Missing fixture $keep"}
+ }
+}finally{$lock.Dispose()}
+& "$app\Mapcontrole.ps1" -Preview {
+ param($win)
+ $win.Show()
+ Click-Button $win Disable
+ if((Read-FolderRules $ruleFile).Enabled){throw 'Pause failed'}
+ Click-Button $win Forget
+ if(@(Read-FolderRules $ruleFile).Count){throw 'Forget failed'}
+ $win.Close()
+}
+if((Get-FileHash "$app\defaults.json").Hash -ne (Get-FileHash "$app\config.json").Hash){throw 'Configuration changed'}
+Write-Output 'Folder preview, disabled rule, age, wildcards, recursion, changed, locked and protected files, pause and removal OK'

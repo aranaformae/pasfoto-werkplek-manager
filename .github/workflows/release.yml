@@ -23,6 +23,12 @@ jobs:
         shell: powershell
         timeout-minutes: 3
         run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests/Views.ps1
+      - name: Folder retention on disposable test files
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: powershell
+        timeout-minutes: 3
+        run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests/Folders.ps1
       - name: Unlock before Startup and duplicate Startup
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
@@ -87,7 +93,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Automatic tray update from published beta 4
+      - name: Automatic tray update from published beta 5
         shell: powershell
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}

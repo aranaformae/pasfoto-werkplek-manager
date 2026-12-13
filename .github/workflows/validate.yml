@@ -31,6 +31,12 @@ jobs:
           path: ${{ runner.temp }}/UiPreview/*.png
           retention-days: 2
           if-no-files-found: error
+      - name: Folder retention on disposable test files
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: powershell
+        timeout-minutes: 3
+        run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests/Folders.ps1
       - name: Unlock before Startup and duplicate Startup
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}

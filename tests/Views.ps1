@@ -174,9 +174,16 @@ Show-ManagerReport $fixture 'Werkplekstatus' @('OK  digiCamControl','OK  ID Phot
  Render-Page $dialog 'status'
  $dialog.Close()
 }
+& "$app\Mapcontrole.ps1" -Preview {
+ param($editor)
+ $editor.Show()
+ $editor.FindName('Folder').Text='C:\Voorbeeld\Uitvoer'
+ Render-Page $editor 'mapcontrole'
+ $editor.Close()
+}
 & "$app\Tray.ps1" -Preview {
  param($popup)
- if($popup.Items.Count -ne 18){throw 'Missing menu actions'}
+ if($popup.Items.Count -ne 19){throw 'Missing menu actions'}
  $popup.Show(20,20)
  $popup.Update()
  $bmp=[Drawing.Bitmap]::new($popup.Width,$popup.Height)
