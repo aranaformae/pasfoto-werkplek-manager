@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.2.0-beta.2
+
+- RSA-3072 via macOS, vaste publieke sleutel en onafhankelijke verificatie van de installatie-ZIP.
+- Veilige JSON-vervanging in PowerShell 5.1 en hercontrole van de instellingen vlak voor de wissel.
+- Expliciete pakketlijst, vastgelegde checkout-versie en verplichte Windows-integratieproef voor publicatie.
+- Test van de publieke download na publicatie met kunstmatige beginversie. Praktijkproef met twee releases op Windows 11 Pro staat open.
+
 ## 3.2.0-beta.1 — first candidate
 
 - Based on actual 3.1.4 source; ARSO, WPF startup, tray monitoring and local configuration retained.

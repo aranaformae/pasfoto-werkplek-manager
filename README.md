@@ -1,8 +1,10 @@
 # Pasfoto Werkplek Manager
 
-Windows 11 Pro / Windows PowerShell 5.1 werkplekbeheer voor digiCamControl, ID Photos Pro 8 en Phocs. Startprogramma's, ARSO-ontgrendeling, WPF, systeemvak, hardware- en opslagcontroles. De release 3.2.0-beta.1 is een testkandidaat, niet een productieverklaring.
+Windows 11 Pro / Windows PowerShell 5.1 werkplekbeheer voor digiCamControl, ID Photos Pro 8 en Phocs. Startprogramma's, ARSO-ontgrendeling, WPF, systeemvak, hardware- en opslagcontroles. De release 3.2.0-beta.2 is een testkandidaat, niet een productieverklaring.
 
 ## Installatie
+
+Controleer de SHA256 van de volledige installatie-ZIP vóór uitpakken via een apart vertrouwd kanaal. De beheerder maakt die ZIP met het onderstaande verificatiescript. Volg [LEESMIJ](src/LEESMIJ.txt) voor de upgrade vanaf 3.1.4, de eerste test met beta/startup en herstel. Importeer het registerbestand niet bij upgrade.
 
 Sluit de manager via het systeemvak; laat de pasfotoprogramma's open. Pak de installatie-ZIP uit en start `Installeren.bat` uit het normale gebruikersaccount. De bestaande configuratie blijft behouden; een oudere installatie zonder versiebestand krijgt een lokale Legacy-backup. ARSO/BitLocker worden niet gewijzigd door de updater. Voor nieuw gebruik staat een afzonderlijk ARSO-registerbestand in de package. Verwijder eventueel een oude batch-snelkoppeling uit de opstartmap.
 
@@ -18,18 +20,33 @@ Logboeken en status: `%LOCALAPPDATA%\PasfotoWerkplek\Update.log`, `UpdateHistory
 
 De openbare repository is `aranaformae/pasfoto-werkplek-manager`. De repo bevat geen werkelijke NAS-paden, lokale configuratie, logboeken of klantfoto's. De standaardhuisstijl is generiek; stel bedrijfsnaam en logo lokaal in. Er wordt bewust geen algemene softwarelicentie verleend; openbaar zichtbare broncode is niet hetzelfde als open-sourcesoftware.
 
-Eenmalig op een vertrouwde beheerpc, met GitHub CLI geauthenticeerd: `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/New-ReleaseKey.ps1`. Dit vraagt bevestiging en zet de private sleutel direct als GitHub Actions secret `PWM_RELEASE_PRIVATE_KEY`. Commit alleen de gemaakte `release-public-key.xml`, nooit de private sleutel. Beveilig je GitHub-account met MFA en bescherm main/tags; geef alleen vertrouwde maintainers schrijfrechten. Bewaar zo nodig offline een sleutelbackup via een eigen sleutelbeheerprocedure. Zonder signing secret én publieke sleutel faalt het releaseproces gesloten.
+De publieke RSA-3072 XML heeft SHA256 `dff5b64676381c574550a8044a82c1826aaacd435db7b8c145a5d4bbc1600b5a`. Vergelijk met de onafhankelijk bewaarde waarde. De privésleutel staat uitsluitend in het Actions-secret PWM_RELEASE_PRIVATE_KEY. Er is geen lokale back-up. Bij verlies is een nieuwe, handmatig vertrouwde sleutel vereist. De eenmalige hulpmiddelen `python3 -I tools/new_release_key.py` (macOS, cryptography en gh) en `tools/New-ReleaseKey.ps1` (Windows) weigeren bij een bestaande sleutel. Voer ze niet opnieuw uit. Bescherm schrijfrechten, workflows, main en tags en gebruik MFA. Een schrijver die workflows mag wijzigen kan het secret misbruiken.
 
-## Release maken
+## Architectuur en compatibiliteit
 
-1. Werk `src/version.json`, versieaanduidingen, en CHANGELOG bij.
-2. Push main; controleer de Validate-workflow.
-3. Maak en push een overeenkomende Git-tag, bijvoorbeeld `v3.2.0-beta.1`. De release-workflow voert validatie opnieuw uit, bouwt ZIP, genereert/ondertekent manifest en publiceert een prerelease. Een versie zonder beta-suffix wordt een stabiele release.
-4. Test de prerelease op Windows 11 Pro, met een testinstallatie en daadwerkelijke opvolgende beta-release. Pas na succesvolle test een stabiele tag maken.
+De drie taken voor Startup, Unlock en Tray starten Bootstrap.vbs. Die laat bij een lopend journaal eerst UpdateHost.vbs Recover uitvoeren. App/TaskHost.vbs start daarna de WPF-opstartprocedure of TrayHost.ps1 met WinForms. Beheer.ps1 levert gedeelde controles en vult ontbrekende instellingen aan. App/config.json blijft lokaal. De manager pauzeert alleen zijn eigen systeemvak.
 
-## Grenzen van de validatie
+Installeren.ps1 kopieert Bootstrap.vbs, UpdateHost.vbs en Updater.ps1 (als UpdateWorker.ps1) naar de bovenliggende map. Automatische updates vervangen uitsluitend App. Nieuwe workerlogica, andere taakdefinities, een ander vertrouwensanker of ander bootstrapgedrag vereisen handmatig onderhoud. Verhoog bootstrapProtocol bij incompatibele wijzigingen zodat bestaande workers het pakket weigeren. Een afwijkende sleutel vereist apart geautoriseerd sleutelbeheer.
 
-De tests voeren Windows PowerShell 5.1-parser, WPF-opbouw, een NotifyIcon-object, configuratiemigratie, versievergelijking en een lokaal hersteljournaalscenario uit. Zij testen niet een volledige ARSO-cold-boot, echte hardware, Windows-taakplanner, netwerkverbindingen of end-to-end update met een echte GitHub-release. Voer die handmatig uit op een testpc. De pipeline is beschikbaar; controleer de werkelijke status onder Actions. Er is geen Pester-suite of Authenticode-certificaat; de ondertekening betreft het release-manifest met RSA en SHA256. De huidige updater is een testimplementatie, geen gegarandeerd foutloos product.
+## Releaseprocedure
+
+1. Gebruik X.Y.Z-beta.N met oplopende numerieke N. X.Y.Z komt daarna. Werk src/version.json, de zichtbare versies en de documentatie bij. Controleer alle staged bestanden op lokale data en pas tools/package-files.txt bewust aan bij nieuwe bestanden.
+2. Push main zonder force. Controleer [Actions](https://github.com/aranaformae/pasfoto-werkplek-manager/actions) op dezelfde commit en controleer tags en releases inclusief concepten. Push alleen een nieuwe overeenkomende v-tag op de tip van main. De workflow herhaalt de Windows-tests en publiceert uitsluitend beta's. Bestaande releases blijven staan.
+3. De build tekent de exacte bytes van manifest.json (inclusief BOM) met RSA PKCS#1 v1.5 en SHA256. Het manifest bindt repository, versie, bestandsnaam, grootte en SHA256 van de update-ZIP. manifest.sig is binair. De scripts hebben geen Authenticode-handtekening.
+4. Controleer de [gepubliceerde release](https://github.com/aranaformae/pasfoto-werkplek-manager/releases) en voer in de gecontroleerde clone van die versie op de Mac uit met Python 3, cryptography en gh. Gebruik een nieuwe lege doelmap.
+
+```sh
+gh release download v3.2.0-beta.2 --dir dist/beta2
+python3 -I tools/verify_release.py dist/beta2
+```
+
+De beheerder controleert ook de publieke XML tegen de onafhankelijke vingerafdruk. Het script vergelijkt de bestanden met src (afgezien van regeleinden), voegt alleen UpdatePublicKey.xml toe en vergelijkt alle oorspronkelijke bestanden byte voor byte. De aparte .sha256 hoort bij de installatie-ZIP. Deel deze waarde via een vertrouwd kanaal. Het manifest geldt voor de ongewijzigde update-ZIP.
+
+## Testgrenzen
+
+Validate.ps1 controleert PowerShell 5.1, WPF/XAML, NotifyIcon, migratie, versies, RSA en herstel. Integration.ps1 gebruikt een wegwerprunner met een tijdelijke testsleutel, een lokale downloadvervanger, echte taakregistratie, mapwissels, systeemvak en herstel. Published.ps1 test na publicatie het downloaden vanaf GitHub en de geïnstalleerde worker met een kunstmatig verlaagde versie. Deze twee scripts zijn uitsluitend voor GitHub-hosted Windows-runners.
+
+Wacht op de bevestigde installatie op Windows 11 Pro vóór de opvolgende testbeta. Volg LEESMIJ voor de proef met twee echte versies en rollback. Controleer ook ARSO, focus, camera, printer, NAS, hardware, lokale huisstijl en de ongewijzigde proces-ID’s. Pas na geslaagde praktijkproeven mag de beta-beperking in de workflow via review worden aangepast voor stable.
 
 ### Lokale publicatiehulp
 
