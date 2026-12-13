@@ -12,7 +12,15 @@ public static class TestWindow {
  [System.STAThread] public static void Main(){
   var form=new Form(); form.Text="PWM CI";
   var timer=new Timer(); timer.Interval=90000;
-  timer.Tick+=delegate {form.Close();}; timer.Start(); Application.Run(form);
+  timer.Tick+=delegate {form.Close();}; timer.Start();
+  if (Application.ExecutablePath.EndsWith("PWMTrial1.exe") || Application.ExecutablePath.EndsWith("PWMTrial3.exe")){
+   var prompt=new Form(); prompt.Text="digiCamControl by Duka Istvan";
+   prompt.Controls.Add(new Label { Text="Open Source donation", AutoSize=true });
+   prompt.FormClosed+=delegate {System.IO.File.WriteAllText(Application.ExecutablePath+".closed","OK");};
+   var delay=new Timer(); delay.Interval=1500;
+   delay.Tick+=delegate {delay.Stop(); prompt.Show();}; delay.Start();
+  }
+  Application.Run(form);
  }
 }
 '@
@@ -60,4 +68,11 @@ try{
  }
  if(Select-String -Path "$base\Opstart.log" -Pattern 'FATAAL|Startprobleem|Time-out na'){throw 'Startup error'}
  Write-Host 'Unlock first, concurrent Startup and duplicate Startup: three live test windows OK'
+ $c.DonationEnabled=$true
+ $c.MaxAppWait=8
+ $c|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
+ & cscript.exe //NoLogo "$app\TaskHost.vbs" Donation
+ if($LASTEXITCODE -or !(Test-Path "$base\PWMTrial1.exe.closed") -or (Test-Path "$base\PWMTrial3.exe.closed")){throw 'Wrong donation dialog handling'}
+ $null=Get-Process PWMTrial1
+ Write-Host 'Only the matching camera test dialog was closed'
 }finally{Get-Content "$base\Opstart.log" -ErrorAction SilentlyContinue}

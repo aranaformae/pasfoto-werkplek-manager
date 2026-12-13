@@ -1,4 +1,4 @@
-﻿param([ValidateSet('Startup','Unlock')][string]$Mode='Startup')
+﻿param([ValidateSet('Startup','Unlock','Donation')][string]$Mode='Startup')
 $ErrorActionPreference='Stop'
 $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
 New-Item -ItemType Directory -Path $base -Force | Out-Null
@@ -51,6 +51,7 @@ function Unlocked {
 }
 function Proc($path){if(!$path){return};Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($path)) -ErrorAction SilentlyContinue | Where-Object {$_.SessionId -eq $sid}}
 function Popup {
+ $script:dialogClosed=$false
  if(-not $c.DonationEnabled){return 'OK'}
  if(-not (Unlocked)){return 'Deferred'}
  try{
@@ -62,7 +63,7 @@ function Popup {
  if($w.Current.ProcessId -notin $ids){continue}
  $names=@($w.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)|ForEach-Object {$_.Current.Name}) -join ' '
  $pat=$null
- if($names -match 'Open\s+Source' -and $names -match 'donat(e|ion)|PayPal' -and $w.TryGetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern,[ref]$pat)){$pat.Close();Log 'Sluitopdracht donatiemelding uitgevoerd.'}else{$unresolved=$true}
+ if($names -match 'Open\s+Source' -and $names -match 'donat(e|ion)|PayPal' -and $w.TryGetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern,[ref]$pat)){$pat.Close();$script:dialogClosed=$true;Log 'Sluitopdracht donatiemelding uitgevoerd.'}else{$unresolved=$true}
  }
  if($unresolved){return 'Unresolved'};return 'OK'
  }catch{Log "Donatiecontrole: $_";return 'Unresolved'}
@@ -76,8 +77,24 @@ function FocusPhotos {
  if($id -eq $a.Id){Set-Content -LiteralPath $marker -Value $token;Log ("$($c.FocusApp) op voorgrond.");return $true}}catch{Log "Focus: $_"}
  };return $false
 }
+if($Mode -eq 'Donation'){
+ if(!$c.DonationEnabled){return}
+ # The splash screen can precede the donation window. Do not steal focus.
+ $until=(Get-Date).AddSeconds([Math]::Max(5,[Math]::Min(30,[int]$c.MaxAppWait)))
+ do{
+  try{$free=$startupGate.WaitOne(0)}catch [Threading.AbandonedMutexException]{$free=$true}
+  if(!$free){return}
+  $startupGate.ReleaseMutex()
+  if(!(Unlocked)){Log 'Donatiecontrole uitgesteld tot ontgrendeling.';return}
+  $result=Popup
+  if($script:dialogClosed){return}
+  Start-Sleep -Milliseconds 500
+ }while((Get-Date) -lt $until)
+ Log 'Geen veilig herkenbare donatiemelding gevonden.'
+ return
+}
 if($Mode -eq 'Unlock'){
- if(DoneFocus){return}
+ if(DoneFocus){$null=Popup;return}
  $end=(Get-Date).AddSeconds($c.UnlockWait)
  do {
   # Startup performs the same popup and focus checks after launching the apps.
