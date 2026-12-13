@@ -1,4 +1,4 @@
-﻿PASFOTO WERKPLEK v3.2.0 - Windows 11 Pro
+﻿PASFOTO WERKPLEK v3.2.0-beta.4 - Windows 11 Pro
 1. Pak de ZIP volledig uit. Voer Installeren.bat uit als de normale pasfoto-gebruiker (niet als ander administratoraccount). Er worden drie interactieve taken geregistreerd. Als rechten dit blokkeren, configureer de taken in Taakplanner als dezelfde gebruiker.
 2. Verwijder de oude PasfotoOpstarten snelkoppeling uit shell:startup en eventuele oude taken. Test Start.vbs of de kopie in %LOCALAPPDATA%\PasfotoWerkplek\App.
 3. Optioneel: importeer ARSO-Beveiligd.reg met administratorrechten. Dit wijzigt machinebeleid, geen wachtwoord wordt door dit pakket opgeslagen. BitLocker moet actief en niet onderbroken zijn. Controleer manage-bde -status als administrator. Groepsbeleid kan de instelling overschrijven. Zie https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-windowslogon
@@ -26,7 +26,7 @@ HOTFIX v3.1.3: typografische apostroffen in Tray.ps1 en Instellingen.ps1 vervang
 
 HOTFIX v3.2.0-beta.1: alle drie geplande taken en normale launchers gebruiken wscript.exe en TaskHost.vbs. De PowerShell-child start verborgen (Run style 0); de taak wacht op de child en krijgt diens exitcode terug. De fallback en het instellingenmenu gebruiken dezelfde launcher. TrayDiagnose.bat en Installeren.bat blijven bewust zichtbaar. Sluit een oude manager eerst via het systeemvak, installeer vanuit het eigen gebruikersaccount en herstart Windows om oude processen op te ruimen. Controleer het systeemvak, logboek en acties van alle drie geplande taken. Windows Script Host moet toegestaan zijn. Configuratie en ARSO-beleid ongewijzigd. Niet op Windows getest.
 
-v3.2.0 - Software-updates
+v3.2.0-beta.4 - Software-updates
 =================================
 Updates via systeemvak > Software-updates.
 Geen automatische updates zonder lokaal vertrouwde UpdatePublicKey.xml in
@@ -35,7 +35,7 @@ Bestaande configuratie en ARSO blijven behouden. De updater wijzigt geen
 klantbestanden of pasfotoprogramma's. Zie README.md in het broncodepakket.
 
 EERSTE INSTALLATIE EN UPGRADE VANAF 3.1.4
-Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.0-installatie.zip -Algorithm SHA256
+Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.0-beta.4-installatie.zip -Algorithm SHA256
 Vergelijk met het apart ontvangen controlegetal. Controleer na uitpakken ook
 Get-FileHash .\UpdatePublicKey.xml -Algorithm SHA256
 Vertrouwde SHA256 van de publieke XML (vergelijk onafhankelijk met de beheerder)

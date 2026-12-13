@@ -1,35 +1,86 @@
-﻿$ErrorActionPreference='Stop'
-Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+﻿param([scriptblock]$Preview)
+$ErrorActionPreference='Stop'
 $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
 . (Join-Path $PSScriptRoot 'Beheer.ps1')
-$path=Join-Path $PSScriptRoot 'config.json';$c=MergeConfig (Get-Content -LiteralPath $path -Raw|ConvertFrom-Json)
-$f=New-Object Windows.Forms.Form;$f.Text='Pasfoto Werkplek | Updates';$f.Size='720,665';$f.StartPosition='CenterScreen';$f.AutoScroll=$true
-function Label($s,$y){$l=New-Object Windows.Forms.Label;$l.Text=$s;$l.SetBounds(18,$y,660,22);$f.Controls.Add($l)}
-function TextBox($s,$y){$t=New-Object Windows.Forms.TextBox;$t.Text=$s;$t.SetBounds(18,$y,650,25);$f.Controls.Add($t);return $t}
-function Combo($values,$value,$y){$t=New-Object Windows.Forms.ComboBox;$t.DropDownStyle='DropDownList';$t.SetBounds(18,$y,650,25);[void]$t.Items.AddRange([object[]]$values);$t.SelectedItem=$value;if($t.SelectedIndex -lt 0){$t.SelectedIndex=0};$f.Controls.Add($t);return $t}
-function Btn($s,$x,$y,$action){$b=New-Object Windows.Forms.Button;$b.Text=$s;$b.SetBounds($x,$y,155,32);$b.Add_Click($action);$f.Controls.Add($b)}
+. (Join-Path $PSScriptRoot 'ManagerUI.ps1')
+$path=Join-Path $PSScriptRoot 'config.json'
+$c=MergeConfig (Get-Content -LiteralPath $path -Raw|ConvertFrom-Json)
+$body=@'
+<Border Style="{StaticResource Card}" BorderBrush="#DA232C" BorderThickness="4,0,0,0"><StackPanel>
+ <TextBlock Name="Installed" FontSize="17" FontWeight="SemiBold"/>
+ <TextBlock Name="Status" Style="{StaticResource Hint}"/>
+ <WrapPanel Margin="0,10,0,0">
+  <Button Name="Check" Content="Controleren"/><Button Name="Apply" Content="Installeren"/>
+  <Button Name="History" Content="Updategeschiedenis"/><Button Name="Rollback" Content="Vorige versie"/>
+ </WrapPanel>
+</StackPanel></Border>
+<Border Style="{StaticResource Card}"><StackPanel>
+ <TextBlock Text="Automatische updates" Style="{StaticResource Section}"/>
+ <Grid>
+  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="18"/><ColumnDefinition/></Grid.ColumnDefinitions>
+  <StackPanel><TextBlock Text="Kanaal"/><ComboBox Name="Channel" SelectedValuePath="Tag">
+   <ComboBoxItem Tag="stable" Content="Stable · Alleen stabiele versies"/><ComboBoxItem Tag="beta" Content="Beta · Ook testversies"/>
+  </ComboBox>
+  <TextBlock Text="Controle-interval (1–168 uur)"/><TextBox Name="Interval"/></StackPanel>
+  <StackPanel Grid.Column="2"><TextBlock Text="Modus"/><ComboBox Name="Mode" SelectedValuePath="Tag">
+   <ComboBoxItem Tag="manual" Content="Manual · Handmatig"/>
+   <ComboBoxItem Tag="notify" Content="Notify · Alleen melden"/>
+   <ComboBoxItem Tag="idle" Content="Idle · Bij inactiviteit"/>
+   <ComboBoxItem Tag="startup" Content="Startup · Bij opstarten"/>
+  </ComboBox>
+  <TextBlock Text="Inactiviteit voor Idle (1–120 minuten)"/><TextBox Name="Idle"/></StackPanel>
+ </Grid>
+ <TextBlock Text="Onderhoudsvenster voor Idle (HH:mm-HH:mm, leeg voor elk tijdstip)"/>
+ <TextBox Name="WindowTime"/>
+ <CheckBox Name="Notify" Content="Windows-melding bij een nieuwe release"/>
+</StackPanel></Border>
+<Border Style="{StaticResource Card}"><StackPanel>
+ <TextBlock Text="GitHub-repository (eigenaar/project)"/>
+ <TextBox Name="Repo"/>
+ <TextBlock Name="KeyStatus" Style="{StaticResource Hint}"/>
+</StackPanel></Border>
+'@
+$actions='<Button Content="Annuleren" IsCancel="True"/><Button Name="Save" Content="Opslaan" Style="{StaticResource Primary}"/>'
+$f=New-ManagerWindow $c 'Software-updates' $body $actions 790 828
 $v=(Get-Content (Join-Path $PSScriptRoot 'version.json') -Raw|ConvertFrom-Json).version
-Label "Geinstalleerd: $v" 12
-$status=Join-Path $base 'UpdateStatus.json';$msg='Nog geen updatecontrole.';if(Test-Path $status){try{$msg=(Get-Content $status -Raw|ConvertFrom-Json).Message}catch{}}
-Label $msg 36
-Label 'GitHub-repository (owner/repo)' 66;$repo=TextBox $c.UpdateRepo 89
-Label 'Kanaal: stable of beta (beta bevat ook stable)' 120;$channel=Combo @('stable','beta') $c.UpdateChannel 143
-Label 'Modus: manual, notify, idle, startup' 174;$mode=Combo @('manual','notify','idle','startup') $c.UpdateMode 197
-Label 'Controle-interval in uren (1-168)' 228;$interval=TextBox $c.UpdateIntervalHours 251
-Label 'Minuten inactiviteit voor idle-modus (1-120)' 282;$idle=TextBox $c.UpdateIdleMinutes 305
-Label 'Onderhoudsvenster (HH:mm-HH:mm); leeg = geen tijdsbeperking' 336;$window=TextBox $(if($c.UpdateWindowStart){$c.UpdateWindowStart+'-'+$c.UpdateWindowEnd}else{''}) 359
-$notify=New-Object Windows.Forms.CheckBox;$notify.Text='Windows-melding bij nieuwe release';$notify.Checked=$c.UpdateNotify;$notify.SetBounds(18,391,650,26);$f.Controls.Add($notify)
-$key=Join-Path $base 'UpdatePublicKey.xml';Label $(if(Test-Path $key){'Vertrouwde publieke sleutel aanwezig.'}else{'Geen publieke sleutel: updates geblokkeerd.'}) 422
+$f.FindName('Installed').Text="Geïnstalleerd  ·  v$v"
+$status=Join-Path $base 'UpdateStatus.json'
+$msg='Nog geen updatecontrole.'
+if(Test-Path $status){try{$msg=(Get-Content $status -Raw|ConvertFrom-Json).Message}catch{$msg='Status niet beschikbaar.'}}
+$f.FindName('Status').Text=$msg
+$repo=$f.FindName('Repo')
+$repo.Text=$c.UpdateRepo
+$channel=$f.FindName('Channel')
+$channel.SelectedValue=$c.UpdateChannel
+$mode=$f.FindName('Mode')
+$mode.SelectedValue=$c.UpdateMode
+$interval=$f.FindName('Interval')
+$interval.Text=[string]$c.UpdateIntervalHours
+$idle=$f.FindName('Idle')
+$idle.Text=[string]$c.UpdateIdleMinutes
+$window=$f.FindName('WindowTime')
+if($c.UpdateWindowStart){$window.Text=$c.UpdateWindowStart+'-'+$c.UpdateWindowEnd}
+$notify=$f.FindName('Notify')
+$notify.IsChecked=$c.UpdateNotify
+$f.FindName('KeyStatus').Text=if(Test-Path "$base\UpdatePublicKey.xml"){'Publieke sleutel aanwezig. Handtekening en SHA256 worden gecontroleerd.'}else{'Geen publieke sleutel. Updates zijn geblokkeerd.'}
 function SaveUpdate {
+ if(!$channel.SelectedValue -or !$mode.SelectedValue){throw 'Kies een kanaal en een modus.'}
  if($repo.Text -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' -or $repo.Text -match '\.\.') {throw 'Ongeldige repository'}
  $h=0;$m=0;if(![int]::TryParse($interval.Text,[ref]$h) -or $h -lt 1 -or $h -gt 168){throw 'Interval: 1-168 uur'};if(![int]::TryParse($idle.Text,[ref]$m) -or $m -lt 1 -or $m -gt 120){throw 'Inactiviteit: 1-120 minuten'}
  $s='';$e='';if($window.Text){if($window.Text -notmatch '^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$'){throw 'Gebruik HH:mm-HH:mm'};$s=$window.Text.Substring(0,5);$e=$window.Text.Substring(6,5);if($s -eq $e){throw 'Begin en einde mogen niet gelijk zijn'}}
- $c=MergeConfig (Get-Content -LiteralPath $path -Raw|ConvertFrom-Json);$c.UpdateRepo=$repo.Text;$c.UpdateChannel=[string]$channel.SelectedItem;$c.UpdateMode=[string]$mode.SelectedItem;$c.UpdateIntervalHours=$h;$c.UpdateIdleMinutes=$m;$c.UpdateWindowStart=$s;$c.UpdateWindowEnd=$e;$c.UpdateNotify=$notify.Checked
+ $c=MergeConfig (Get-Content -LiteralPath $path -Raw|ConvertFrom-Json);$c.UpdateRepo=$repo.Text;$c.UpdateChannel=[string]$channel.SelectedValue;$c.UpdateMode=[string]$mode.SelectedValue;$c.UpdateIntervalHours=$h;$c.UpdateIdleMinutes=$m;$c.UpdateWindowStart=$s;$c.UpdateWindowEnd=$e;$c.UpdateNotify=$notify.IsChecked
  $tmp=$path+'.update.tmp';$c|ConvertTo-Json -Depth 20|Set-Content -LiteralPath $tmp -Encoding UTF8;[IO.File]::Replace($tmp,$path,[System.Management.Automation.Language.NullString]::Value)
 }
-function Go($m){try{SaveUpdate;$f.Close();Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $base 'UpdateHost.vbs')+'" '+$m)}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}}
-Btn 'Opslaan' 18 452 {try{SaveUpdate;$f.Close()}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}}
-Btn 'Controleren' 180 452 {Go 'Check'};Btn 'Installeren' 342 452 {Go 'Apply'};Btn 'Vorige versie' 504 452 {Go 'Rollback'}
-Btn 'Updategeschiedenis' 18 492 {Go 'History'}
-Label 'Digitale handtekening en SHA256 zijn verplicht; rollback is automatisch.' 540
-[void]$f.ShowDialog();$f.Dispose()
+function Go($m){
+ try{
+  SaveUpdate
+  Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $base 'UpdateHost.vbs')+'" '+$m)
+  $f.Close()
+ }catch{Show-ManagerError $f $_.Exception.Message}
+}
+$f.FindName('Save').Add_Click({try{SaveUpdate;$f.Close()}catch{Show-ManagerError $f $_.Exception.Message}})
+$f.FindName('Check').Add_Click({Go 'Check'})
+$f.FindName('Apply').Add_Click({Go 'Apply'})
+$f.FindName('History').Add_Click({Go 'History'})
+$f.FindName('Rollback').Add_Click({Go 'Rollback'})
+if($Preview){& $Preview $f}else{[void]$f.ShowDialog()}

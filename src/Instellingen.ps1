@@ -1,23 +1,172 @@
-﻿$ErrorActionPreference='Stop'
-Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+﻿param([scriptblock]$Preview)
+$ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Beheer.ps1')
-$path=Join-Path $PSScriptRoot 'config.json';$c=MergeConfig (Get-Content $path -Raw|ConvertFrom-Json)
-$f=New-Object Windows.Forms.Form;$f.Text='Pasfoto Werkplek | Instellingen';$f.Size='850,730';$f.StartPosition='CenterScreen';$f.AutoScroll=$true
-$tabs=New-Object Windows.Forms.TabControl;$tabs.SetBounds(12,12,810,610);$f.Controls.Add($tabs)
-function Tab($name){$t=New-Object Windows.Forms.TabPage;$t.Text=$name;$t.AutoScroll=$true;$tabs.TabPages.Add($t);return $t}
-function Label($parent,$text,$x,$y){$l=New-Object Windows.Forms.Label;$l.Text=$text;$l.SetBounds($x,$y,340,25);$parent.Controls.Add($l)}
-function Button($parent,$text,$x,$y,$action){$b=New-Object Windows.Forms.Button;$b.Text=$text;$b.SetBounds($x,$y,145,30);$parent.Controls.Add($b);$b.Add_Click($action)}
-$t=Tab 'Algemeen';$fields=@{};$y=15
-foreach($k in 'InitialWait','MaxAppWait','MinStable','RetryCount','MonitorSeconds','LogDays','LowGB','CriticalGB','LowPercent','CloseSeconds','UnlockWait'){Label $t $k 12 $y;$n=New-Object Windows.Forms.NumericUpDown;$n.Minimum=0;$n.Maximum=10000;$n.Value=[decimal]$c.$k;$n.SetBounds(370,$y,120,25);$t.Controls.Add($n);$fields[$k]=$n;$y+=31}
-foreach($k in 'DonationEnabled','TrayEnabled','AutoRecoverMissing'){$b=New-Object Windows.Forms.CheckBox;$b.Text=$k;$b.Checked=$c.$k;$b.SetBounds(12,$y,400,25);$t.Controls.Add($b);$fields[$k]=$b;$y+=30}
-Label $t 'Bedrijfsnaam (lokaal)' 12 $y;$company=New-Object Windows.Forms.TextBox;$company.Text=$c.CompanyName;$company.MaxLength=100;$company.SetBounds(12,($y+25),740,25);$t.Controls.Add($company);$y+=60
-Label $t 'Logo (PNG/JPG, volledig pad)' 12 $y;$logo=New-Object Windows.Forms.TextBox;$logo.Text=$c.LogoPath;$logo.SetBounds(12,($y+25),740,25);$t.Controls.Add($logo)
-$t=Tab 'Programma''s';$grid=New-Object Windows.Forms.DataGridView;$grid.SetBounds(10,10,770,475);$grid.AutoSizeColumnsMode='Fill';$grid.AllowUserToAddRows=$true;$grid.AllowUserToDeleteRows=$true;[void]$grid.Columns.Add('Name','Naam');[void]$grid.Columns.Add('Path','EXE-pad');[void]$grid.Columns.Add('Dependencies','Afhankelijk van (namen; gescheiden)');$col=New-Object Windows.Forms.DataGridViewCheckBoxColumn;$col.Name='Enabled';$col.HeaderText='Actief';[void]$grid.Columns.Add($col);foreach($a in $c.Apps){[void]$grid.Rows.Add($a.Name,$a.Path,($a.Dependencies -join ';'),[bool]$a.Enabled)};$t.Controls.Add($grid)
-function MoveRow($delta){if(!$grid.CurrentRow -or $grid.CurrentRow.IsNewRow){return};$i=$grid.CurrentRow.Index;$j=$i+$delta;if($j -lt 0 -or $j -ge ($grid.Rows.Count-1)){return};$grid.EndEdit();$vals=@($grid.Rows[$i].Cells|ForEach-Object Value);$grid.Rows.RemoveAt($i);$grid.Rows.Insert($j,[object[]]$vals);$grid.CurrentCell=$grid.Rows[$j].Cells[0]}
-Button $t 'Omhoog' 10 495 {MoveRow -1};Button $t 'Omlaag' 165 495 {MoveRow 1}
-$t=Tab 'Hardware en NAS';Label $t 'Camera/USB: naam of wildcard per regel' 10 10;$camera=New-Object Windows.Forms.TextBox;$camera.Multiline=$true;$camera.SetBounds(10,38,765,110);$camera.Text=$c.CameraPatterns -join "`r`n";$t.Controls.Add($camera)
-Label $t 'Printers: exacte Windows-naam per regel' 10 160;$printers=New-Object Windows.Forms.TextBox;$printers.Multiline=$true;$printers.SetBounds(10,188,765,110);$printers.Text=$c.Printers -join "`r`n";$t.Controls.Add($printers)
-Label $t 'NAS: U:|\\server\share per regel' 10 310;$shares=New-Object Windows.Forms.TextBox;$shares.Multiline=$true;$shares.SetBounds(10,338,765,110);$shares.Text=(@($c.NetworkShares|ForEach-Object {"$($_.Drive)|$($_.Path)"}) -join "`r`n");$t.Controls.Add($shares)
-Button $t 'USB-lijst tonen' 10 460 {[void][Windows.Forms.MessageBox]::Show((Get-PnpDevice -PresentOnly|Where-Object {$_.InstanceId -like 'USB*'}|Select-Object -ExpandProperty FriendlyName|Out-String),'USB-apparaten')};Button $t 'Printerlijst tonen' 165 460 {[void][Windows.Forms.MessageBox]::Show((Get-CimInstance Win32_Printer|Select-Object -ExpandProperty Name|Out-String),'Printers')}
-Button $f 'Opslaan' 12 635 {try{$grid.EndEdit();$apps=@(foreach($row in $grid.Rows){if($row.IsNewRow){continue};$name=[string]$row.Cells[0].Value;$exe=[string]$row.Cells[1].Value;if(!$name -or !$exe -or ![IO.Path]::IsPathRooted($exe)){throw 'Elke toepassing heeft een naam en absoluut EXE-pad nodig'};[pscustomobject]@{Name=$name;Path=$exe;Dependencies=@(([string]$row.Cells[2].Value -split ';')|ForEach-Object {$_.Trim()}|Where-Object {$_});Enabled=[bool]$row.Cells[3].Value}});if(!$apps.Count -or @($apps.Name|Sort-Object -Unique).Count -ne $apps.Count){throw 'Gebruik unieke namen en minimaal één programma'};$seen=@();foreach($a in $apps){if(!$a.Enabled){continue};foreach($dep in $a.Dependencies){if($dep -notin $seen){throw "Afhankelijkheid $dep moet eerder actief staan"}};$seen+=$a.Name};foreach($k in $fields.Keys){if($fields[$k] -is [Windows.Forms.CheckBox]){$c.$k=$fields[$k].Checked}else{$c.$k=[int]$fields[$k].Value}};if($c.MaxAppWait -lt 1 -or $c.MinStable -gt $c.MaxAppWait -or $c.CriticalGB -gt $c.LowGB -or $c.LowPercent -gt 100){throw 'Ongeldige grenswaarden'};$c.Apps=$apps;$c.CompanyName=$company.Text.Trim();if(!$c.CompanyName){$c.CompanyName='Pasfoto Werkplek'};$c.LogoPath=$logo.Text;$c.CameraPatterns=@($camera.Lines|Where-Object {$_});$c.Printers=@($printers.Lines|Where-Object {$_});$c.NetworkShares=@(foreach($line in $shares.Lines){if(!$line){continue};$parts=$line -split '\|',2;if($parts.Count -ne 2 -or $parts[0] -notmatch '^[A-Za-z]:$' -or $parts[1] -notmatch '^\\\\'){throw 'NAS-regel ongeldig'};[pscustomobject]@{Drive=$parts[0];Path=$parts[1]}});$tmp=$path+'.tmp';$c|ConvertTo-Json -Depth 10|Set-Content $tmp -Encoding UTF8;[IO.File]::Replace($tmp,$path,($path+'.bak'));[void][Windows.Forms.MessageBox]::Show('Opgeslagen. Opstartinstellingen gelden bij volgende start.');$f.Close()}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}}
-[void]$f.ShowDialog();$f.Dispose()
+. (Join-Path $PSScriptRoot 'ManagerUI.ps1')
+$path=Join-Path $PSScriptRoot 'config.json'
+$c=MergeConfig (Get-Content -LiteralPath $path -Raw|ConvertFrom-Json)
+$numbers=[ordered]@{
+ InitialWait='Wachttijd bij start (sec.)'
+ MaxAppWait='Wachten per programma (sec.)'
+ MinStable='Stabiele werking (sec.)'
+ RetryCount='Nieuwe startpogingen'
+ CloseSeconds='Scherm sluiten na (sec.)'
+ UnlockWait='Ontgrendeling (sec.)'
+ MonitorSeconds='Controle-interval (sec.)'
+ LogDays='Logboeken bewaren (dagen)'
+ LowGB='Waarschuwing onder (GB)'
+ CriticalGB='Kritiek onder (GB)'
+ LowPercent='Waarschuwing onder (%)'
+}
+$checks=[ordered]@{
+ DonationEnabled='Donatiemelding van digiCamControl sluiten'
+ TrayEnabled='Systeemvak inschakelen'
+ AutoRecoverMissing='Ontbrekende programma''s automatisch starten'
+}
+$rows=@(foreach($name in $numbers.Keys){
+ '<DockPanel Margin="0,1"><TextBox Name="'+$name+'" DockPanel.Dock="Right" Width="78" Margin="8,3,0,3" HorizontalContentAlignment="Right"/><TextBlock VerticalAlignment="Center" Text="'+$numbers[$name]+'"/></DockPanel>'
+})
+$body=@"
+<TabControl Name="Tabs" Background="Transparent" BorderThickness="0" Padding="0">
+ <TabItem Header="Algemeen"><StackPanel>
+  <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="Opstarten" Style="{StaticResource Section}"/>
+    $($rows[0..5] -join '')
+   </StackPanel></Border>
+   <Border Grid.Column="2" Style="{StaticResource Card}"><StackPanel><TextBlock Text="Bewaking en opslag" Style="{StaticResource Section}"/>
+    $($rows[6..10] -join '')
+   </StackPanel></Border>
+  </Grid>
+  <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="Gedrag" Style="{StaticResource Section}"/>
+   <CheckBox Name="DonationEnabled"/><CheckBox Name="TrayEnabled"/><CheckBox Name="AutoRecoverMissing"/>
+  </StackPanel></Border>
+ </StackPanel></TabItem>
+ <TabItem Header="Programma's"><Border Style="{StaticResource Card}"><StackPanel>
+  <TextBlock Text="Opstartvolgorde" Style="{StaticResource Section}"/>
+  <TextBlock Text="Vul de lege rij in om een programma toe te voegen. Selecteer een rij en druk op Delete om die te verwijderen." Style="{StaticResource Hint}"/>
+  <DataGrid Name="Programs" Margin="0,14" Height="295" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True" CanUserSortColumns="False"
+   CanUserReorderColumns="False" SelectionMode="Single" AlternatingRowBackground="#F6F6F6" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EEEEEE" BorderBrush="#DDDDDD" RowHeight="36" ColumnHeaderHeight="34">
+   <DataGrid.Columns>
+    <DataGridTextColumn Header="Naam" Binding="{Binding Name}" Width="2*"/>
+    <DataGridTextColumn Header="EXE-pad" Binding="{Binding Path}" Width="3*"/>
+    <DataGridTextColumn Header="Afhankelijk van" Binding="{Binding Dependencies}" Width="2*"/>
+    <DataGridCheckBoxColumn Header="Actief" Binding="{Binding Enabled}" Width="64"/>
+   </DataGrid.Columns>
+  </DataGrid>
+  <StackPanel Orientation="Horizontal"><Button Name="Up" Content="Omhoog"/><Button Name="Down" Content="Omlaag"/></StackPanel>
+  <TextBlock Text="Scheid namen van eerdere programma's met een puntkomma." Style="{StaticResource Hint}"/>
+ </StackPanel></Border></TabItem>
+ <TabItem Header="Hardware en NAS"><StackPanel>
+  <Border Style="{StaticResource Card}"><StackPanel>
+   <DockPanel><Button Name="USB" Content="USB-lijst tonen" DockPanel.Dock="Right"/><TextBlock Text="Camera en USB" Style="{StaticResource Section}"/></DockPanel>
+   <TextBlock Text="Eén apparaatnaam of zoekpatroon met * per regel."/>
+   <TextBox Name="Camera" AcceptsReturn="True" Height="64" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}"><StackPanel>
+   <DockPanel><Button Name="PrintList" Content="Printerlijst tonen" DockPanel.Dock="Right"/><TextBlock Text="Printers" Style="{StaticResource Section}"/></DockPanel>
+   <TextBlock Text="Eén exacte Windows-printernaam per regel."/>
+   <TextBox Name="Printers" AcceptsReturn="True" Height="64" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}"><StackPanel>
+   <TextBlock Text="Netwerkstations" Style="{StaticResource Section}"/>
+   <TextBlock Text="Eén koppeling per regel, bijvoorbeeld U:|\\server\share"/>
+   <TextBox Name="Shares" AcceptsReturn="True" Height="64" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+  </StackPanel></Border>
+ </StackPanel></TabItem>
+ <TabItem Header="Huisstijl"><Border Style="{StaticResource Card}"><StackPanel>
+  <TextBlock Text="Bedrijfsgegevens" Style="{StaticResource Section}"/>
+  <TextBlock Text="Bedrijfsnaam"/><TextBox Name="Company" MaxLength="100"/>
+  <TextBlock Text="Logo (PNG of JPG)"/><DockPanel><Button Name="Browse" DockPanel.Dock="Right" Content="Bladeren…" Margin="8,4,0,7"/><TextBox Name="LogoPath"/></DockPanel>
+  <TextBlock Style="{StaticResource Hint}" Text="Naam en logo blijven lokaal. De wijzigingen zijn zichtbaar wanneer je een venster opnieuw opent."/>
+ </StackPanel></Border></TabItem>
+</TabControl>
+"@
+$actions='<Button Content="Annuleren" IsCancel="True"/><Button Name="Save" Content="Opslaan" Style="{StaticResource Primary}"/>'
+$f=New-ManagerWindow $c 'Instellingen' $body $actions 888 790
+foreach($name in $numbers.Keys){$f.FindName($name).Text=[string]$c.$name}
+foreach($name in $checks.Keys){$f.FindName($name).Content=$checks[$name];$f.FindName($name).IsChecked=[bool]$c.$name}
+$f.FindName('Company').Text=$c.CompanyName
+$f.FindName('LogoPath').Text=$c.LogoPath
+$f.FindName('Camera').Text=$c.CameraPatterns -join [Environment]::NewLine
+$f.FindName('Printers').Text=$c.Printers -join [Environment]::NewLine
+$f.FindName('Shares').Text=(@($c.NetworkShares|ForEach-Object {"$($_.Drive)|$($_.Path)"}) -join [Environment]::NewLine)
+$grid=$f.FindName('Programs')
+$table=[Data.DataTable]::new()
+foreach($name in 'Name','Path','Dependencies'){[void]$table.Columns.Add($name,[string])}
+$enabled=$table.Columns.Add('Enabled',[bool])
+$enabled.DefaultValue=$true
+foreach($app in $c.Apps){[void]$table.Rows.Add($app.Name,$app.Path,($app.Dependencies -join ';'),[bool]$app.Enabled)}
+$grid.ItemsSource=$table.DefaultView
+function Commit-Program {
+ if(!$grid.CommitEdit([Windows.Controls.DataGridEditingUnit]::Cell,$true) -or !$grid.CommitEdit([Windows.Controls.DataGridEditingUnit]::Row,$true)){throw 'Controleer de gewijzigde rij.'}
+}
+function Move-Program($delta){
+ try{
+  Commit-Program
+  $i=$grid.SelectedIndex
+  $j=$i+$delta
+  if($i -lt 0 -or $i -ge $table.Rows.Count -or $j -lt 0 -or $j -ge $table.Rows.Count){return}
+  $copy=$table.Rows[$i].ItemArray
+  $table.Rows[$i].ItemArray=$table.Rows[$j].ItemArray
+  $table.Rows[$j].ItemArray=$copy
+  $grid.SelectedIndex=$j
+  $grid.ScrollIntoView($grid.SelectedItem)
+ }catch{Show-ManagerError $f $_.Exception.Message}
+}
+$f.FindName('Up').Add_Click({Move-Program -1})
+$f.FindName('Down').Add_Click({Move-Program 1})
+$f.FindName('Browse').Add_Click({
+ $picker=[Microsoft.Win32.OpenFileDialog]::new()
+ $picker.Filter='Afbeeldingen|*.png;*.jpg;*.jpeg'
+ if($picker.ShowDialog($f)){$f.FindName('LogoPath').Text=$picker.FileName}
+})
+$f.FindName('USB').Add_Click({
+ try{Show-ManagerReport $c 'USB-apparaten' @(Get-PnpDevice -PresentOnly|Where-Object {$_.InstanceId -like 'USB*'}|Select-Object -ExpandProperty FriendlyName)}catch{Show-ManagerError $f $_.Exception.Message}
+})
+$f.FindName('PrintList').Add_Click({
+ try{Show-ManagerReport $c 'Printers' @(Get-CimInstance Win32_Printer|Select-Object -ExpandProperty Name)}catch{Show-ManagerError $f $_.Exception.Message}
+})
+function Read-Lines($name){
+ $f.FindName($name).Text -split '\r?\n'|Where-Object {$_}
+}
+$f.FindName('Save').Add_Click({
+ try{
+  Commit-Program
+  $apps=@(foreach($row in $table.DefaultView){
+   $name=[string]$row['Name']
+   $exe=[string]$row['Path']
+   if(!$name -or !$exe -or ![IO.Path]::IsPathRooted($exe)){throw 'Elk programma heeft een naam en een volledig EXE-pad nodig.'}
+   $deps=@(([string]$row['Dependencies'] -split ';')|ForEach-Object {$_.Trim()}|Where-Object {$_})
+   [pscustomobject]@{Name=$name;Path=$exe;Dependencies=$deps;Enabled=[bool]$row['Enabled']}
+  })
+  if(!$apps.Count -or @($apps.Name|Sort-Object -Unique).Count -ne $apps.Count){throw 'Gebruik unieke namen en minimaal één programma.'}
+  $seen=@()
+  foreach($app in $apps){
+   if(!$app.Enabled){continue}
+   foreach($dep in $app.Dependencies){if($dep -notin $seen){throw "Afhankelijkheid $dep moet eerder actief staan."}}
+   $seen+=$app.Name
+  }
+  foreach($name in $numbers.Keys){
+   $value=0
+   if(![int]::TryParse($f.FindName($name).Text,[ref]$value) -or $value -lt 0 -or $value -gt 10000){throw "Vul bij '$($numbers[$name])' een geheel getal van 0 tot 10000 in."}
+   $c.$name=$value
+  }
+  foreach($name in $checks.Keys){$c.$name=[bool]$f.FindName($name).IsChecked}
+  if($c.MaxAppWait -lt 1 -or $c.MinStable -gt $c.MaxAppWait -or $c.CriticalGB -gt $c.LowGB -or $c.LowPercent -gt 100){throw 'Controleer de wachttijden en schijfgrenzen.'}
+  $c.Apps=$apps
+  $c.CompanyName=$f.FindName('Company').Text.Trim()
+  if(!$c.CompanyName){$c.CompanyName='Pasfoto Werkplek'}
+  $c.LogoPath=$f.FindName('LogoPath').Text
+  $c.CameraPatterns=@(Read-Lines 'Camera')
+  $c.Printers=@(Read-Lines 'Printers')
+  $c.NetworkShares=@(foreach($line in (Read-Lines 'Shares')){
+   $parts=$line -split '\|',2
+   if($parts.Count -ne 2 -or $parts[0] -notmatch '^[A-Za-z]:$' -or $parts[1] -notmatch '^\\\\'){throw 'NAS-regel ongeldig.'}
+   [pscustomobject]@{Drive=$parts[0];Path=$parts[1]}
+  })
+  $tmp=$path+'.tmp'
+  $c|ConvertTo-Json -Depth 20|Set-Content -LiteralPath $tmp -Encoding UTF8
+  [IO.File]::Replace($tmp,$path,($path+'.bak'))
+  $f.Close()
+ }catch{Show-ManagerError $f $_.Exception.Message}
+})
+if($Preview){& $Preview $f}else{[void]$f.ShowDialog()}

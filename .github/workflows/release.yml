@@ -17,6 +17,12 @@ jobs:
           persist-credentials: false
       - shell: powershell
         run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests/Validate.ps1
+      - name: Render manager views and exercise settings
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: powershell
+        timeout-minutes: 3
+        run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests/Views.ps1
       - name: Unlock before Startup and duplicate Startup
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}

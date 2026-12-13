@@ -1,4 +1,5 @@
-﻿$ErrorActionPreference='Stop'
+﻿param([scriptblock]$Preview)
+$ErrorActionPreference='Stop'
 $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
 New-Item -ItemType Directory -Path $base -Force | Out-Null
 $log=Join-Path $base 'Opstart.log'
@@ -16,35 +17,55 @@ try{
 function LoadConfig{$script:c=MergeConfig (Get-Content $config -Raw|ConvertFrom-Json)}
 LoadConfig
 if(-not $c.TrayEnabled){Log 'Systeemvak uitgeschakeld in config.json.';return}
+. (Join-Path $PSScriptRoot 'ManagerUI.ps1')
 $context=New-Object Windows.Forms.ApplicationContext
-$tray=New-Object Windows.Forms.NotifyIcon;$tray.Text='Pasfoto Werkplek v3.2.0';$tray.Icon=[Drawing.SystemIcons]::Information;$tray.Visible=$false
+$tray=New-Object Windows.Forms.NotifyIcon;$tray.Text='Pasfoto Werkplek v3.2.0-beta.4';$tray.Icon=[Drawing.SystemIcons]::Information;$tray.Visible=$false
 $menu=New-Object Windows.Forms.ContextMenuStrip;$tray.ContextMenuStrip=$menu
 $script:last=@();$script:previous='';$script:busy=$false;$script:lastCheck=Get-Date
-function AddTrayItem([string]$text,[scriptblock]$action){$it=$menu.Items.Add($text);$it.Add_Click($action)}
+Set-ManagerMenu $menu $c
+function AddTrayItem([int]$icon,[string]$text,[scriptblock]$action){
+ $it=$menu.Items.Add($text)
+ $it.Tag=[string][char]$icon
+ $it.AutoSize=$false
+ $it.Size=[Drawing.Size]::new(342,33)
+ $it.Add_Click($action)
+}
 function Scan {if($script:busy){return};$script:busy=$true;try{LoadConfig;RotateLogs;$script:last=@(CheckHealth);$bad=@($script:last|Where-Object {$_ -like 'WAARSCHUWING:*'});$tray.Icon=if($bad.Count){[Drawing.SystemIcons]::Warning}else{[Drawing.SystemIcons]::Information};$key=$bad -join "`n";if($key -and $key -ne $script:previous){$tray.ShowBalloonTip(5000,'Pasfoto Werkplek',($bad -join "`n"),[Windows.Forms.ToolTipIcon]::Warning);Log $key};$script:previous=$key;$script:lastCheck=Get-Date}catch{Log "Diagnose mislukt: $_"}finally{$script:busy=$false}}
-function ShowStatus {Scan;[void][Windows.Forms.MessageBox]::Show(($script:last -join "`r`n"),'Werkplekstatus')}
+function ShowStatus {Scan;Show-ManagerReport $c 'Werkplekstatus' $script:last}
 function CheckDonation {
  if($c.DonationEnabled){
   Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Donation')
  }
 }
 function StartMissing([switch]$Manual) {LoadConfig;$cameraStarted=$false;foreach($app in $c.Apps){if($app.Enabled -eq $false){continue};if(!(DependenciesReady $app)){continue};$p=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($app.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId);if(!$p.Count -and (Test-Path -LiteralPath $app.Path)){try{Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path $app.Path);if($app.Name -eq $c.CameraApp){$cameraStarted=$true};Log "Herstel: $($app.Name)"}catch{Log "Herstel mislukt: $_"}}};if($Manual -or $cameraStarted){CheckDonation}}
-function RestartApp {LoadConfig;$form=New-Object Windows.Forms.Form;$form.Text='Programma herstellen';$form.Size='440,160';$form.StartPosition='CenterScreen';$list=New-Object Windows.Forms.ComboBox;$list.DropDownStyle='DropDownList';$list.SetBounds(15,15,390,30);foreach($a in $c.Apps){[void]$list.Items.Add($a.Name)};if($list.Items.Count){$list.SelectedIndex=0};$form.Controls.Add($list);$b=New-Object Windows.Forms.Button;$b.Text='Herstarten';$b.SetBounds(15,60,150,30);$form.Controls.Add($b);$b.Add_Click({if($list.SelectedIndex -lt 0){return};$a=$c.Apps[$list.SelectedIndex];if([Windows.Forms.MessageBox]::Show('Sla eerst alle klantfoto''s op. Programma afsluiten en opnieuw starten?','Bevestigen','YesNo','Warning') -ne 'Yes'){return};try{$procs=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($a.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId);foreach($p in $procs){[void]$p.CloseMainWindow()};foreach($p in $procs){if(!$p.WaitForExit(5000)){throw 'Programma nog open. Sluit het handmatig; er wordt niets geforceerd.'}};if(!(DependenciesReady $a)){throw 'Afhankelijkheid ontbreekt'};Start-Process -FilePath $a.Path -WorkingDirectory (Split-Path $a.Path);$form.Close()}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}});[void]$form.ShowDialog();$form.Dispose()}
-AddTrayItem 'Werkplekstatus / diagnose' {ShowStatus}
-AddTrayItem 'Ontbrekende programma''s starten' {StartMissing -Manual;Scan}
-AddTrayItem 'Programma veilig herstarten...' {RestartApp;Scan}
-AddTrayItem 'NAS opnieuw verbinden' {LoadConfig;ReconnectShares;ShowStatus}
-AddTrayItem 'Camera, printer en USB controleren' {ShowStatus}
-AddTrayItem 'Instellingen...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Settings')}
-AddTrayItem 'Logboek openen' {if(Test-Path $log){Start-Process notepad.exe -ArgumentList ('"'+$log+'"')}}
-AddTrayItem 'Diagnostisch ZIP exporteren' {try{Scan;$save=New-Object Windows.Forms.SaveFileDialog;$save.Filter='ZIP (*.zip)|*.zip';$save.FileName='Pasfoto-diagnose.zip';if($save.ShowDialog() -eq 'OK'){$tmp=Join-Path $env:TEMP ([guid]::NewGuid().ToString());New-Item -ItemType Directory $tmp|Out-Null;try{$script:last|Set-Content (Join-Path $tmp 'Status.txt') -Encoding UTF8;if(Test-Path $log){Copy-Item $log $tmp};Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $save.FileName -Force}finally{Remove-Item $tmp -Recurse -Force}}}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}}
+function RestartApp {
+ LoadConfig
+ $form=New-ManagerWindow $c 'Programma herstellen' '<Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="Kies een programma en sla openstaande bestanden op."/><ComboBox Name="Program"/></StackPanel></Border>' '<Button Content="Annuleren" IsCancel="True"/><Button Name="Restart" Content="Herstarten" Style="{StaticResource Primary}"/>' 680 400
+ $list=$form.FindName('Program')
+ foreach($a in $c.Apps){[void]$list.Items.Add($a.Name)}
+ if($list.Items.Count){$list.SelectedIndex=0}
+ $b=$form.FindName('Restart')
+ $b.Add_Click({if($list.SelectedIndex -lt 0){return};$a=$c.Apps[$list.SelectedIndex];if([Windows.Forms.MessageBox]::Show('Sla eerst alle klantfoto''s op. Programma afsluiten en opnieuw starten?','Bevestigen','YesNo','Warning') -ne 'Yes'){return};try{$procs=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($a.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId);foreach($p in $procs){[void]$p.CloseMainWindow()};foreach($p in $procs){if(!$p.WaitForExit(5000)){throw 'Programma nog open. Sluit het handmatig; er wordt niets geforceerd.'}};if(!(DependenciesReady $a)){throw 'Afhankelijkheid ontbreekt'};Start-Process -FilePath $a.Path -WorkingDirectory (Split-Path $a.Path);$form.Close()}catch{Show-ManagerError $form $_.Exception.Message}});[void]$form.ShowDialog()}
+AddTrayItem 0xe9d9 'Werkplekstatus / diagnose' {ShowStatus}
+AddTrayItem 0xe768 'Ontbrekende programma''s starten' {StartMissing -Manual;Scan}
+AddTrayItem 0xe72c 'Programma veilig herstarten...' {RestartApp;Scan}
+AddTrayItem 0xe968 'NAS opnieuw verbinden' {LoadConfig;ReconnectShares;ShowStatus}
+AddTrayItem 0xe722 'Camera, printer en USB controleren' {ShowStatus}
+[void]$menu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
+AddTrayItem 0xe713 'Instellingen...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Settings')}
+AddTrayItem 0xe8a5 'Logboek openen' {if(Test-Path $log){Start-Process notepad.exe -ArgumentList ('"'+$log+'"')}}
+AddTrayItem 0xe74e 'Diagnostisch ZIP exporteren' {try{Scan;$save=New-Object Windows.Forms.SaveFileDialog;$save.Filter='ZIP (*.zip)|*.zip';$save.FileName='Pasfoto-diagnose.zip';if($save.ShowDialog() -eq 'OK'){$tmp=Join-Path $env:TEMP ([guid]::NewGuid().ToString());New-Item -ItemType Directory $tmp|Out-Null;try{$script:last|Set-Content (Join-Path $tmp 'Status.txt') -Encoding UTF8;if(Test-Path $log){Copy-Item $log $tmp};Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $save.FileName -Force}finally{Remove-Item $tmp -Recurse -Force}}}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}}
 function RunUpdate($mode){Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $base 'UpdateHost.vbs')+'" '+$mode)}
-AddTrayItem 'Software-updates...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $base 'Bootstrap.vbs')+'" Updates')}
-AddTrayItem 'Controleren op updates' {RunUpdate 'Check'}
-AddTrayItem 'Beschikbare update installeren' {RunUpdate 'Apply'}
-AddTrayItem 'Updategeschiedenis' {RunUpdate 'History'}
-AddTrayItem 'Vorige versie herstellen...' {RunUpdate 'Rollback'}
-AddTrayItem 'Werkplek Manager afsluiten' {$context.ExitThread()}
+[void]$menu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
+AddTrayItem 0xe895 'Software-updates...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $base 'Bootstrap.vbs')+'" Updates')}
+AddTrayItem 0xe721 'Controleren op updates' {RunUpdate 'Check'}
+AddTrayItem 0xe896 'Beschikbare update installeren' {RunUpdate 'Apply'}
+AddTrayItem 0xe81c 'Updategeschiedenis' {RunUpdate 'History'}
+AddTrayItem 0xe7a7 'Vorige versie herstellen...' {RunUpdate 'Rollback'}
+[void]$menu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
+AddTrayItem 0xe7e8 'Werkplek Manager afsluiten' {$context.ExitThread()}
+if($Preview){& $Preview $menu;return}
+$menu.Add_Opening({try{LoadConfig;$menu.Renderer.Company=$c.CompanyName}catch{Log "Menu: $_"}})
 $tray.Add_DoubleClick({ShowStatus})
 $timer=New-Object Windows.Forms.Timer
 $timer.Interval=5000
