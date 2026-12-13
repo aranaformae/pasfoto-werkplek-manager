@@ -17,7 +17,7 @@ function LoadConfig{$script:c=MergeConfig (Get-Content $config -Raw|ConvertFrom-
 LoadConfig
 if(-not $c.TrayEnabled){Log 'Systeemvak uitgeschakeld in config.json.';return}
 $context=New-Object Windows.Forms.ApplicationContext
-$tray=New-Object Windows.Forms.NotifyIcon;$tray.Text='Pasfoto Werkplek v3.2.0-beta.1';$tray.Icon=[Drawing.SystemIcons]::Information;$tray.Visible=$false
+$tray=New-Object Windows.Forms.NotifyIcon;$tray.Text='Pasfoto Werkplek v3.2.0-beta.2';$tray.Icon=[Drawing.SystemIcons]::Information;$tray.Visible=$false
 $menu=New-Object Windows.Forms.ContextMenuStrip;$tray.ContextMenuStrip=$menu
 $script:last=@();$script:previous='';$script:busy=$false;$script:lastCheck=Get-Date
 function AddTrayItem([string]$text,[scriptblock]$action){$it=$menu.Items.Add($text);$it.Add_Click($action)}
@@ -65,7 +65,7 @@ $timer.Add_Tick({
  }catch{Log "Timerfout: $_"}
 })
 $tray.Visible=$true
-try{$v=(Get-Content (Join-Path $PSScriptRoot 'version.json') -Raw|ConvertFrom-Json).version;$tmp=Join-Path $base ('TrayReady-'+$PID+'.tmp');@{Version=$v;Pid=$PID;Time=(Get-Date).ToString('o')}|ConvertTo-Json|Set-Content $tmp -Encoding UTF8;$rp=Join-Path $base 'TrayReady.json';if(Test-Path $rp){[IO.File]::Replace($tmp,$rp,$null)}else{[IO.File]::Move($tmp,$rp)}}catch{Log "Heartbeat: $_"}
+try{$v=(Get-Content (Join-Path $PSScriptRoot 'version.json') -Raw|ConvertFrom-Json).version;$tmp=Join-Path $base ('TrayReady-'+$PID+'.tmp');@{Version=$v;Pid=$PID;Time=(Get-Date).ToString('o')}|ConvertTo-Json|Set-Content $tmp -Encoding UTF8;$rp=Join-Path $base 'TrayReady.json';if(Test-Path $rp){[IO.File]::Replace($tmp,$rp,[System.Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($tmp,$rp)}}catch{Log "Heartbeat: $_"}
 Log 'NotifyIcon geregistreerd; controleer ook verborgen pictogrammen (^).'
 $timer.Start()
 Log 'Systeemvak message loop gestart.'

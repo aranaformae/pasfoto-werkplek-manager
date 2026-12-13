@@ -25,7 +25,7 @@ function SaveUpdate {
  $h=0;$m=0;if(![int]::TryParse($interval.Text,[ref]$h) -or $h -lt 1 -or $h -gt 168){throw 'Interval: 1-168 uur'};if(![int]::TryParse($idle.Text,[ref]$m) -or $m -lt 1 -or $m -gt 120){throw 'Inactiviteit: 1-120 minuten'}
  $s='';$e='';if($window.Text){if($window.Text -notmatch '^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$'){throw 'Gebruik HH:mm-HH:mm'};$s=$window.Text.Substring(0,5);$e=$window.Text.Substring(6,5);if($s -eq $e){throw 'Begin en einde mogen niet gelijk zijn'}}
  $c=MergeConfig (Get-Content -LiteralPath $path -Raw|ConvertFrom-Json);$c.UpdateRepo=$repo.Text;$c.UpdateChannel=[string]$channel.SelectedItem;$c.UpdateMode=[string]$mode.SelectedItem;$c.UpdateIntervalHours=$h;$c.UpdateIdleMinutes=$m;$c.UpdateWindowStart=$s;$c.UpdateWindowEnd=$e;$c.UpdateNotify=$notify.Checked
- $tmp=$path+'.update.tmp';$c|ConvertTo-Json -Depth 20|Set-Content -LiteralPath $tmp -Encoding UTF8;[IO.File]::Replace($tmp,$path,$null)
+ $tmp=$path+'.update.tmp';$c|ConvertTo-Json -Depth 20|Set-Content -LiteralPath $tmp -Encoding UTF8;[IO.File]::Replace($tmp,$path,[System.Management.Automation.Language.NullString]::Value)
 }
 function Go($m){try{SaveUpdate;$f.Close();Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $base 'UpdateHost.vbs')+'" '+$m)}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}}
 Btn 'Opslaan' 18 452 {try{SaveUpdate;$f.Close()}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}}

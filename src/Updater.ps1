@@ -8,7 +8,7 @@ $blocked=Join-Path $base 'UpdateBlocked.json';$keyfile=Join-Path $base 'UpdatePu
 $null=New-Item -ItemType Directory -Force $base,$backups
 Set-Location $base
 function Log([string]$message){Add-Content -LiteralPath $log -Value ('[{0}] {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'),$message) -Encoding UTF8}
-function SaveJson($path,$obj){$tmp=$path+'.'+[guid]::NewGuid().ToString('N')+'.tmp';$obj|ConvertTo-Json -Depth 20|Set-Content -LiteralPath $tmp -Encoding UTF8;if(Test-Path -LiteralPath $path){[IO.File]::Replace($tmp,$path,$null)}else{[IO.File]::Move($tmp,$path)}}
+function SaveJson($path,$obj){$tmp=$path+'.'+[guid]::NewGuid().ToString('N')+'.tmp';$obj|ConvertTo-Json -Depth 20|Set-Content -LiteralPath $tmp -Encoding UTF8;if(Test-Path -LiteralPath $path){[IO.File]::Replace($tmp,$path,[System.Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($tmp,$path)}}
 function Status($kind,$message,$version='',$notes=''){SaveJson $state ([ordered]@{Status=$kind;Message=$message;Version=$version;Notes=$notes;Checked=(Get-Date).ToString('o')});Log $message}
 function Notify($message){if($Mode -in 'Check','Apply','Rollback','History'){Add-Type -AssemblyName System.Windows.Forms;[void][Windows.Forms.MessageBox]::Show($message,'Pasfoto Werkplek - Updates')}}
 function ParseVersion([string]$v){if($v -notmatch '^v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$'){throw "Ongeldig versienummer: $v"};$beta=$Matches[4];[pscustomobject]@{Core=[version]::new([int]$Matches[1],[int]$Matches[2],[int]$Matches[3]);Rank=if($beta){[int]$beta}else{[int]::MaxValue};Text=$v.TrimStart('v')}}
@@ -38,7 +38,7 @@ public static class PWMIdle { [StructLayout(LayoutKind.Sequential)] struct Info 
 function MaintenanceAllowed($c){if(!$c.UpdateWindowStart -and !$c.UpdateWindowEnd){return $true};$s=[TimeSpan]::ParseExact($c.UpdateWindowStart,'hh\:mm',[Globalization.CultureInfo]::InvariantCulture);$e=[TimeSpan]::ParseExact($c.UpdateWindowEnd,'hh\:mm',[Globalization.CultureInfo]::InvariantCulture);$n=(Get-Date).TimeOfDay;if($s -eq $e){return $false};if($s -lt $e){return ($n -ge $s -and $n -lt $e)};return ($n -ge $s -or $n -lt $e)}
 function LoadConfig { $d=Get-Content -LiteralPath (Join-Path $app 'defaults.json') -Raw|ConvertFrom-Json;$c=Get-Content -LiteralPath (Join-Path $app 'config.json') -Raw|ConvertFrom-Json;foreach($p in $d.PSObject.Properties){if(!$c.PSObject.Properties[$p.Name]){$c|Add-Member NoteProperty $p.Name $p.Value}};return $c }
 function TestPackage($dir,$version){
- foreach($name in 'Pasfoto.ps1','Pasfoto.xaml','Tray.ps1','TrayHost.ps1','Beheer.ps1','Instellingen.ps1','TaskHost.vbs','Start.vbs','StartTray.vbs','TrayDiagnose.bat','Updater.ps1','defaults.json','version.json','Installeren.ps1','UpdateHost.vbs','Bootstrap.vbs','UpdateMenu.ps1'){if(!(Test-Path -LiteralPath (Join-Path $dir $name) -PathType Leaf)){throw "Bestand ontbreekt: $name"}}
+ foreach($name in 'LEESMIJ.txt','Installeren.bat','ARSO-Beveiligd.reg','Pasfoto.ps1','Pasfoto.xaml','Tray.ps1','TrayHost.ps1','Beheer.ps1','Instellingen.ps1','TaskHost.vbs','Start.vbs','StartTray.vbs','TrayDiagnose.bat','Updater.ps1','defaults.json','version.json','Installeren.ps1','UpdateHost.vbs','Bootstrap.vbs','UpdateMenu.ps1'){if(!(Test-Path -LiteralPath (Join-Path $dir $name) -PathType Leaf)){throw "Bestand ontbreekt: $name"}}
  if((VersionOf $dir) -ne $version){throw 'Versie van pakket klopt niet.'}
  if((Get-Content (Join-Path $dir 'version.json') -Raw|ConvertFrom-Json).bootstrapProtocol -ne 1){throw 'Nieuwe bootstrap vereist handmatige installatie.'}
  foreach($f in Get-ChildItem -LiteralPath $dir -Filter '*.ps1' -File){$t=$null;$e=$null;$null=[Management.Automation.Language.Parser]::ParseFile($f.FullName,[ref]$t,[ref]$e);if($e.Count){throw "PowerShell-syntaxfout: $($f.Name): $($e[0].Message)"}}
@@ -75,11 +75,15 @@ function StageRelease($c,$release,$dir){
  TestPackage $out $release.Version;return $out
 }
 function ApplyStage($stage,$version,$c){
- $startLock=$null;$settingsLock=$null;$swapped=$false;$paused=$false
+ $startLock=$null;$settingsLock=$null;$paused=$false
  try{
   if(!$c.TrayEnabled){throw 'Systeemvak moet actief zijn voor betrouwbare updatecontrole.'}
   $startLock=TryMutex 'Local\PasfotoWerkplek-v31-startup';if(!$startLock){throw 'Opstartprocedure actief; update uitgesteld.'}
   $settingsLock=TryMutex 'Local\PasfotoWerkplek-settings';if(!$settingsLock){throw 'Instellingenvenster geopend; update uitgesteld.'}
+  $latest=LoadConfig
+  foreach($field in 'UpdateRepo','UpdateChannel','UpdateMode','UpdateIdleMinutes','UpdateWindowStart','UpdateWindowEnd','TrayEnabled'){
+   if($latest.$field -cne $c.$field){throw 'Update-instellingen gewijzigd. Controleer opnieuw.'}
+  }
   if($Mode -in 'Auto','AutoStartup' -and $c.UpdateMode -eq 'idle' -and ((IdleSeconds) -lt ([int]$c.UpdateIdleMinutes*60) -or !(MaintenanceAllowed $c))){throw 'Werkplek niet meer inactief; update uitgesteld.'}
   $paused=$true;PauseTray
   # Copy the latest local settings after preventing concurrent changes.
@@ -95,7 +99,7 @@ function ApplyStage($stage,$version,$c){
   if($Mode -eq 'Rollback'){$saved=Get-Content (Join-Path $stage 'config.json') -Raw|ConvertFrom-Json;if($saved.PSObject.Properties['UpdateMode']){$saved.UpdateMode='manual'}else{$saved|Add-Member NoteProperty UpdateMode 'manual'};SaveJson (Join-Path $stage 'config.json') $saved}
   $oldVersion=VersionOf $app;$id=(Get-Date -Format yyyyMMdd-HHmmss)+'-'+[guid]::NewGuid().ToString('N').Substring(0,8)
   SaveJson $journal @{BackupId=$id;OldVersion=$oldVersion;NewVersion=$version}
-  [IO.Directory]::Move($app,(Join-Path $backups $id));[IO.Directory]::Move($stage,$app);$swapped=$true
+  [IO.Directory]::Move($app,(Join-Path $backups $id));[IO.Directory]::Move($stage,$app)
   ResumeTray;$paused=$false
   if(!(WaitTray $version)){throw 'Nieuw systeemvak heeft de start niet bevestigd.'}
   Remove-Item -LiteralPath $journal -Force
