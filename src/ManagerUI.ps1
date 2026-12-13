@@ -6,7 +6,7 @@ function New-ManagerWindow($settings,$title,$body,$actions,[int]$width=800,[int]
     [xml]$xml=@"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  WindowStartupLocation="CenterScreen" Background="#F4F4F4" FontFamily="Segoe UI" FontSize="14" Foreground="#242424"
- UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" MinWidth="380" MinHeight="320">
+ UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" MinWidth="640" MinHeight="320">
  <Window.Resources>
   <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
   <Style x:Key="Headline" TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="24"/><Setter Property="Margin" Value="0,0,0,14"/></Style>
@@ -48,7 +48,7 @@ function New-ManagerWindow($settings,$title,$body,$actions,[int]$width=800,[int]
    </ControlTemplate></Setter.Value></Setter>
   </Style>
  </Window.Resources>
- <Grid Name="Page">
+ <Grid Name="Page" Background="#F4F4F4">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <Border Background="#181818" BorderBrush="#DA232C" BorderThickness="0,0,0,5" Padding="26,14">
    <DockPanel>
@@ -60,7 +60,7 @@ function New-ManagerWindow($settings,$title,$body,$actions,[int]$width=800,[int]
     </StackPanel>
    </DockPanel>
   </Border>
-  <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="24,16,24,4">
+  <ScrollViewer Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,16,24,4">
    <StackPanel MinWidth="560"><TextBlock Name="Headline" Style="{StaticResource Headline}"/>$body</StackPanel>
   </ScrollViewer>
   <Border Grid.Row="2" Background="White" Padding="24,12,16,12" BorderBrush="#E1E1E1" BorderThickness="0,1,0,0">
@@ -76,6 +76,7 @@ function New-ManagerWindow($settings,$title,$body,$actions,[int]$width=800,[int]
     $reader=[System.Xml.XmlNodeReader]::new($xml)
     try{$win=[Windows.Markup.XamlReader]::Load($reader)}finally{$reader.Dispose()}
     $work=[Windows.SystemParameters]::WorkArea
+    if($work.Width -lt 640){$win.MinWidth=$work.Width;$win.FindName('Scroller').HorizontalScrollBarVisibility='Auto'}
     $win.Width=[Math]::Min([double]$width,$work.Width)
     $win.Height=[Math]::Min([double]$height,$work.Height)
     $win.Title="Pasfoto Werkplek | $title"

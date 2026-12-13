@@ -28,6 +28,7 @@ function AddTrayItem([int]$icon,[string]$text,[scriptblock]$action){
  $it.Tag=[string][char]$icon
  $it.AutoSize=$false
  $it.Size=[Drawing.Size]::new(342,33)
+ $it.Padding=[Windows.Forms.Padding]::new(16,0,20,0)
  $it.Add_Click($action)
 }
 function Scan {if($script:busy){return};$script:busy=$true;try{LoadConfig;RotateLogs;$script:last=@(CheckHealth);$bad=@($script:last|Where-Object {$_ -like 'WAARSCHUWING:*'});$tray.Icon=if($bad.Count){[Drawing.SystemIcons]::Warning}else{[Drawing.SystemIcons]::Information};$key=$bad -join "`n";if($key -and $key -ne $script:previous){$tray.ShowBalloonTip(5000,'Pasfoto Werkplek',($bad -join "`n"),[Windows.Forms.ToolTipIcon]::Warning);Log $key};$script:previous=$key;$script:lastCheck=Get-Date}catch{Log "Diagnose mislukt: $_"}finally{$script:busy=$false}}

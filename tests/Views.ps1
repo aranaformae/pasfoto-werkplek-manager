@@ -37,6 +37,7 @@ function Press-Button($dialog,$name){
  foreach($i in 0..3){
   $tabs.SelectedIndex=$i
   Render-Page $dialog "settings-$i"
+  if($i -eq 1 -and $dialog.FindName('Programs').Columns[1].ActualWidth -lt 195){throw 'EXE column collapsed'}
  }
  $tabs.SelectedIndex=1
  $grid=$dialog.FindName('Programs')
