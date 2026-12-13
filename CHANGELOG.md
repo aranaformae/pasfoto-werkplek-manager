@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.0 (in voorbereiding, nog niet gepubliceerd)
+
+- De beheerder bevestigde de update van bèta 2 naar bèta 3, rollback en terugkeer naar bèta 3 op Windows 11 Pro. De overige praktijkcontroles staan nog open.
+- Versieaanduidingen en instructies bijgewerkt. De functionaliteit, publieke sleutel, updater en het bootstrapprotocol blijven gelijk aan bèta 3.
+- Kanaalkeuze getest met lokale testgegevens. De proef met een gepubliceerde stabiele versie is pas mogelijk na vrijgave.
+
 ## 3.2.0-beta.3
 
 - Testrelease voor de automatische update vanaf de gepubliceerde bèta 2.

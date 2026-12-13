@@ -1,4 +1,4 @@
-﻿PASFOTO WERKPLEK v3.2.0-beta.3 - Windows 11 Pro
+﻿PASFOTO WERKPLEK v3.2.0 - Windows 11 Pro
 1. Pak de ZIP volledig uit. Voer Installeren.bat uit als de normale pasfoto-gebruiker (niet als ander administratoraccount). Er worden drie interactieve taken geregistreerd. Als rechten dit blokkeren, configureer de taken in Taakplanner als dezelfde gebruiker.
 2. Verwijder de oude PasfotoOpstarten snelkoppeling uit shell:startup en eventuele oude taken. Test Start.vbs of de kopie in %LOCALAPPDATA%\PasfotoWerkplek\App.
 3. Optioneel: importeer ARSO-Beveiligd.reg met administratorrechten. Dit wijzigt machinebeleid, geen wachtwoord wordt door dit pakket opgeslagen. BitLocker moet actief en niet onderbroken zijn. Controleer manage-bde -status als administrator. Groepsbeleid kan de instelling overschrijven. Zie https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-windowslogon
@@ -26,16 +26,16 @@ HOTFIX v3.1.3: typografische apostroffen in Tray.ps1 en Instellingen.ps1 vervang
 
 HOTFIX v3.2.0-beta.1: alle drie geplande taken en normale launchers gebruiken wscript.exe en TaskHost.vbs. De PowerShell-child start verborgen (Run style 0); de taak wacht op de child en krijgt diens exitcode terug. De fallback en het instellingenmenu gebruiken dezelfde launcher. TrayDiagnose.bat en Installeren.bat blijven bewust zichtbaar. Sluit een oude manager eerst via het systeemvak, installeer vanuit het eigen gebruikersaccount en herstart Windows om oude processen op te ruimen. Controleer het systeemvak, logboek en acties van alle drie geplande taken. Windows Script Host moet toegestaan zijn. Configuratie en ARSO-beleid ongewijzigd. Niet op Windows getest.
 
-v3.2.0-beta.3 - Software-updates
+v3.2.0 - Software-updates
 =================================
-Dit is een testversie. Updates via systeemvak > Software-updates.
+Updates via systeemvak > Software-updates.
 Geen automatische updates zonder lokaal vertrouwde UpdatePublicKey.xml in
 %LOCALAPPDATA%\PasfotoWerkplek. Stable is standaard. Beta voor testreleases.
 Bestaande configuratie en ARSO blijven behouden. De updater wijzigt geen
 klantbestanden of pasfotoprogramma's. Zie README.md in het broncodepakket.
 
 EERSTE INSTALLATIE EN UPGRADE VANAF 3.1.4
-Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.0-beta.3-installatie.zip -Algorithm SHA256
+Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.0-installatie.zip -Algorithm SHA256
 Vergelijk met het apart ontvangen controlegetal. Controleer na uitpakken ook
 Get-FileHash .\UpdatePublicKey.xml -Algorithm SHA256
 Vertrouwde SHA256 van de publieke XML (vergelijk onafhankelijk met de beheerder)
@@ -48,11 +48,13 @@ Behoud bestaande taken met dezelfde naam (installatie werkt die bij). Importeer
 het registerbestand niet bij upgrade. Configuratie en ARSO blijven lokaal.
 Controleer de drie taken, Opstart.log, TrayReady.json, logo en instellingen.
 
-AUTOMATISCHE TEST EN HERSTEL
-Stable is standaard. Kies Software-updates > beta > startup > Opslaan.
-Na publicatie van de volgende beta sluit je alleen de manager af en start je
-App\StartTray.vbs. Controleer UpdateStatus.json, UpdateHistory.log, Backups,
-TrayReady.json (versie en levende PID), configuratie en de drie programma-PID's.
+AUTOMATISCHE UPDATES EN HERSTEL
+Na een rollback blijft de modus manual actief. Kies voor normaal gebruik
+Software-updates > stable > idle > Opslaan. Na publicatie van 3.2.0 kan
+de geïnstalleerde bèta 3 direct bijwerken. Opnieuw installeren is overbodig.
+Gebruik Beschikbare update installeren voor direct bijwerken na publicatie.
+Controleer UpdateHistory.log, Backups, TrayReady.json, instellingen en de
+proces-ID's van de drie programma's. Beta is alleen bedoeld voor testversies.
 Vorige versie herstellen via het systeemvak vereist bevestiging en zet updates
 op manual. Controleer opnieuw versie en instellingen. Kies daarna stable en idle.
 Na stroomuitval herstelt Bootstrap.vbs bij de volgende aanmelding uit het journaal.
@@ -60,16 +62,3 @@ Verwijder dit journaal niet. Controleer Update.log bij fouten.
 Voor terugkeer naar 3.1.4 zonder versiebestand werkt het menu niet. Stop alleen
 de manager, bewaar de huidige map apart en herstel de volledige eigen kopie
 en taken van 3.1.4 of gebruik de oorspronkelijke installer met bewaarde config.
-
-Praktijktest van 3.2.0-beta.2 naar 3.2.0-beta.3
-
-Controleer eerst de geïnstalleerde versie via Software-updates. Bij bèta 3 is de
-update al uitgevoerd als je vanaf bèta 2 bent begonnen en niet handmatig hebt
-geïnstalleerd. Controleer UpdateHistory.log op de overgang en de melding OK.
-Bij bèta 2 kies je beta en startup, sla je op en sluit je alleen de manager
-via het systeemvak. Start %LOCALAPPDATA%\PasfotoWerkplek\App\StartTray.vbs.
-Laat de drie programma's open en vergelijk hun proces-ID's voor en na de update.
-Controleer ook de nieuwe versie in TrayReady.json en de oude versie in Backups.
-Na een geslaagde proef kun je via Vorige versie herstellen terug naar bèta 2.
-Controleer dan manual en installeer bèta 3 via Beschikbare update installeren.
-Zet daarna het kanaal terug op stable en de modus op idle.
