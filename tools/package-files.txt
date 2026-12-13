@@ -6,6 +6,8 @@ Installeren.ps1
 Instellingen.ps1
 LEESMIJ.txt
 ManagerUI.ps1
+Mapcontrole.ps1
+Mapregels.ps1
 Pasfoto.ps1
 Pasfoto.xaml
 Start.vbs

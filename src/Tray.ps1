@@ -54,6 +54,7 @@ AddTrayItem 0xe968 'NAS opnieuw verbinden' {LoadConfig;ReconnectShares;ShowStatu
 AddTrayItem 0xe722 'Camera, printer en USB controleren' {ShowStatus}
 [void]$menu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
 AddTrayItem 0xe713 'Instellingen...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Settings')}
+AddTrayItem 0xe8b7 'Mapcontrole...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Folders')}
 AddTrayItem 0xe8a5 'Logboek openen' {if(Test-Path $log){Start-Process notepad.exe -ArgumentList ('"'+$log+'"')}}
 AddTrayItem 0xe74e 'Diagnostisch ZIP exporteren' {try{Scan;$save=New-Object Windows.Forms.SaveFileDialog;$save.Filter='ZIP (*.zip)|*.zip';$save.FileName='Pasfoto-diagnose.zip';if($save.ShowDialog() -eq 'OK'){$tmp=Join-Path $env:TEMP ([guid]::NewGuid().ToString());New-Item -ItemType Directory $tmp|Out-Null;try{$script:last|Set-Content (Join-Path $tmp 'Status.txt') -Encoding UTF8;if(Test-Path $log){Copy-Item $log $tmp};Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $save.FileName -Force}finally{Remove-Item $tmp -Recurse -Force}}}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}}
 function RunUpdate($mode){Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $base 'UpdateHost.vbs')+'" '+$mode)}
@@ -71,6 +72,7 @@ $tray.Add_DoubleClick({ShowStatus})
 $timer=New-Object Windows.Forms.Timer
 $timer.Interval=5000
 $script:lastTick=Get-Date
+$script:nextCleanup=(Get-Date).AddMinutes(1)
 $script:lastUpdate=[datetime]::MinValue;$script:firstUpdate=$true;$script:updateNotice=''
 $script:lastCheck=[datetime]::MinValue
 function StartupBusy {
@@ -83,6 +85,16 @@ $timer.Add_Tick({
   $now=Get-Date;$gap=($now-$script:lastTick).TotalSeconds;$script:lastTick=$now
   if(StartupBusy){return}
   LoadConfig
+  if($now -ge $script:nextCleanup){
+   $script:nextCleanup=$now.AddMinutes(1)
+   $rulePath=Join-Path $base 'Mapcontrole.json'
+   if((Test-Path -LiteralPath $rulePath) -and !(Test-Path (Join-Path $base 'UpdateJournal.json'))){
+    $reportPath=Join-Path $base 'Mapcontrole-status.json'
+    if(!(Test-Path $reportPath) -or (Get-Item $reportPath).LastWriteTime -le $now.AddHours(-1) -or (Get-Item $rulePath).LastWriteTime -gt (Get-Item $reportPath).LastWriteTime){
+     Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Cleanup')
+    }
+   }
+  }
   $u=Join-Path $base 'UpdateStatus.json';$status=$null;if(Test-Path $u){try{$status=Get-Content $u -Raw|ConvertFrom-Json}catch{}}
   if($c.UpdateNotify -and $status -and $status.Status -eq 'Available' -and $status.Version -ne $script:updateNotice){$tray.ShowBalloonTip(5000,'Pasfoto Werkplek - Update',$status.Message,[Windows.Forms.ToolTipIcon]::Info);$script:updateNotice=$status.Version}
   $interval=[Math]::Max(1,[int]$c.UpdateIntervalHours)*3600;if($c.UpdateMode -eq 'idle' -and $status -and $status.Status -eq 'Available'){$interval=300}

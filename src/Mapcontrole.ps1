@@ -1,0 +1,176 @@
+﻿param([switch]$Automatic,[scriptblock]$Preview)
+$ErrorActionPreference='Stop'
+$base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
+$ruleFile=Join-Path $base 'Mapcontrole.json'
+$reportFile=Join-Path $base 'Mapcontrole-status.json'
+. (Join-Path $PSScriptRoot 'Mapregels.ps1')
+$rules=[Collections.ArrayList]::new()
+foreach($saved in (Read-FolderRules $ruleFile)){[void]$rules.Add($saved)}
+
+if($Automatic){
+ $totals=[ordered]@{Time=(Get-Date).ToString('yyyy-MM-dd HH:mm');Active=0;Found=0;Removed=0;Skipped=0;Errors=0}
+ foreach($saved in $rules){
+  if(!$saved.Enabled){continue}
+  $totals.Active++
+  try{
+   $run=Invoke-FolderRule $saved -Automatic
+   foreach($key in 'Found','Removed','Skipped','Errors'){$totals[$key]+=$run.$key}
+  }catch{$totals.Errors++}
+ }
+ $totals|ConvertTo-Json|Set-Content -LiteralPath $reportFile -Encoding UTF8
+ return
+}
+
+Add-Type -AssemblyName System.Windows.Forms
+. (Join-Path $PSScriptRoot 'Beheer.ps1')
+. (Join-Path $PSScriptRoot 'ManagerUI.ps1')
+$c=MergeConfig (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'config.json') -Raw|ConvertFrom-Json)
+$body=@'
+<Border Style="{StaticResource Card}"><StackPanel>
+ <DockPanel>
+  <Button Name="NewRule" DockPanel.Dock="Right" Content="Nieuwe map"/>
+  <TextBlock Text="Opgeslagen mappen" Style="{StaticResource Section}"/>
+ </DockPanel>
+ <ListBox Name="RuleList" MaxHeight="120" MinHeight="42" Margin="0,6" BorderBrush="#DDDDDD"/>
+ <TextBlock Name="LastRun" Style="{StaticResource Hint}"/>
+</StackPanel></Border>
+<Border Style="{StaticResource Card}"><StackPanel>
+ <TextBlock Name="EditTitle" Style="{StaticResource Section}"/>
+ <TextBlock Text="Lokale map of netwerkmap"/>
+ <DockPanel><Button Name="Browse" DockPanel.Dock="Right" Content="Bladeren…" Margin="8,4,0,7"/><TextBox Name="Folder"/></DockPanel>
+ <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="180"/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+  <StackPanel><TextBlock Text="Bewaartermijn (dagen)"/><TextBox Name="Days"/></StackPanel>
+  <StackPanel Grid.Column="2"><TextBlock Text="Bestandsfilters (bijvoorbeeld *.jpg;*.png of * voor alles)"/><TextBox Name="Filters"/></StackPanel>
+ </Grid>
+ <TextBlock Text="De laatste wijziging telt. Ook een pas gekopieerd bestand kan al oud genoeg zijn." Style="{StaticResource Hint}"/>
+ <CheckBox Name="Recursive" Content="Ook bestanden in submappen controleren"/>
+ <CheckBox Name="Enabled" Foreground="#AD1922" FontWeight="SemiBold" Content="Elk uur automatisch definitief verwijderen, zonder prullenbak"/>
+ <TextBlock Text="Alleen zolang het systeemvak draait. Een rollback herstelt geen bestanden." Style="{StaticResource Hint}"/>
+ <WrapPanel Margin="0,10,0,0"><Button Name="Check" Content="Proefcontrole"/><Button Name="Disable" Content="Pauzeren"/><Button Name="Forget" Content="Regel verwijderen"/></WrapPanel>
+</StackPanel></Border>
+'@
+$actions='<Button Content="Sluiten" IsCancel="True"/><Button Name="Save" Content="Regel opslaan" Style="{StaticResource Primary}"/>'
+$f=New-ManagerWindow $c 'Mapcontrole' $body $actions 825 845
+$list=$f.FindName('RuleList')
+$folder=$f.FindName('Folder')
+$days=$f.FindName('Days')
+$filters=$f.FindName('Filters')
+$recursive=$f.FindName('Recursive')
+$enabled=$f.FindName('Enabled')
+$feedback=$f.FindName('Feedback')
+$last='Nog geen automatische controle uitgevoerd.'
+if(Test-Path -LiteralPath $reportFile){
+ try{
+  $r=Get-Content -LiteralPath $reportFile -Raw|ConvertFrom-Json
+  $last="Laatste controle  ·  $($r.Time)  ·  $($r.Removed) verwijderd  ·  $($r.Skipped) overgeslagen  ·  $($r.Errors) fouten"
+ }catch{$last='Resultaat van laatste controle niet leesbaar.'}
+}
+$f.FindName('LastRun').Text=$last
+function Set-Editor {
+ $feedback.Visibility='Collapsed'
+ $i=$list.SelectedIndex
+ $f.FindName('Forget').IsEnabled=$i -ge 0
+ $f.FindName('Disable').IsEnabled=$i -ge 0 -and $rules[$i].Enabled
+ if($i -lt 0){
+  $f.FindName('EditTitle').Text='Nieuwe map'
+  $folder.Text=''
+  $days.Text='30'
+  $filters.Text='*.jpg;*.jpeg'
+  $recursive.IsChecked=$false
+  $enabled.IsChecked=$false
+ }else{
+  $entry=$rules[$i]
+  $f.FindName('EditTitle').Text='Mapregel bewerken'
+  $folder.Text=$entry.Path
+  $days.Text=[string]$entry.Days
+  $filters.Text=$entry.Filters
+  $recursive.IsChecked=$entry.Recursive
+  $enabled.IsChecked=$entry.Enabled
+ }
+}
+function Show-Rules([int]$index){
+ $list.Items.Clear()
+ foreach($entry in $rules){
+  $state=if($entry.Enabled){'Actief'}else{'Uit'}
+  $line=[Windows.Controls.TextBlock]::new()
+  $line.Text="$state   ·   $($entry.Days) dagen   ·   $($entry.Filters)   ·   $($entry.Path)"
+  $line.ToolTip=$line.Text
+  $line.Margin='4,3'
+  [void]$list.Items.Add($line)
+ }
+ $list.SelectedIndex=$index
+ Set-Editor
+}
+function Read-Editor {
+ New-FolderRule $folder.Text $days.Text $filters.Text ([bool]$recursive.IsChecked) ([bool]$enabled.IsChecked)
+}
+function Save-List($items,$index){
+ Save-FolderRules $ruleFile ($items.ToArray())
+ $rules.Clear()
+ $rules.AddRange($items)
+ Show-Rules $index
+}
+$list.Add_SelectionChanged({Set-Editor})
+$f.FindName('NewRule').Add_Click({$list.SelectedIndex=-1;Set-Editor;[void]$folder.Focus()})
+$f.FindName('Browse').Add_Click({
+ $picker=[Windows.Forms.FolderBrowserDialog]::new()
+ try{
+  $picker.Description='Kies een afzonderlijke werkmap'
+  $picker.ShowNewFolderButton=$false
+  if($folder.Text){$picker.SelectedPath=$folder.Text}
+  if($picker.ShowDialog() -eq 'OK'){$folder.Text=$picker.SelectedPath}
+ }finally{$picker.Dispose()}
+})
+$f.FindName('Check').Add_Click({
+ try{
+  $rule=Read-Editor
+  $scan=Invoke-FolderRule $rule
+  $lines=@("Geen bestanden verwijderd. Er voldoen $($scan.Found) bestanden aan de regel.",
+   "Overgeslagen: $($scan.Skipped)  ·  Fouten: $($scan.Errors)  ·  Maximaal 100 voorbeelden")
+  $lines+=@($scan.Sample)
+  if($Preview){$f.Tag=$scan}else{Show-ManagerReport $c 'Proefcontrole' $lines}
+ }catch{Show-ManagerError $f $_.Exception.Message}
+})
+$f.FindName('Save').Add_Click({
+ try{
+  $rule=Read-Editor
+  $i=$list.SelectedIndex
+  $items=$rules.Clone()
+  for($j=0;$j -lt $items.Count;$j++){
+   if($i -eq $j){continue}
+   $a=$items[$j].Path+'\'
+   $b=$rule.Path+'\'
+   if($a.StartsWith($b,[StringComparison]::OrdinalIgnoreCase) -or $b.StartsWith($a,[StringComparison]::OrdinalIgnoreCase)){throw 'Deze map overlapt een bestaande regel.'}
+  }
+  if($rule.Enabled){
+   $child=if($rule.Recursive){'Inclusief submappen'}else{'Zonder submappen'}
+   $question="Automatisch definitief verwijderen zonder prullenbak?"+[Environment]::NewLine+[Environment]::NewLine+
+    "$($rule.Path)"+[Environment]::NewLine+"$($rule.Filters)  ·  $child"+[Environment]::NewLine+
+    "Vanaf $($rule.Days) dagen sinds de laatste wijziging. Ook op netwerkstations. Dit kan niet ongedaan worden gemaakt."
+   if([Windows.MessageBox]::Show($f,$question,'Mapcontrole inschakelen','YesNo','Warning','No') -ne 'Yes'){return}
+  }
+  if($i -lt 0){$i=$items.Add($rule)}else{$items[$i]=$rule}
+  Save-List $items $i
+ }catch{Show-ManagerError $f $_.Exception.Message}
+})
+$f.FindName('Disable').Add_Click({
+ try{
+  $i=$list.SelectedIndex
+  if($i -lt 0){return}
+  $items=$rules.Clone()
+  $items[$i]=$items[$i].PSObject.Copy()
+  $items[$i].Enabled=$false
+  Save-List $items $i
+ }catch{Show-ManagerError $f $_.Exception.Message}
+})
+$f.FindName('Forget').Add_Click({
+ try{
+  $i=$list.SelectedIndex
+  if($i -lt 0){return}
+  $items=$rules.Clone()
+  $items.RemoveAt($i)
+  Save-List $items -1
+ }catch{Show-ManagerError $f $_.Exception.Message}
+})
+Show-Rules $(if($rules.Count){0}else{-1})
+if($Preview){& $Preview $f}else{[void]$f.ShowDialog()}
