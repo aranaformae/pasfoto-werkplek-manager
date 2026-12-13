@@ -1,4 +1,4 @@
-﻿param([scriptblock]$Preview)
+﻿param([scriptblock]$Preview,[scriptblock]$TestPicker)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Beheer.ps1')
 . (Join-Path $PSScriptRoot 'ManagerUI.ps1')
@@ -40,9 +40,12 @@ $body=@"
    <CheckBox Name="DonationEnabled"/><CheckBox Name="TrayEnabled"/><CheckBox Name="AutoRecoverMissing"/>
   </StackPanel></Border>
  </StackPanel></TabItem>
- <TabItem Header="Programma's"><Border Style="{StaticResource Card}"><StackPanel>
-  <TextBlock Text="Opstartvolgorde" Style="{StaticResource Section}"/>
-  <TextBlock Text="Vul de lege rij in om een programma toe te voegen. Selecteer een rij en druk op Delete om die te verwijderen." Style="{StaticResource Hint}"/>
+ <TabItem Header="Programma's"><StackPanel><Border Style="{StaticResource Card}"><StackPanel>
+  <DockPanel>
+   <Button Name="AddExe" Content="Programma toevoegen…" DockPanel.Dock="Right" Style="{StaticResource Primary}"/>
+   <TextBlock Text="Opstartvolgorde" Style="{StaticResource Section}" VerticalAlignment="Center"/>
+  </DockPanel>
+  <TextBlock Text="De lijst start van boven naar beneden. Dubbelklik om te wijzigen of selecteer een rij en druk op Delete om te verwijderen." Style="{StaticResource Hint}"/>
   <StackPanel><StackPanel.Resources>
    <Style x:Key="CellText" TargetType="TextBlock">
     <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="6,0"/>
@@ -50,22 +53,28 @@ $body=@"
     <Setter Property="ToolTip" Value="{Binding Text,RelativeSource={RelativeSource Self}}"/>
    </Style>
   </StackPanel.Resources>
-  <DataGrid Name="Programs"  Margin="0,14" Height="220" Background="White" RowHeaderWidth="18" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True" CanUserSortColumns="False"
+  <DataGrid Name="Programs"  Margin="0,14" Height="184" Background="White" RowHeaderWidth="18" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True" CanUserSortColumns="False"
    CanUserReorderColumns="False" SelectionMode="Single" AlternatingRowBackground="#F6F6F6" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EEEEEE" BorderBrush="#DDDDDD" RowHeight="36" ColumnHeaderHeight="34">
    <DataGrid.Resources>
     <Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="#EEEEEE"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="6,0"/></Style>
     <Style TargetType="DataGridCell"><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Padding" Value="5,0"/></Style>
    </DataGrid.Resources>
    <DataGrid.Columns>
-    <DataGridTextColumn ElementStyle="{StaticResource CellText}" Header="Naam" Binding="{Binding Name}" MinWidth="190" Width="205"/>
-    <DataGridTextColumn ElementStyle="{StaticResource CellText}" Header="EXE-pad" Binding="{Binding Path}" MinWidth="205" Width="302"/>
-    <DataGridTextColumn ElementStyle="{StaticResource CellText}" Header="Afhankelijk van" Binding="{Binding Dependencies}" MinWidth="150" Width="160"/>
+    <DataGridTextColumn ElementStyle="{StaticResource CellText}" Header="Naam" Binding="{Binding Name}" MinWidth="190" Width="245"/>
+    <DataGridTextColumn ElementStyle="{StaticResource CellText}" Header="EXE-pad" Binding="{Binding Path}" MinWidth="205" Width="425"/>
     <DataGridCheckBoxColumn Header="Actief" Binding="{Binding Enabled}" Width="64"/>
    </DataGrid.Columns>
   </DataGrid></StackPanel>
-  <StackPanel Orientation="Horizontal"><Button Name="Up" Content="Omhoog"/><Button Name="Down" Content="Omlaag"/></StackPanel>
-  <TextBlock Text="Scheid namen van eerdere programma's met een puntkomma." Style="{StaticResource Hint}"/>
- </StackPanel></Border></TabItem>
+  <WrapPanel>
+   <Button Name="Up" Content="Omhoog"/><Button Name="Down" Content="Omlaag"/>
+   <Button Name="ChangeExe" Content="EXE wijzigen…"/>
+  </WrapPanel>
+ </StackPanel></Border>
+ <Border Style="{StaticResource Card}"><StackPanel>
+  <TextBlock Name="RequiresTitle" Style="{StaticResource Section}"/>
+  <TextBlock Name="RequiresHint" TextWrapping="Wrap"/>
+  <WrapPanel Name="Requirements" Margin="0,6,0,0"/>
+ </StackPanel></Border></StackPanel></TabItem>
  <TabItem Header="Hardware en NAS"><StackPanel>
   <Border Style="{StaticResource Card}"><StackPanel>
    <DockPanel><Button Name="USB" Content="USB-lijst tonen" DockPanel.Dock="Right"/><TextBlock Text="Camera en USB" Style="{StaticResource Section}"/></DockPanel>
@@ -105,11 +114,104 @@ $table=[Data.DataTable]::new()
 foreach($name in 'Name','Path','Dependencies'){[void]$table.Columns.Add($name,[string])}
 $enabled=$table.Columns.Add('Enabled',[bool])
 $enabled.DefaultValue=$true
-foreach($app in $c.Apps){[void]$table.Rows.Add($app.Name,$app.Path,($app.Dependencies -join ';'),[bool]$app.Enabled)}
+foreach($app in $c.Apps){[void]$table.Rows.Add($app.Name,$app.Path,($app.Dependencies -join [Environment]::NewLine),[bool]$app.Enabled)}
 $grid.ItemsSource=$table.DefaultView
 function Commit-Program {
  if(!$grid.CommitEdit([Windows.Controls.DataGridEditingUnit]::Cell,$true) -or !$grid.CommitEdit([Windows.Controls.DataGridEditingUnit]::Row,$true)){throw 'Controleer de gewijzigde rij.'}
 }
+function Update-Requirements {
+ $panel=$f.FindName('Requirements')
+ $title=$f.FindName('RequiresTitle')
+ $hint=$f.FindName('RequiresHint')
+ $panel.Children.Clear()
+ $index=$grid.SelectedIndex
+ $valid=$index -ge 0 -and $index -lt $table.DefaultView.Count
+ $f.FindName('Up').IsEnabled=$valid -and $index -gt 0
+ $f.FindName('Down').IsEnabled=$valid -and $index -lt ($table.DefaultView.Count-1)
+ $f.FindName('ChangeExe').IsEnabled=$valid
+ if(!$valid){
+  $title.Text='Startvoorwaarden'
+  $hint.Text='Selecteer een programma om te kiezen wat er al moet draaien.'
+  return
+ }
+ $row=$table.DefaultView[$index]
+ $title.Text="Startvoorwaarden voor $($row['Name'])"
+ $hint.Text="Dit programma start alleen als alle aangevinkte programma's al draaien. Laat alles uit voor alleen de lijstvolgorde."
+ $selected=@(([string]$row['Dependencies'] -split '\r?\n')|Where-Object {$_})
+ $available=@(for($i=0;$i -lt $index;$i++){
+  $other=$table.DefaultView[$i]
+  if($other['Enabled'] -eq $true -and [string]$other['Name']){[string]$other['Name']}
+ })
+ # Keep invalidated choices visible after a move, rename or deletion.
+ $choices=@($available)+@($selected|Where-Object {$_ -notin $available})
+ if(!$choices.Count){$hint.Text='Er staat geen actief programma boven deze rij. Dit programma heeft geen startvoorwaarden.'}
+ foreach($option in ($choices|Select-Object -Unique)){
+  $check=[Windows.Controls.CheckBox]::new()
+  $check.Tag=$option
+  $check.IsChecked=$option -in $selected
+  $check.Margin='0,4,22,4'
+  $check.Content=$option
+  if($option -notin $available){
+   $check.Content="$option (niet actief of niet eerder in de lijst)"
+   $check.Foreground='#B51923'
+  }
+  $check.Add_Click({
+   $item=$grid.SelectedItem
+   if($item -isnot [Data.DataRowView]){return}
+   $names=@(foreach($box in $f.FindName('Requirements').Children){if($box.IsChecked){$box.Tag}})
+   $item['Dependencies']=$names -join [Environment]::NewLine
+  })
+  [void]$panel.Children.Add($check)
+ }
+}
+function Choose-Program([bool]$add){
+ try{
+  Commit-Program
+  $current=$grid.SelectedItem
+  if(!$add -and $current -isnot [Data.DataRowView]){return}
+  $picker=[Microsoft.Win32.OpenFileDialog]::new()
+  $picker.Title=if($add){'Programma toevoegen'}else{'Programmabestand wijzigen'}
+  $picker.Filter='Programma (*.exe)|*.exe'
+  $picker.CheckFileExists=$true
+  $picker.Multiselect=$false
+  $picker.RestoreDirectory=$true
+  if(!$add){
+   $oldPath=[string]$current['Path']
+   if($oldPath -and (Test-Path -LiteralPath $oldPath -PathType Leaf)){
+    $picker.InitialDirectory=[IO.Path]::GetDirectoryName($oldPath)
+   }
+  }
+  if($Preview -and $TestPicker){$file=& $TestPicker $picker}
+  elseif($picker.ShowDialog($f)){$file=$picker.FileName}
+  else{return}
+  if(!$file){return}
+  if([IO.Path]::GetExtension($file) -ine '.exe' -or !(Test-Path -LiteralPath $file -PathType Leaf)){throw 'Kies een bestaand .exe-bestand.'}
+  if($add){
+   $stem=[IO.Path]::GetFileNameWithoutExtension($file)
+   $label=$stem
+   $suffix=2
+   while($label -in @($table.DefaultView|ForEach-Object {$_['Name']})){
+    $label="$stem ($suffix)"
+    $suffix++
+   }
+   [void]$table.Rows.Add($label,$file,'',$true)
+   $grid.SelectedIndex=$table.DefaultView.Count-1
+  }else{
+   $current['Path']=$file
+   if(![string]$current['Name']){$current['Name']=[IO.Path]::GetFileNameWithoutExtension($file)}
+  }
+  $grid.ScrollIntoView($grid.SelectedItem)
+  Update-Requirements
+ }catch{Show-ManagerError $f $_.Exception.Message}
+}
+$f.FindName('AddExe').Add_Click({Choose-Program $true})
+$f.FindName('ChangeExe').Add_Click({Choose-Program $false})
+$grid.Add_SelectionChanged({Update-Requirements})
+$grid.Add_RowEditEnding({
+ [void]$grid.Dispatcher.BeginInvoke([Action]{Update-Requirements},[Windows.Threading.DispatcherPriority]::Background)
+})
+$grid.SelectedIndex=0
+Update-Requirements
 function Move-Program($delta){
  try{
   Commit-Program
@@ -121,6 +223,7 @@ function Move-Program($delta){
   $table.Rows[$j].ItemArray=$copy
   $grid.SelectedIndex=$j
   $grid.ScrollIntoView($grid.SelectedItem)
+  Update-Requirements
  }catch{Show-ManagerError $f $_.Exception.Message}
 }
 $f.FindName('Up').Add_Click({Move-Program -1})
@@ -146,14 +249,14 @@ $f.FindName('Save').Add_Click({
    $name=[string]$row['Name']
    $exe=[string]$row['Path']
    if(!$name -or !$exe -or ![IO.Path]::IsPathRooted($exe)){throw 'Elk programma heeft een naam en een volledig EXE-pad nodig.'}
-   $deps=@(([string]$row['Dependencies'] -split ';')|ForEach-Object {$_.Trim()}|Where-Object {$_})
+   $deps=@(([string]$row['Dependencies'] -split '\r?\n')|ForEach-Object {$_.Trim()}|Where-Object {$_})
    [pscustomobject]@{Name=$name;Path=$exe;Enabled=[bool]$row['Enabled'];Dependencies=$deps}
   })
   if(!$apps.Count -or @($apps.Name|Sort-Object -Unique).Count -ne $apps.Count){throw 'Gebruik unieke namen en minimaal één programma.'}
   $seen=@()
   foreach($app in $apps){
    if(!$app.Enabled){continue}
-   foreach($dep in $app.Dependencies){if($dep -notin $seen){throw "Afhankelijkheid $dep moet eerder actief staan."}}
+   foreach($dep in $app.Dependencies){if($dep -notin $seen){throw "Zet $dep actief boven $($app.Name) of verwijder het vinkje bij de startvoorwaarden van $($app.Name)."}}
    $seen+=$app.Name
   }
   foreach($name in $numbers.Keys){

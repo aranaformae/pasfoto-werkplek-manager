@@ -60,6 +60,49 @@ for($index=0;$index -lt $fixture.Apps.Count;$index++){
   if((ConvertTo-Json -InputObject $saved.Apps[$index].$field) -cne (ConvertTo-Json -InputObject $fixture.Apps[$index].$field)){throw "Program $index mismatch in $field"}
  }
 }
+# Feed a controlled result to the file picker. The EXE fixture must never run.
+$pickQueue=[Collections.Queue]::new()
+$dummy=Join-Path $env:LOCALAPPDATA 'Test app [1].exe'
+$otherExe=Join-Path $env:LOCALAPPDATA 'Andere.EXE'
+[IO.File]::WriteAllText($dummy,'dummy')
+[IO.File]::WriteAllText($otherExe,'dummy')
+$pickQueue.Enqueue('')
+$pickQueue.Enqueue($dummy)
+$pickQueue.Enqueue($otherExe)
+& "$app\Instellingen.ps1" -TestPicker {
+ param($picker)
+ if($picker.Filter -notlike '*exe*' -or !$picker.CheckFileExists -or $picker.Multiselect){throw 'Picker options'}
+ $pickQueue.Dequeue()
+} -Preview {
+ param($dialog)
+ $dialog.Show()
+ $dialog.FindName('Tabs').SelectedIndex=1
+ $grid=$dialog.FindName('Programs')
+ $grid.SelectedIndex=2
+ $panel=$dialog.FindName('Requirements')
+ if($panel.Children.Count -ne 2){throw 'Earlier program choices missing'}
+ Render-Page $dialog 'programs'
+ Press-Button $dialog 'AddExe'
+ if($grid.Items.Count -ne 4){throw 'Cancel changed list'}
+ Press-Button $dialog 'AddExe'
+ if($grid.SelectedIndex -ne 3 -or $grid.SelectedItem['Path'] -ne $dummy){throw ('Add EXE failed '+$dialog.FindName('Feedback').Text)}
+ if($panel.Children.Count -ne 3){throw 'New program choices failed'}
+ $box=$panel.Children[2]
+ $box.IsChecked=$true
+ $box.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+ Press-Button $dialog 'ChangeExe'
+ if($grid.SelectedItem['Name'] -ne 'Test app [1]' -or $grid.SelectedItem['Path'] -ne $otherExe -or !$panel.Children[2].IsChecked){throw 'EXE replacement changed name or requirements'}
+ Press-Button $dialog 'Up'
+ Press-Button $dialog 'Save'
+ if(!$dialog.IsVisible -or $dialog.FindName('Feedback').Text -notlike '*startvoorwaarden*'){throw 'Invalid order accepted'}
+ Press-Button $dialog 'Down'
+ Press-Button $dialog 'Save'
+ if($dialog.IsVisible){throw $dialog.FindName('Feedback').Text}
+}
+$roundTrip=Get-Content "$app\config.json" -Raw|ConvertFrom-Json
+if($roundTrip.Apps.Count -ne 4 -or $roundTrip.Apps[3].Dependencies.Count -ne 1 -or $roundTrip.Apps[3].Dependencies[0] -ne $fixture.Apps[2].Name -or $roundTrip.Apps[3].Path -ne $otherExe){throw 'EXE and dependencies did not persist'}
+$saved|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
+Write-Host 'Picker fixture, cancel, add, replace, dependency selection and ordering OK'
 & "$app\UpdateMenu.ps1" -Preview {
  param($dialog)
  $dialog.Show()
