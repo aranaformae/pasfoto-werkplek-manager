@@ -1,0 +1,18 @@
+# Local configuration, diagnostics and signing secrets must never be published.
+config.json
+config.json.*
+*.log
+*.pfx
+*.pem
+*private-key*
+UpdatePublicKey.xml
+UpdateStatus.json
+UpdateJournal.json
+TrayReady.json
+Backups/
+Failed-*/
+Update-*/
+dist/
+*.zip
+*.bak
+.env
