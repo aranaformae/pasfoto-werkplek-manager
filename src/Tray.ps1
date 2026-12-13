@@ -1,0 +1,75 @@
+﻿$ErrorActionPreference='Stop'
+$base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
+New-Item -ItemType Directory -Path $base -Force | Out-Null
+$log=Join-Path $base 'Opstart.log'
+$config=Join-Path $PSScriptRoot 'config.json'
+function Log($s){try{Add-Content -LiteralPath $log -Value ('[{0}] [Tray] {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'),$s)}catch{}}
+$mutex=$null;$owned=$false;$tray=$null;$menu=$null;$context=$null;$timer=$null
+try{
+ Log "Systeemvak start; PID=$PID; sessie=$((Get-Process -Id $PID).SessionId)"
+ $mutex=[Threading.Mutex]::new($false,'Local\PasfotoWerkplek-v31-tray')
+ try{$owned=$mutex.WaitOne(0)}catch [Threading.AbandonedMutexException]{$owned=$true}
+ if(!$owned){Log 'Systeemvakmanager is al actief.';return}
+ if(Test-Path (Join-Path $base 'UpdatePause.flag')){Log 'Update bezig; systeemvak wacht.';return}
+ Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+ . (Join-Path $PSScriptRoot 'Beheer.ps1')
+function LoadConfig{$script:c=MergeConfig (Get-Content $config -Raw|ConvertFrom-Json)}
+LoadConfig
+if(-not $c.TrayEnabled){Log 'Systeemvak uitgeschakeld in config.json.';return}
+$context=New-Object Windows.Forms.ApplicationContext
+$tray=New-Object Windows.Forms.NotifyIcon;$tray.Text='Pasfoto Werkplek v3.2.0-beta.1';$tray.Icon=[Drawing.SystemIcons]::Information;$tray.Visible=$false
+$menu=New-Object Windows.Forms.ContextMenuStrip;$tray.ContextMenuStrip=$menu
+$script:last=@();$script:previous='';$script:busy=$false;$script:lastCheck=Get-Date
+function AddTrayItem([string]$text,[scriptblock]$action){$it=$menu.Items.Add($text);$it.Add_Click($action)}
+function Scan {if($script:busy){return};$script:busy=$true;try{LoadConfig;RotateLogs;$script:last=@(CheckHealth);$bad=@($script:last|Where-Object {$_ -like 'WAARSCHUWING:*'});$tray.Icon=if($bad.Count){[Drawing.SystemIcons]::Warning}else{[Drawing.SystemIcons]::Information};$key=$bad -join "`n";if($key -and $key -ne $script:previous){$tray.ShowBalloonTip(5000,'Pasfoto Werkplek',($bad -join "`n"),[Windows.Forms.ToolTipIcon]::Warning);Log $key};$script:previous=$key;$script:lastCheck=Get-Date}catch{Log "Diagnose mislukt: $_"}finally{$script:busy=$false}}
+function ShowStatus {Scan;[void][Windows.Forms.MessageBox]::Show(($script:last -join "`r`n"),'Werkplekstatus')}
+function StartMissing {LoadConfig;foreach($app in $c.Apps){if($app.Enabled -eq $false){continue};if(!(DependenciesReady $app)){continue};$p=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($app.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId);if(!$p.Count -and (Test-Path -LiteralPath $app.Path)){try{Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path $app.Path);Log "Herstel: $($app.Name)"}catch{Log "Herstel mislukt: $_"}}}}
+function RestartApp {LoadConfig;$form=New-Object Windows.Forms.Form;$form.Text='Programma herstellen';$form.Size='440,160';$form.StartPosition='CenterScreen';$list=New-Object Windows.Forms.ComboBox;$list.DropDownStyle='DropDownList';$list.SetBounds(15,15,390,30);foreach($a in $c.Apps){[void]$list.Items.Add($a.Name)};if($list.Items.Count){$list.SelectedIndex=0};$form.Controls.Add($list);$b=New-Object Windows.Forms.Button;$b.Text='Herstarten';$b.SetBounds(15,60,150,30);$form.Controls.Add($b);$b.Add_Click({if($list.SelectedIndex -lt 0){return};$a=$c.Apps[$list.SelectedIndex];if([Windows.Forms.MessageBox]::Show('Sla eerst alle klantfoto''s op. Programma afsluiten en opnieuw starten?','Bevestigen','YesNo','Warning') -ne 'Yes'){return};try{$procs=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($a.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId);foreach($p in $procs){[void]$p.CloseMainWindow()};foreach($p in $procs){if(!$p.WaitForExit(5000)){throw 'Programma nog open. Sluit het handmatig; er wordt niets geforceerd.'}};if(!(DependenciesReady $a)){throw 'Afhankelijkheid ontbreekt'};Start-Process -FilePath $a.Path -WorkingDirectory (Split-Path $a.Path);$form.Close()}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}});[void]$form.ShowDialog();$form.Dispose()}
+AddTrayItem 'Werkplekstatus / diagnose' {ShowStatus}
+AddTrayItem 'Ontbrekende programma''s starten' {StartMissing;Scan}
+AddTrayItem 'Programma veilig herstarten...' {RestartApp;Scan}
+AddTrayItem 'NAS opnieuw verbinden' {LoadConfig;ReconnectShares;ShowStatus}
+AddTrayItem 'Camera, printer en USB controleren' {ShowStatus}
+AddTrayItem 'Instellingen...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Settings')}
+AddTrayItem 'Logboek openen' {if(Test-Path $log){Start-Process notepad.exe -ArgumentList ('"'+$log+'"')}}
+AddTrayItem 'Diagnostisch ZIP exporteren' {try{Scan;$save=New-Object Windows.Forms.SaveFileDialog;$save.Filter='ZIP (*.zip)|*.zip';$save.FileName='Pasfoto-diagnose.zip';if($save.ShowDialog() -eq 'OK'){$tmp=Join-Path $env:TEMP ([guid]::NewGuid().ToString());New-Item -ItemType Directory $tmp|Out-Null;try{$script:last|Set-Content (Join-Path $tmp 'Status.txt') -Encoding UTF8;if(Test-Path $log){Copy-Item $log $tmp};Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $save.FileName -Force}finally{Remove-Item $tmp -Recurse -Force}}}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}}
+function RunUpdate($mode){Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $base 'UpdateHost.vbs')+'" '+$mode)}
+AddTrayItem 'Software-updates...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $base 'Bootstrap.vbs')+'" Updates')}
+AddTrayItem 'Controleren op updates' {RunUpdate 'Check'}
+AddTrayItem 'Beschikbare update installeren' {RunUpdate 'Apply'}
+AddTrayItem 'Updategeschiedenis' {RunUpdate 'History'}
+AddTrayItem 'Vorige versie herstellen...' {RunUpdate 'Rollback'}
+AddTrayItem 'Werkplek Manager afsluiten' {$context.ExitThread()}
+$tray.Add_DoubleClick({ShowStatus})
+$timer=New-Object Windows.Forms.Timer
+$timer.Interval=5000
+$script:lastTick=Get-Date
+$script:lastUpdate=[datetime]::MinValue;$script:firstUpdate=$true;$script:updateNotice=''
+$script:lastCheck=[datetime]::MinValue
+function StartupBusy {
+ $m=$null;$acquired=$false
+ try{$m=[Threading.Mutex]::OpenExisting('Local\PasfotoWerkplek-v31-startup');try{$acquired=$m.WaitOne(0)}catch [Threading.AbandonedMutexException]{$acquired=$true};return (-not $acquired)}catch [Threading.WaitHandleCannotBeOpenedException]{return $false}finally{if($m){if($acquired){$m.ReleaseMutex()};$m.Dispose()}}
+}
+$timer.Add_Tick({
+ try{
+  if(Test-Path (Join-Path $base 'UpdatePause.flag')){$context.ExitThread();return}
+  $now=Get-Date;$gap=($now-$script:lastTick).TotalSeconds;$script:lastTick=$now
+  if(StartupBusy){return}
+  LoadConfig
+  $u=Join-Path $base 'UpdateStatus.json';$status=$null;if(Test-Path $u){try{$status=Get-Content $u -Raw|ConvertFrom-Json}catch{}}
+  if($c.UpdateNotify -and $status -and $status.Status -eq 'Available' -and $status.Version -ne $script:updateNotice){$tray.ShowBalloonTip(5000,'Pasfoto Werkplek - Update',$status.Message,[Windows.Forms.ToolTipIcon]::Info);$script:updateNotice=$status.Version}
+  $interval=[Math]::Max(1,[int]$c.UpdateIntervalHours)*3600;if($c.UpdateMode -eq 'idle' -and $status -and $status.Status -eq 'Available'){$interval=300}
+  if($c.UpdateMode -ne 'manual' -and (Test-Path (Join-Path $base 'UpdatePublicKey.xml')) -and ($now-$script:lastUpdate).TotalSeconds -ge $interval){$mode=if($script:firstUpdate){'AutoStartup'}else{'Auto'};$script:firstUpdate=$false;$script:lastUpdate=$now;RunUpdate $mode}
+  if($gap -gt 20){Log 'Hervatting of lange timerpauze gedetecteerd';try{LoadConfig;ReconnectShares}catch{Log "NAS: $_"};Scan;if($c.AutoRecoverMissing){StartMissing}}
+  elseif(($now-$script:lastCheck).TotalSeconds -ge [Math]::Max(15,$c.MonitorSeconds)){Scan;if($c.AutoRecoverMissing){StartMissing}}
+ }catch{Log "Timerfout: $_"}
+})
+$tray.Visible=$true
+try{$v=(Get-Content (Join-Path $PSScriptRoot 'version.json') -Raw|ConvertFrom-Json).version;$tmp=Join-Path $base ('TrayReady-'+$PID+'.tmp');@{Version=$v;Pid=$PID;Time=(Get-Date).ToString('o')}|ConvertTo-Json|Set-Content $tmp -Encoding UTF8;$rp=Join-Path $base 'TrayReady.json';if(Test-Path $rp){[IO.File]::Replace($tmp,$rp,$null)}else{[IO.File]::Move($tmp,$rp)}}catch{Log "Heartbeat: $_"}
+Log 'NotifyIcon geregistreerd; controleer ook verborgen pictogrammen (^).'
+$timer.Start()
+Log 'Systeemvak message loop gestart.'
+[Windows.Forms.Application]::Run($context)
+Log 'Systeemvak normaal afgesloten.'
+}catch{Log ("FATAAL systeemvak: {0} | {1}" -f $_.Exception.Message,$_.ScriptStackTrace);throw}
+finally{if($timer){$timer.Stop();$timer.Dispose()};if($tray){$tray.Visible=$false;$tray.Dispose()};if($menu){$menu.Dispose()};if($context){$context.Dispose()};if($owned){$mutex.ReleaseMutex()};if($mutex){$mutex.Dispose()}}

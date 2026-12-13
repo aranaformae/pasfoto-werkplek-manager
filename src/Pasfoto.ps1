@@ -1,0 +1,116 @@
+﻿param([ValidateSet('Startup','Unlock')][string]$Mode='Startup')
+$ErrorActionPreference='Stop'
+$base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
+New-Item -ItemType Directory -Path $base -Force | Out-Null
+$log=Join-Path $base 'Opstart.log'
+function Log($s){try {Add-Content -LiteralPath $log -Value ('[{0}] [{1}] {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'),$Mode,$s)}catch{} }
+$mutex=New-Object System.Threading.Mutex($false,'Local\PasfotoWerkplek-v31-startup')
+$owned=$false
+try {
+try {$owned=$mutex.WaitOne($(if($Mode -eq 'Unlock'){120000}else{0}))}catch [System.Threading.AbandonedMutexException]{$owned=$true}
+if(-not $owned){Log 'Andere opstartprocedure actief.';return}
+$c=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'config.json') -Raw | ConvertFrom-Json
+ . (Join-Path $PSScriptRoot 'Beheer.ps1')
+$c=MergeConfig $c
+$sid=(Get-Process -Id $PID).SessionId
+$boot=(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('o')
+$token="$boot|$sid"
+$marker=Join-Path $base 'Foreground.txt'
+function DoneFocus { (Test-Path $marker) -and ((Get-Content $marker -Raw).Trim() -eq $token) }
+Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,UIAutomationClient,UIAutomationTypes
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class Desk {
+[DllImport("user32.dll", SetLastError=true)] public static extern IntPtr OpenInputDesktop(uint f,bool i,uint a);
+[DllImport("user32.dll", SetLastError=true)] public static extern bool GetUserObjectInformation(IntPtr h,int n,System.Text.StringBuilder b,int l,out int r);
+[DllImport("user32.dll")] public static extern bool CloseDesktop(IntPtr h);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+[DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h,int n);
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);
+}
+'@
+function Unlocked {
+ $h=[Desk]::OpenInputDesktop(0,$false,1);if($h -eq [IntPtr]::Zero){return $false}
+ try{$b=New-Object Text.StringBuilder 256; $n=0; if([Desk]::GetUserObjectInformation($h,2,$b,512,[ref]$n)){return ($b.ToString() -eq 'Default')};return $false}finally{[void][Desk]::CloseDesktop($h)}
+}
+function Proc($path){if(!$path){return};Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($path)) -ErrorAction SilentlyContinue | Where-Object {$_.SessionId -eq $sid}}
+function Popup {
+ if(-not $c.DonationEnabled){return 'OK'}
+ if(-not (Unlocked)){return 'Deferred'}
+ try{
+ $ids=@(Proc ($c.Apps | Where-Object Name -eq $c.CameraApp | Select-Object -First 1).Path | Select-Object -ExpandProperty Id)
+ $root=[System.Windows.Automation.AutomationElement]::RootElement
+ $condition=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty,'digiCamControl by Duka Istvan')
+ $unresolved=$false
+ foreach($w in $root.FindAll([System.Windows.Automation.TreeScope]::Children,$condition)){
+ if($w.Current.ProcessId -notin $ids){continue}
+ $names=@($w.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)|ForEach-Object {$_.Current.Name}) -join ' '
+ $pat=$null
+ if($names -match 'Open\s+Source' -and $names -match 'donat(e|ion)|PayPal' -and $w.TryGetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern,[ref]$pat)){$pat.Close();Log 'Sluitopdracht donatiemelding uitgevoerd.'}else{$unresolved=$true}
+ }
+ if($unresolved){return 'Unresolved'};return 'OK'
+ }catch{Log "Donatiecontrole: $_";return 'Unresolved'}
+}
+function FocusPhotos {
+ if(-not (Unlocked)){return $false}
+ foreach($a in @(Proc ($c.Apps | Where-Object Name -eq $c.FocusApp | Select-Object -First 1).Path)){
+ try{$a.Refresh();$h=$a.MainWindowHandle;if($h -eq [IntPtr]::Zero){continue};if([Desk]::IsIconic($h)){[void][Desk]::ShowWindowAsync($h,9)};[void][Desk]::SetForegroundWindow($h);Start-Sleep -Milliseconds 200
+ [uint32]$id=0;[void][Desk]::GetWindowThreadProcessId([Desk]::GetForegroundWindow(),[ref]$id)
+ if($id -ne $a.Id){$sh=New-Object -ComObject WScript.Shell;[void]$sh.AppActivate($a.Id);Start-Sleep -Milliseconds 200;[void][Desk]::GetWindowThreadProcessId([Desk]::GetForegroundWindow(),[ref]$id)}
+ if($id -eq $a.Id){Set-Content -LiteralPath $marker -Value $token;Log ("$($c.FocusApp) op voorgrond.");return $true}}catch{Log "Focus: $_"}
+ };return $false
+}
+if($Mode -eq 'Unlock'){
+ if(DoneFocus){return}
+ $end=(Get-Date).AddSeconds($c.UnlockWait)
+ do {if(Unlocked){$r=Popup;if($r -eq 'OK' -and (FocusPhotos)){return}};Start-Sleep -Milliseconds 500}while((Get-Date) -lt $end)
+ Log 'Ontgrendeling: donatiecontrole of focus niet bevestigd; volgende ontgrendeling probeert opnieuw.';return
+}
+ $c.Apps=@($c.Apps | Where-Object {$_.Enabled -ne $false})
+ RotateLogs
+ [xml]$x=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Pasfoto.xaml') -Raw
+$reader=New-Object System.Xml.XmlNodeReader $x
+$w=[Windows.Markup.XamlReader]::Load($reader)
+$ui=@{};foreach($n in 'Headline','Status','Progress','Percent','Rows','Countdown','Details','Skip'){$ui[$n]=$w.FindName($n)}
+if(-not [string]::IsNullOrWhiteSpace([string]$c.CompanyName)){$w.FindName('CompanyName').Text=[string]$c.CompanyName}
+if($c.LogoPath -and (Test-Path -LiteralPath $c.LogoPath)){try{$w.FindName('Logo').Source=[Windows.Media.Imaging.BitmapImage]::new([uri]$c.LogoPath);$w.FindName('Logo').Visibility='Visible'}catch{Log 'Logo niet leesbaar'}}
+$rows=@();$labels=@('Schijfruimte controleren','Windows voorbereiden')+@($c.Apps|ForEach-Object {$_.Name})+@('Werkplek afronden')
+foreach($label in $labels){$b=New-Object Windows.Controls.Border;$b.Background='White';$b.CornerRadius=6;$b.Padding=10;$b.Margin='0,0,0,6';$s=New-Object Windows.Controls.StackPanel;$t=New-Object Windows.Controls.TextBlock;$t.Text=$label;$t.FontWeight='SemiBold';$d=New-Object Windows.Controls.TextBlock;$d.Text='Wachten';$d.Foreground='#777777';$d.TextWrapping=[System.Windows.TextWrapping]::Wrap;[void]$s.Children.Add($t);[void]$s.Children.Add($d);$b.Child=$s;[void]$ui.Rows.Children.Add($b);$rows+=,$d}
+$script:skip=$false;$script:finished=$false;$script:warn=0
+$ui.Skip.Add_Click({$script:skip=$true})
+$w.Add_PreviewKeyDown({param($sender,$e) if($e.Key -eq 'Space'){$script:skip=$true;$e.Handled=$true}})
+$w.Add_Closing({param($sender,$e)$e.Cancel=$true;if($script:finished){$script:skip=$true}})
+function Pump { $frame=New-Object Windows.Threading.DispatcherFrame;$cb=[Windows.Threading.DispatcherOperationCallback]{param($f)$f.Continue=$false;return $null};[void]$w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Background,$cb,$frame);[Windows.Threading.Dispatcher]::PushFrame($frame) }
+function Say($i,$s,$color='#555555'){ $rows[$i].Text=$s;$rows[$i].Foreground=$color;$ui.Details.AppendText("$s`r`n");$ui.Details.ScrollToEnd();Log "$($labels[$i]): $s";Pump }
+function Warn($i,$s){$script:warn++;Say $i $s '#B45D00'}
+function Progress($n){$ui.Progress.Maximum=$labels.Count;$ui.Progress.Value=$n;$ui.Percent.Text=('{0:0}%' -f (100*$n/$labels.Count));Pump}
+function WaitFor([int]$seconds,[scriptblock]$test){$script:skip=$false;$sw=[Diagnostics.Stopwatch]::StartNew();do{Pump;if($script:skip){return 'Skipped'};if(& $test){return 'Ready'};$ui.Countdown.Text=('Maximaal {0} sec. wachten - SPATIE om over te slaan' -f [Math]::Max(0,[Math]::Ceiling($seconds-$sw.Elapsed.TotalSeconds)));Start-Sleep -Milliseconds 250}while($sw.Elapsed.TotalSeconds -lt $seconds);return 'Timeout'}
+$w.Show();Pump
+try{
+ $msgs=@();$bad=$false;$critical=$false
+ foreach($d in [IO.DriveInfo]::GetDrives()){if($d.DriveType -ne 'Fixed' -or -not $d.IsReady){continue};$gb=$d.AvailableFreeSpace/1GB;$pct=100*$d.AvailableFreeSpace/$d.TotalSize;$msgs+=('{0} {1:N1} GB vrij ({2:N0}%)' -f $d.Name,$gb,$pct);if($gb -lt $c.CriticalGB){$critical=$true};if($gb -lt $c.LowGB -or $pct -lt $c.LowPercent){$bad=$true}}
+ if($critical){$script:warn++;Say 0 ($msgs -join ' | ') '#B91C1C'}elseif($bad -or !$msgs.Count){Warn 0 ($msgs -join ' | ')}else{Say 0 ($msgs -join ' | ') '#21844A'}
+}catch{Warn 0 "Schijfcontrole mislukt: $_"};Progress 1
+Say 1 'Windows voorbereiden';$r=WaitFor $c.InitialWait {$false};try{ReconnectShares}catch{Log 'NAS-herverbinding niet gelukt'};Say 1 $(if($r -eq 'Skipped'){'Overgeslagen'}else{'Gereed'}) '#21844A';Progress 2
+for($i=0;$i -lt $c.Apps.Count;$i++){
+ $app=$c.Apps[$i];$row=$i+2
+ try{if(!(DependenciesReady $app)){throw 'Afhankelijkheid niet beschikbaar; controleer instellingen'};if(@(Proc $app.Path).Count -eq 0){if(!(Test-Path -LiteralPath $app.Path -PathType Leaf)){throw 'Programmabestand ontbreekt'};Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path -Parent $app.Path);Say $row 'Programma wordt gestart'}else{Say $row 'Al actief; niet opnieuw gestart'}
+ $script:stable=$null;$script:popupResult='Deferred'
+ $r=WaitFor $c.MaxAppWait {
+ if($app.Name -eq $c.CameraApp){$script:popupResult=Popup}
+ $ready=$false;foreach($pr in @(Proc $app.Path)){try{$pr.Refresh();if((!(Unlocked)) -or ($pr.MainWindowHandle -ne [IntPtr]::Zero -and $pr.Responding)){$ready=$true}}catch{}}
+ if($app.Name -eq $c.CameraApp -and $script:popupResult -eq 'Unresolved'){$ready=$false}
+ if($ready){if($null -eq $script:stable){$script:stable=Get-Date};return (((Get-Date)-$script:stable).TotalSeconds -ge $c.MinStable)};$script:stable=$null;return $false
+ }
+ if($r -eq 'Timeout' -and @(Proc $app.Path).Count -eq 0){for($retry=0;$retry -lt $c.RetryCount;$retry++){Say $row ('Nieuwe startpoging '+($retry+1));Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path -Parent $app.Path);$r=WaitFor $c.MaxAppWait {@(Proc $app.Path).Count -gt 0};if($r -ne 'Timeout'){break}};if($r -eq 'Ready'){$r='ProcessOnly'}}
+ if($r -eq 'ProcessOnly'){Warn $row 'Proces na herstart actief; venster nog niet bevestigd'}elseif($r -eq 'Ready'){if(Unlocked){Say $row 'Reagerend venster gedetecteerd' '#21844A'}else{Say $row 'Proces actief; venstercontrole bij ontgrendeling beperkt' '#555555'}}elseif($r -eq 'Skipped'){Warn $row 'Wachttijd overgeslagen; gereedheid niet bevestigd'}else{Warn $row 'Gereedheid niet tijdig bevestigd'}
+ }catch{Warn $row "Startprobleem: $_"};Progress ($row+1)
+}
+if(Unlocked){$pr=Popup;if($pr -eq 'Unresolved'){Warn ($labels.Count-1) 'Donatiemelding niet veilig gesloten'}}
+foreach($a in $c.Apps){if(@(Proc $a.Path).Count -eq 0){$script:warn++;Log "Niet actief: $($a.Name)"}}
+try{$checks=@(CheckHealth -Basic);foreach($check in $checks){Log $check;if($check -match '^WAARSCHUWING'){$script:warn++}}}catch{Log "Controle: $_"};Progress $labels.Count;$ui.Countdown.Text='';$script:finished=$true
+if($script:warn){$ui.Headline.Text='Aandacht vereist';$ui.Status.Text='Controleer de meldingen. Details blijven beschikbaar via het systeemvak.';Say ($labels.Count-1) "$script:warn waarschuwing(en)" '#B45D00';$ui.Skip.Content='Sluiten en verdergaan';if(Unlocked){$null=WaitFor 30 {!(Unlocked) -or !$w.IsVisible}}}else{$ui.Headline.Text='Werkplek gereed';$ui.Status.Text='De opstartcontroles zijn afgerond.';Say ($labels.Count-1) 'Gereed' '#21844A';$null=WaitFor $c.CloseSeconds {$false}}
+$w.Topmost=$false;$w.Hide();if(Unlocked){if((Popup) -eq 'OK' -and !(DoneFocus)){if(!(FocusPhotos)){Log 'Voorgrond niet bevestigd; opnieuw bij ontgrendeling.'}}};if($c.TrayEnabled){try{$taskSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$service=New-Object -ComObject 'Schedule.Service';$service.Connect();$task=$service.GetFolder('\').GetTask("PasfotoWerkplek-Tray-$taskSid");$null=$task.Run($null);Log 'Onafhankelijke systeemvaktaak aangeroepen.'}catch{Log "Systeemvaktaak niet beschikbaar; directe start: $_";Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Tray')}};$w.Dispatcher.InvokeShutdown()
+}catch{Log "FATAAL: $_";if($Mode -eq 'Startup'){try{[void][System.Windows.MessageBox]::Show($_.Exception.Message,'Pasfoto Werkplek')}catch{}}}finally{if($owned){$mutex.ReleaseMutex()};$mutex.Dispose()}

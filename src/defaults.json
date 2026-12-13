@@ -1,0 +1,52 @@
+{
+  "InitialWait": 5,
+  "MaxAppWait": 30,
+  "MinStable": 2,
+  "LowGB": 20,
+  "CriticalGB": 5,
+  "LowPercent": 10,
+  "CloseSeconds": 5,
+  "UnlockWait": 15,
+  "Apps": [
+    {
+      "Name": "digiCamControl",
+      "Path": "C:\\Program Files (x86)\\digiCamControl\\CameraControl.exe",
+      "Enabled": true,
+      "Dependencies": []
+    },
+    {
+      "Name": "ID Photos Pro 8",
+      "Path": "C:\\Program Files\\Pixel-Tech\\IDPhotosPro8\\IDPhotosPro8.exe",
+      "Enabled": true,
+      "Dependencies": []
+    },
+    {
+      "Name": "Pasfoto Organisatie App 2.3",
+      "Path": "C:\\Program Files (x86)\\Phocs\\Pasfoto Organisatie App 2.3\\Phocs.exe",
+      "Enabled": true,
+      "Dependencies": []
+    }
+  ],
+  "RetryCount": 2,
+  "MonitorSeconds": 60,
+  "LogDays": 30,
+  "CameraPatterns": [],
+  "NetworkShares": [],
+  "Printers": [],
+  "DonationEnabled": true,
+  "TrayEnabled": true,
+  "FocusApp": "ID Photos Pro 8",
+  "CameraApp": "digiCamControl",
+  "CompanyName": "Pasfoto Werkplek",
+  "LogoPath": "",
+  "AutoRecoverMissing": false,
+  "UpdateRepo": "aranaformae/pasfoto-werkplek-manager",
+  "UpdateChannel": "stable",
+  "UpdateMode": "idle",
+  "UpdateIntervalHours": 6,
+  "UpdateIdleMinutes": 10,
+  "UpdateWindowStart": "",
+  "UpdateWindowEnd": "",
+  "UpdateKeepBackups": 3,
+  "UpdateNotify": true
+}

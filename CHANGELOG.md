@@ -1,0 +1,13 @@
+# Changelog
+
+## 3.2.0-beta.1 — first candidate
+
+- Based on actual 3.1.4 source; ARSO, WPF startup, tray monitoring and local configuration retained.
+- GitHub Releases updater, stable/beta selection, manual/notify/idle/startup modes.
+- Signed manifest (RSA/SHA-256), pinned local public key, SHA-256 package verification.
+- Staged replacement, previous versions, transaction journal, tray startup confirmation and recovery.
+- Update menu, status, history and rollback; manual rollback switches automatic updates to manual.
+- Windows PowerShell 5.1 validation and tag-triggered signed release workflow.
+- New bootstrap protocol 1; bootstrap/worker upgrades that change the protocol require manual installation.
+- Candidate: no Windows hardware, ARSO, end-to-end update or release workflow execution verified yet.
+- Generic default branding; local company name and logo configurable. No general software license granted.

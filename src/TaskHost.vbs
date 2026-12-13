@@ -1,0 +1,47 @@
+Option Explicit
+Dim sh, fs, root, mode, target, args, ps, cmd, rc, launchError, logFile, folder
+Set sh = CreateObject("WScript.Shell")
+Set fs = CreateObject("Scripting.FileSystemObject")
+root = fs.GetParentFolderName(WScript.ScriptFullName)
+mode = "Startup"
+If WScript.Arguments.Count > 0 Then mode = WScript.Arguments(0)
+Select Case LCase(mode)
+    Case "startup"
+        target = "Pasfoto.ps1"
+        args = " -Mode Startup"
+    Case "unlock"
+        target = "Pasfoto.ps1"
+        args = " -Mode Unlock"
+    Case "tray"
+        target = "TrayHost.ps1"
+        args = " -Mode Tray"
+    Case "settings"
+        target = "TrayHost.ps1"
+        args = " -Mode Settings"
+    Case "updates"
+        target = "TrayHost.ps1"
+        args = " -Mode Updates"
+    Case Else
+        WScript.Quit 2
+End Select
+ps = sh.ExpandEnvironmentStrings("%SystemRoot%") & "\System32\WindowsPowerShell\v1.0\powershell.exe"
+cmd = Quote(ps) & " -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File " & Quote(fs.BuildPath(root, target)) & args
+sh.CurrentDirectory = root
+On Error Resume Next
+rc = sh.Run(cmd, 0, True)
+If Err.Number <> 0 Then
+    launchError = Err.Description
+    Err.Clear
+    folder = sh.ExpandEnvironmentStrings("%LOCALAPPDATA%") & "\PasfotoWerkplek"
+    If Not fs.FolderExists(folder) Then fs.CreateFolder(folder)
+    Set logFile = fs.OpenTextFile(fs.BuildPath(folder, "Opstart.log"), 8, True)
+    logFile.WriteLine "[" & Now & "] [TaskHost] FATAAL " & mode & ": " & launchError
+    logFile.Close
+    WScript.Quit 1
+End If
+On Error GoTo 0
+WScript.Quit rc
+
+Function Quote(ByVal value)
+    Quote = Chr(34) & value & Chr(34)
+End Function

@@ -1,0 +1,24 @@
+name: Validate Windows PowerShell and WPF
+on:
+  push:
+    branches: ['**']
+    paths: ['src/**', 'tests/**', 'tools/**', '.github/workflows/validate.yml']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate on Windows PowerShell 5.1
+        shell: powershell
+        run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests/Validate.ps1
+      - name: PSScriptAnalyzer (errors block; style warnings reported)
+        shell: powershell
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
+          $issues = @(Invoke-ScriptAnalyzer -Path src -Recurse)
+          $issues | Format-Table -AutoSize
+          if (@($issues | Where-Object Severity -eq 'Error').Count) { throw 'PSScriptAnalyzer errors' }

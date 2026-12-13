@@ -1,0 +1,29 @@
+﻿param([string]$Source=(Join-Path (Split-Path $PSScriptRoot -Parent) 'src'))
+$ErrorActionPreference='Stop'
+if($PSVersionTable.PSVersion.Major -ne 5){throw 'Test vereist Windows PowerShell 5.1.'}
+function Assert($condition,$message){if(!$condition){throw $message}}
+foreach($f in Get-ChildItem -LiteralPath $Source -Filter '*.ps1' -File){$t=$null;$e=$null;$null=[Management.Automation.Language.Parser]::ParseFile($f.FullName,[ref]$t,[ref]$e);if($e.Count){throw (($e|ForEach-Object {"$($f.Name):$($_.Extent.StartLineNumber): $($_.Message)"}) -join "`n")};Write-Host "Syntax OK: $($f.Name)"}
+Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Windows.Forms,System.Drawing
+[xml]$x=Get-Content (Join-Path $Source 'Pasfoto.xaml') -Raw;$r=New-Object System.Xml.XmlNodeReader $x;$window=[Windows.Markup.XamlReader]::Load($r);$r.Dispose()
+foreach($name in 'Headline','Status','Progress','Percent','Rows','Countdown','Details','Skip','Logo','CompanyName'){Assert ($null -ne $window.FindName($name)) "WPF-element ontbreekt: $name"}
+$t=New-Object Windows.Controls.TextBlock;$t.TextWrapping=[System.Windows.TextWrapping]::Wrap;Assert ($t.TextWrapping -eq [System.Windows.TextWrapping]::Wrap) 'TextWrapping ongeldig'
+# Execute the actual WPF row-construction statement without starting customer programs.
+$line=(Get-Content (Join-Path $Source 'Pasfoto.ps1')|Where-Object {$_ -like 'foreach($label in $labels)*'}) -join "`n"
+Assert ($line.Length -gt 0) 'WPF row code ontbreekt';$labels=@('Test');$rows=@();$ui=@{Rows=$window.FindName('Rows')};. ([scriptblock]::Create($line));Assert ($ui.Rows.Children.Count -eq 1) 'WPF row test mislukt'
+$icon=New-Object Windows.Forms.NotifyIcon;try{$icon.Text='Pasfoto Werkplek test';$icon.Icon=[Drawing.SystemIcons]::Information;Assert ($null -ne $icon.Icon) 'NotifyIcon test mislukt'}finally{$icon.Dispose()}
+$default=Get-Content (Join-Path $Source 'defaults.json') -Raw|ConvertFrom-Json;Assert ($default.Apps.Count -eq 3) 'Standaard-apps ontbreken'
+# Use the actual migration function with the source directory explicitly supplied.
+$mergeAst=[Management.Automation.Language.Parser]::ParseFile((Join-Path $Source 'Beheer.ps1'),[ref]$null,[ref]$null)
+$mergeFn=$mergeAst.Find({param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'MergeConfig'},$true)
+$mergeBody=$mergeFn.Extent.Text.Replace('$PSScriptRoot','$Source')
+. ([scriptblock]::Create($mergeBody))
+$legacy=[pscustomobject]@{InitialWait=8;Apps=@([pscustomobject]@{Name='Test';Path='C:\Test.exe'});NetworkShares=@([pscustomobject]@{Drive='Z:';Path='\\test\share'})}
+$merged=MergeConfig $legacy;Assert ($merged.InitialWait -eq 8 -and $merged.NetworkShares[0].Drive -eq 'Z:' -and $merged.UpdateChannel -eq 'stable') 'Configmigratie mislukt'
+# Exercise actual version and recovery helpers without invoking the updater's network or UI.
+$ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $Source 'Updater.ps1'),[ref]$null,[ref]$null)
+foreach($n in 'ParseVersion','SaveJson','RestorePending','MaintenanceAllowed'){$fn=$ast.Find({param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq $n},$true);Assert ($null -ne $fn) "Helper ontbreekt: $n";. ([scriptblock]::Create($fn.Extent.Text))}
+$a=ParseVersion '3.2.0-beta.2';$b=ParseVersion '3.2.0';Assert ($a.Core -eq $b.Core -and $a.Rank -lt $b.Rank) 'Versievergelijking onjuist'
+$tmp=Join-Path ([IO.Path]::GetTempPath()) ('PWM-test-'+[guid]::NewGuid().ToString('N'));$null=New-Item -ItemType Directory $tmp
+try{$base=$tmp;$app=Join-Path $base 'App';$backups=Join-Path $base 'Backups';$journal=Join-Path $base 'UpdateJournal.json';$pause=Join-Path $base 'UpdatePause.flag';$id='20260101-120000-abcdef12';$null=New-Item -ItemType Directory $app,(Join-Path $backups $id) -Force;Set-Content (Join-Path $app 'candidate.txt') 'new';Set-Content (Join-Path (Join-Path $backups $id) 'original.txt') 'old';function Log($s){Write-Host $s};SaveJson $journal @{BackupId=$id};RestorePending;Assert ((Test-Path (Join-Path $app 'original.txt')) -and !(Test-Path $journal)) 'Herstel na onderbroken update mislukt'}finally{Remove-Item $tmp -Recurse -Force}
+$rsa=[Security.Cryptography.RSACryptoServiceProvider]::new(2048,[Security.Cryptography.CspParameters]::new(24));$pub=[Security.Cryptography.RSACryptoServiceProvider]::new([Security.Cryptography.CspParameters]::new(24));try{$rsa.PersistKeyInCsp=$false;$pub.PersistKeyInCsp=$false;$pub.FromXmlString($rsa.ToXmlString($false));$msg=[Text.Encoding]::UTF8.GetBytes('manifest');$sig=$rsa.SignData($msg,'SHA256');Assert ($pub.VerifyData($msg,'SHA256',$sig)) 'Handtekening verificatie mislukt';$msg[0]=0;Assert (!$pub.VerifyData($msg,'SHA256',$sig)) 'Gewijzigd manifest geaccepteerd'}finally{$rsa.Dispose();$pub.Dispose()}
+Write-Host 'Windows-validatie geslaagd.'

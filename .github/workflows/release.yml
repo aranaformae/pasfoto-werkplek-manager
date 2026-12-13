@@ -1,0 +1,49 @@
+name: Build signed release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests/Validate.ps1
+      - name: PSScriptAnalyzer
+        shell: powershell
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
+          $issues = @(Invoke-ScriptAnalyzer -Path src -Recurse)
+          $issues | Format-Table -AutoSize
+          if (@($issues | Where-Object Severity -eq 'Error').Count) { throw 'PSScriptAnalyzer errors' }
+  publish:
+    needs: validate
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and verify signed package
+        shell: powershell
+        env:
+          PWM_RELEASE_PRIVATE_KEY: ${{ secrets.PWM_RELEASE_PRIVATE_KEY }}
+        run: ./tools/Build-Release.ps1
+      - name: Publish release (never overwrite existing release)
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $version = $tag.TrimStart('v')
+          $argsList = @('release','create',$tag,'--verify-tag','--repo',$env:GITHUB_REPOSITORY,'--title',"Pasfoto Werkplek $version",'--generate-notes')
+          if ($version -match '-beta\.') { $argsList += '--prerelease' }
+          $argsList += @("dist/PasfotoWerkplek-$version.zip",'dist/manifest.json','dist/manifest.sig','dist/UpdatePublicKey.xml')
+          & gh @argsList
+          if ($LASTEXITCODE) { throw 'Publiceren mislukt' }
