@@ -16,3 +16,9 @@ dist/
 *.zip
 *.bak
 .env
+__pycache__/
+*.key
+*.p12
+UpdateBlocked.json
+UpdatePause.flag
+Legacy-*/
