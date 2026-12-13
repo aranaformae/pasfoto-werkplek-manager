@@ -1,6 +1,7 @@
 ﻿$ErrorActionPreference='Stop'
 # Reject ambiguous path syntax before any file enumeration.
 function Get-CheckedDirectory([string]$Path){
+ if($Path -match '^\\\\[^\\]+\\(?:[a-z]\$|admin\$|ipc\$)\\'){throw 'Gebruik een gewone gedeelde map.'}
  if(!$Path -or $Path -ne $Path.Trim() -or $Path -match '[*?"/<>|]' -or
     $Path -notmatch '^(?:[A-Za-z]:\\|\\\\[^\\:]+\\[^\\:]+\\)[^:]+' -or
     $Path -match '(?:^|\\)[^\\]*[. ](?:\\|$)'){throw 'Kies een volledig pad naar een submap.'}

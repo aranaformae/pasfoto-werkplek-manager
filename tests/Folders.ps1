@@ -91,3 +91,23 @@ try{
 }
 if((Get-FileHash "$app\defaults.json").Hash -ne (Get-FileHash "$app\config.json").Hash){throw 'Configuration changed'}
 Write-Output 'Folder preview, disabled rule, age, wildcards, recursion, changed, locked and protected files, pause and removal OK'
+
+# Loopback SMB share on the disposable runner, isolated from other test data.
+$share='PWM'+[guid]::NewGuid().ToString('N')
+$shareDir=Join-Path $env:LOCALAPPDATA 'share'
+$null=New-Item -ItemType Directory "$shareDir\out" -Force
+Fixture "$shareDir\out\old.jpg"
+Fixture "$shareDir\out\recent.jpg" 1
+$null=New-SmbShare -Name $share -Path $shareDir -FullAccess ([Security.Principal.WindowsIdentity]::GetCurrent().Name)
+try{
+ $network=New-FolderRule "\\localhost\$share\out" 30 '*.jpg' $false $true
+ $scan=Invoke-FolderRule $network
+ if($scan.Found -ne 1 -or $scan.Errors){throw "SMB preview $scan"}
+ Save-FolderRules $ruleFile @($network)
+ $report=Run-Worker
+ if($report.Removed -ne 1 -or $report.Errors -or [IO.File]::Exists("$shareDir\out\old.jpg") -or ![IO.File]::Exists("$shareDir\out\recent.jpg")){throw "SMB selection $report"}
+ Write-Output 'Loopback SMB selection and deletion OK'
+}finally{Remove-SmbShare -Name $share -Force}
+$report=Run-Worker
+if($report.Errors -ne 1 -or $report.Removed){throw "Missing share $report"}
+Write-Output 'Disconnected share skipped OK'

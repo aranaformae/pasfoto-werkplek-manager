@@ -28,7 +28,7 @@ $c=MergeConfig (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'config.json')
 $body=@'
 <Border Style="{StaticResource Card}"><StackPanel>
  <DockPanel>
-  <Button Name="NewRule" DockPanel.Dock="Right" Content="Nieuwe map"/>
+  <WrapPanel DockPanel.Dock="Right"><Button Name="NewRule" Content="Nieuwe map"/><Button Name="Disable" Content="Pauzeren"/><Button Name="Forget" Content="Regel verwijderen"/></WrapPanel>
   <TextBlock Text="Opgeslagen mappen" Style="{StaticResource Section}"/>
  </DockPanel>
  <ListBox Name="RuleList" MaxHeight="120" MinHeight="42" Margin="0,6" BorderBrush="#DDDDDD"/>
@@ -46,10 +46,9 @@ $body=@'
  <CheckBox Name="Recursive" Content="Ook bestanden in submappen controleren"/>
  <CheckBox Name="Enabled" Foreground="#AD1922" FontWeight="SemiBold" Content="Elk uur automatisch definitief verwijderen, zonder prullenbak"/>
  <TextBlock Text="Alleen zolang het systeemvak draait. Een rollback herstelt geen bestanden." Style="{StaticResource Hint}"/>
- <WrapPanel Margin="0,10,0,0"><Button Name="Check" Content="Proefcontrole"/><Button Name="Disable" Content="Pauzeren"/><Button Name="Forget" Content="Regel verwijderen"/></WrapPanel>
 </StackPanel></Border>
 '@
-$actions='<Button Content="Sluiten" IsCancel="True"/><Button Name="Save" Content="Regel opslaan" Style="{StaticResource Primary}"/>'
+$actions='<Button Name="Check" Content="Proefcontrole"/><Button Content="Sluiten" IsCancel="True"/><Button Name="Save" Content="Regel opslaan" Style="{StaticResource Primary}"/>'
 $f=New-ManagerWindow $c 'Mapcontrole' $body $actions 825 845
 $list=$f.FindName('RuleList')
 $folder=$f.FindName('Folder')
