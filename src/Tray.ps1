@@ -19,7 +19,7 @@ LoadConfig
 if(-not $c.TrayEnabled){Log 'Systeemvak uitgeschakeld in config.json.';return}
 . (Join-Path $PSScriptRoot 'ManagerUI.ps1')
 $context=New-Object Windows.Forms.ApplicationContext
-$tray=New-Object Windows.Forms.NotifyIcon;$tray.Text='Pasfoto Werkplek v3.2.0-beta.4';$tray.Icon=[Drawing.SystemIcons]::Information;$tray.Visible=$false
+$tray=New-Object Windows.Forms.NotifyIcon;$tray.Text='Pasfoto Werkplek v3.2.0-beta.5';$tray.Icon=[Drawing.SystemIcons]::Information;$tray.Visible=$false
 $menu=New-Object Windows.Forms.ContextMenuStrip;$tray.ContextMenuStrip=$menu
 $script:last=@();$script:previous='';$script:busy=$false;$script:lastCheck=Get-Date
 Set-ManagerMenu $menu $c

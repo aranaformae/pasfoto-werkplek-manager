@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.0-beta.5
+
+- Programma's toevoegen en bestaande EXE-paden wijzigen via de Windows-bestandskiezer.
+- Startvoorwaarden kiezen met vinkjes bij eerdere actieve programma's. Ongeldige keuzes blijven zichtbaar om ze te kunnen herstellen.
+- De opstartvolgorde, vensterfocus, camera-instellingen en het bootstrapprotocol blijven ongewijzigd bij de update.
+
 ## 3.2.0-beta.4
 
 - Vroege ontgrendeling onderdrukt het starten van de programma’s niet meer. Dubbele opstartverzoeken worden apart afgevangen.
