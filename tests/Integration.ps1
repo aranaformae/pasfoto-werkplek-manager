@@ -1,0 +1,83 @@
+# Disposable GitHub-hosted runner only. Never run on a workstation.
+$ErrorActionPreference='Stop'
+if($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Hosted runner required'}
+$root=Split-Path $PSScriptRoot -Parent
+$base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
+if(Test-Path $base){throw 'Existing installation'}
+$app=Join-Path $base 'App'
+$backups=Join-Path $base 'Backups'
+$journal=Join-Path $base 'UpdateJournal.json'
+$pause=Join-Path $base 'UpdatePause.flag'
+$state=Join-Path $base 'UpdateStatus.json'
+$ready=Join-Path $base 'TrayReady.json'
+$blocked=Join-Path $base 'UpdateBlocked.json'
+$keyfile=Join-Path $base 'UpdatePublicKey.xml'
+$log=Join-Path $base 'Update.log'
+$history=Join-Path $base 'UpdateHistory.log'
+$Mode='Apply'
+function Assert($condition,$message){if(!$condition){throw $message}}
+$fixture=Join-Path $env:RUNNER_TEMP 'fixture'
+$null=New-Item -ItemType Directory $fixture,$app -Force
+Copy-Item "$root\src","$root\tools" $fixture -Recurse
+$src=Join-Path $fixture 'src'
+$v=(Get-Content "$src\version.json" -Raw|ConvertFrom-Json).version
+$rsa=[Security.Cryptography.RSACryptoServiceProvider]::new(3072,[Security.Cryptography.CspParameters]::new(24))
+$rsa.PersistKeyInCsp=$false
+try{
+ $rsa.ToXmlString($false)|Set-Content "$fixture\release-public-key.xml" -Encoding ASCII
+ $env:PWM_RELEASE_PRIVATE_KEY=$rsa.ToXmlString($true)
+ & "$fixture\tools\Build-Release.ps1" -Repository $env:GITHUB_REPOSITORY -Tag "v$v"
+}finally{$rsa.Dispose();Remove-Item Env:PWM_RELEASE_PRIVATE_KEY -ErrorAction SilentlyContinue}
+Copy-Item "$fixture\dist\UpdatePublicKey.xml" $src
+$c=Get-Content "$src\defaults.json" -Raw|ConvertFrom-Json
+$c.UpdateMode='manual'
+$c.CompanyName='Test'
+$c|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
+$hash=(Get-FileHash "$app\config.json").Hash
+& "$src\Installeren.ps1"
+Assert ((Get-FileHash "$app\config.json").Hash -eq $hash) 'Installer changed config'
+Assert ((Get-ChildItem $base -Filter 'Legacy-*').Count -eq 1) 'No legacy backup'
+$ast=[Management.Automation.Language.Parser]::ParseFile("$base\UpdateWorker.ps1",[ref]$null,[ref]$null)
+foreach($fn in $ast.FindAll({param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst]},$true)){
+ . ([scriptblock]::Create($fn.Extent.Text))
+}
+try{
+ if(!(WaitTray $v)){LaunchTray;Assert (WaitTray $v) 'Tray failed'}
+ Write-Host 'Installer, legacy backup and live tray OK'
+ function Download($url,$path){Copy-Item (Join-Path "$fixture\dist" (Split-Path $url -Leaf)) $path}
+ $assets=Get-ChildItem "$fixture\dist" | Select-Object Name,@{n='size';e={$_.Length}}
+ $rel=@{Version=$v;Release=@{tag_name="v$v";assets=$assets}}
+ $work=New-Item -ItemType Directory "$fixture\stage"
+ $zip="$fixture\dist\PasfotoWerkplek-$v.zip"
+ $data=[IO.File]::ReadAllBytes($zip)
+ $data[0]=0
+ [IO.File]::WriteAllBytes($zip,$data)
+ try{StageRelease $c $rel $work.FullName;throw 'Accepted corruption'}catch{if($_.Exception.Message -notlike '*SHA256*'){throw}}
+ $data[0]=80
+ [IO.File]::WriteAllBytes($zip,$data)
+ $stage=StageRelease $c $rel $work.FullName
+ '{"version":"3.1.4","bootstrapProtocol":1}'|Set-Content "$app\version.json"
+ ApplyStage $stage $v $c
+ Assert ((VersionOf $app) -eq $v -and (Get-FileHash "$app\config.json").Hash -eq $hash -and !(Test-Path $journal)) 'Swap failed'
+ Write-Host 'Signed ZIP, hash rejection, swap and new tray OK'
+ $Mode='Rollback'
+ $previous=Get-ChildItem $backups -Directory|Select-Object -First 1
+ Copy-Item $previous.FullName $stage -Recurse
+ TestPackage $stage '3.1.4'
+ ApplyStage $stage '3.1.4' $c
+ Assert ((VersionOf $app) -eq '3.1.4' -and (LoadConfig).UpdateMode -eq 'manual') 'Rollback failed'
+ PauseTray
+ $id='20000101-000000-abcdef12'
+ SaveJson $journal @{BackupId=$id;NewVersion=$v}
+ [IO.Directory]::Move($app,(Join-Path $backups $id))
+ & cscript.exe //NoLogo "$base\Bootstrap.vbs" Invalid
+ Assert ($LASTEXITCODE -eq 2) 'Bootstrap mode validation'
+ Start-Process wscript.exe -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+$base+'\Bootstrap.vbs" Tray')
+ Assert (WaitTray '3.1.4') 'Bootstrap recovery failed'
+ Assert (!(Test-Path $journal) -and (Test-Path $blocked)) 'Journal recovery failed'
+ Write-Host 'Rollback and bootstrap after interrupted swap OK'
+}finally{
+ if(Test-Path "$base\Opstart.log"){Get-Content "$base\Opstart.log" -Tail 12}
+ if(Test-Path $log){Get-Content $log -Tail 12}
+ PauseTray
+}

@@ -9,27 +9,47 @@ concurrency:
   cancel-in-progress: false
 jobs:
   validate:
+    timeout-minutes: 15
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
       - shell: powershell
         run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests/Validate.ps1
+      - name: Installer, signed fixture, live tray and rollback
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: powershell
+        timeout-minutes: 5
+        run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests/Integration.ps1
       - name: PSScriptAnalyzer
         shell: powershell
         run: |
-          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -SkipPublisherCheck
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.24.0 -Scope CurrentUser -Force
           $issues = @(Invoke-ScriptAnalyzer -Path src -Recurse)
           $issues | Format-Table -AutoSize
           if (@($issues | Where-Object Severity -eq 'Error').Count) { throw 'PSScriptAnalyzer errors' }
   publish:
     needs: validate
+    timeout-minutes: 15
     runs-on: windows-2022
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Require main tip and unused beta tag
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ($env:GITHUB_REF_NAME -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$') { throw 'Only beta releases enabled' }
+          $tip = gh api "repos/$env:GITHUB_REPOSITORY/commits/main" --jq .sha
+          if ($LASTEXITCODE -or $tip -cne $env:GITHUB_SHA) { throw 'Tag must point at main' }
+          $tags = gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases" --jq '.[].tag_name'
+          if ($LASTEXITCODE -or $tags -contains $env:GITHUB_REF_NAME) { throw 'Release exists or lookup failed' }
       - name: Build and verify signed package
         shell: powershell
         env:

@@ -1,8 +1,8 @@
 ﻿param([string]$Source=(Join-Path (Split-Path $PSScriptRoot -Parent) 'src'))
 $ErrorActionPreference='Stop'
-if($PSVersionTable.PSVersion.Major -ne 5){throw 'Test vereist Windows PowerShell 5.1.'}
+if($PSVersionTable.PSVersion.Major -ne 5 -or $PSVersionTable.PSVersion.Minor -ne 1){throw 'Test vereist Windows PowerShell 5.1.'}
 function Assert($condition,$message){if(!$condition){throw $message}}
-foreach($f in Get-ChildItem -LiteralPath $Source -Filter '*.ps1' -File){$t=$null;$e=$null;$null=[Management.Automation.Language.Parser]::ParseFile($f.FullName,[ref]$t,[ref]$e);if($e.Count){throw (($e|ForEach-Object {"$($f.Name):$($_.Extent.StartLineNumber): $($_.Message)"}) -join "`n")};Write-Host "Syntax OK: $($f.Name)"}
+foreach($f in Get-ChildItem -LiteralPath (Split-Path $Source -Parent) -Recurse -Filter '*.ps1' -File){$t=$null;$e=$null;$null=[Management.Automation.Language.Parser]::ParseFile($f.FullName,[ref]$t,[ref]$e);if($e.Count){throw (($e|ForEach-Object {"$($f.Name):$($_.Extent.StartLineNumber): $($_.Message)"}) -join "`n")};Write-Host "Syntax OK: $($f.Name)"}
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Windows.Forms,System.Drawing
 [xml]$x=Get-Content (Join-Path $Source 'Pasfoto.xaml') -Raw;$r=New-Object System.Xml.XmlNodeReader $x;$window=[Windows.Markup.XamlReader]::Load($r);$r.Dispose()
 foreach($name in 'Headline','Status','Progress','Percent','Rows','Countdown','Details','Skip','Logo','CompanyName'){Assert ($null -ne $window.FindName($name)) "WPF-element ontbreekt: $name"}
