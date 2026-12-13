@@ -6,7 +6,7 @@ function HostLog([string]$Message){
  try{New-Item -ItemType Directory -Path $base -Force|Out-Null;Add-Content -LiteralPath $log -Value ('[{0}] [{1}Host] {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'),$Mode,$Message)}catch{Write-Warning $_.Exception.Message}
 }
 try{
- if($Mode -ne 'Cleanup'){HostLog "Start v3.2.0-beta.5; PID=$PID; sessie=$((Get-Process -Id $PID).SessionId)"}
+ if($Mode -ne 'Cleanup'){HostLog "Start v3.2.0-beta.6; PID=$PID; sessie=$((Get-Process -Id $PID).SessionId)"}
  $target=if($Mode -eq 'Tray'){'Tray.ps1'}elseif($Mode -eq 'Updates'){'UpdateMenu.ps1'}elseif($Mode -in 'Folders','Cleanup'){'Mapcontrole.ps1'}else{'Instellingen.ps1'}
  $settingsLock=$null
  if($Mode -ne 'Tray'){ $settingsLock=[Threading.Mutex]::new($false,'Local\PasfotoWerkplek-settings');try{$settingsOwned=$settingsLock.WaitOne(0)}catch [Threading.AbandonedMutexException]{$settingsOwned=$true};if(!$settingsOwned){$settingsLock.Dispose();exit 0} }

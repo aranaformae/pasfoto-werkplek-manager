@@ -1,10 +1,10 @@
 # Pasfoto Werkplek Manager
 
-Windows 11 Pro / Windows PowerShell 5.1 werkplekbeheer voor digiCamControl, ID Photos Pro 8 en Phocs. Startprogramma's, ARSO-ontgrendeling, WPF, systeemvak, hardware- en opslagcontroles. **3.2.0-beta.5 is de testversie. De stabiele versie is nog niet vrijgegeven.**
+Windows 11 Pro / Windows PowerShell 5.1 werkplekbeheer voor digiCamControl, ID Photos Pro 8 en Phocs. Startprogramma's, ARSO-ontgrendeling, WPF, systeemvak, hardware- en opslagcontroles. **3.2.0-beta.6 is de testversie. De stabiele versie is nog niet vrijgegeven.**
 
 ## Installatie
 
-Controleer de SHA256 van de volledige installatie-ZIP vóór uitpakken via een apart vertrouwd kanaal. De beheerder maakt die ZIP met het onderstaande verificatiescript. Volg [LEESMIJ](src/LEESMIJ.txt) voor de upgrade vanaf 3.1.4, de overstap vanaf bèta 4 en herstel. Importeer het registerbestand niet bij upgrade.
+Controleer de SHA256 van de volledige installatie-ZIP vóór uitpakken via een apart vertrouwd kanaal. De beheerder maakt die ZIP met het onderstaande verificatiescript. Volg [LEESMIJ](src/LEESMIJ.txt) voor de upgrade vanaf 3.1.4, de overstap vanaf bèta 5 en herstel. Importeer het registerbestand niet bij upgrade.
 
 Sluit de manager via het systeemvak; laat de pasfotoprogramma's open. Pak de installatie-ZIP uit en start `Installeren.bat` uit het normale gebruikersaccount. De bestaande configuratie blijft behouden; een oudere installatie zonder versiebestand krijgt een lokale Legacy-backup. ARSO/BitLocker worden niet gewijzigd door de updater. Voor nieuw gebruik staat een afzonderlijk ARSO-registerbestand in de package. Verwijder eventueel een oude batch-snelkoppeling uit de opstartmap.
 
@@ -33,18 +33,47 @@ Installeren.ps1 kopieert Bootstrap.vbs, UpdateHost.vbs en Updater.ps1 (als Updat
 1. Gebruik X.Y.Z-beta.N met oplopende numerieke N. X.Y.Z komt daarna. Werk src/version.json, de zichtbare versies en de documentatie bij. Controleer alle staged bestanden op lokale data en pas tools/package-files.txt bewust aan bij nieuwe bestanden.
 2. Push main zonder force. Controleer [Actions](https://github.com/aranaformae/pasfoto-werkplek-manager/actions) op dezelfde commit en controleer tags en releases inclusief concepten. Push alleen een nieuwe overeenkomende v-tag op de tip van main. De workflow herhaalt de Windows-tests en publiceert uitsluitend beta's. Bestaande releases blijven staan.
 3. De build tekent de exacte bytes van manifest.json (inclusief BOM) met RSA PKCS#1 v1.5 en SHA256. Het manifest bindt repository, versie, bestandsnaam, grootte en SHA256 van de update-ZIP. manifest.sig is binair. De scripts hebben geen Authenticode-handtekening.
-4. Controleer de [gepubliceerde release](https://github.com/aranaformae/pasfoto-werkplek-manager/releases) en voer in de gecontroleerde clone van die versie op de Mac uit met Python 3, cryptography en gh. Gebruik een nieuwe lege doelmap. Het voorbeeld hieronder geldt voor de tag v3.2.0-beta.5. Gebruik de bijbehorende checkout om de bronbestanden te vergelijken.
+4. Controleer de [gepubliceerde release](https://github.com/aranaformae/pasfoto-werkplek-manager/releases) en voer in de gecontroleerde clone van die versie op de Mac uit met Python 3, cryptography en gh. Gebruik een nieuwe lege doelmap. Het voorbeeld hieronder geldt voor de tag v3.2.0-beta.6. Gebruik de bijbehorende checkout om de bronbestanden te vergelijken.
 
 ```sh
-gh release download v3.2.0-beta.5 --dir dist/beta5
-python3 -I tools/verify_release.py dist/beta5
+gh release download v3.2.0-beta.6 --dir dist/beta6
+python3 -I tools/verify_release.py dist/beta6
 ```
 
 De beheerder controleert ook de publieke XML tegen de onafhankelijke vingerafdruk. Het script vergelijkt de bestanden met src (afgezien van regeleinden), voegt alleen UpdatePublicKey.xml toe en vergelijkt alle oorspronkelijke bestanden byte voor byte. De aparte .sha256 hoort bij de installatie-ZIP. Deel deze waarde via een vertrouwd kanaal. Het manifest geldt voor de ongewijzigde update-ZIP.
 
-## Bèta 5 op de werkplek
+## Bèta 6 op de werkplek
 
-Kies op bèta 4 in Software-updates het kanaal beta, sla op en kies Beschikbare update installeren. Dit werkt ook in de modus manual na rollback. Controleer het versienummer en UpdateHistory.log. Werk de bootstrap niet handmatig bij. ManagerUI.ps1, TaskHost.vbs en de vensters worden in App bijgewerkt.
+Kies op bèta 5 in Software-updates het kanaal beta, sla op en kies Beschikbare update installeren. Dit werkt ook in de modus manual na rollback. Controleer het versienummer en UpdateHistory.log. Werk de bootstrap niet handmatig bij. ManagerUI.ps1, TaskHost.vbs en de vensters worden in App bijgewerkt.
+
+### Mapcontrole
+
+Open het systeemvakmenu en kies Mapcontrole > Nieuwe map. Kies een aparte
+werkmap op een vaste schijf of een bereikbare NAS-submap zoals
+`\\server\share\uitvoer`. Een gekoppeld station wordt als netwerkpad opgeslagen.
+Kies per map 1 tot 36500 dagen van 24 uur sinds de laatste wijziging (UTC).
+Ook een nieuwe kopie met een oude wijzigingsdatum kan meteen meetellen.
+Scheid filters met een puntkomma. `*.jpg;*.jpeg` kiest beide extensies,
+? staat voor één teken en `*` voor nul of meer tekens. Alleen `*` kiest alles.
+Hoofdletters maken geen verschil. Submappen zijn standaard uitgesloten.
+
+Gebruik eerst Proefcontrole met testbestanden. Je ziet het totaal en maximaal
+100 voorbeelden. De proef zelf wist niets. Regels staan standaard uit.
+Vink automatisch verwijderen alleen aan als de selectie klopt, kies Regel
+opslaan en bevestig. Na sluiten kan de eerste controle binnen een minuut
+beginnen. Daarna controleert het systeemvak ongeveer elk uur zolang het
+draait. Elke ronde bepaalt opnieuw welke bestanden oud genoeg zijn.
+
+LET OP! Definitief verwijderen slaat de Windows-prullenbak over, ook op de NAS.
+Een rollback herstelt geen bestanden. Zorg zelf voor een aparte back-up.
+Mappen blijven bestaan. Koppelingen, verborgen, alleen-lezen en vergrendelde
+bestanden worden overgeslagen. Bij onvoldoende rechten, een onbereikbare NAS
+of een niet te verifiëren bestand kan een controle onvolledig zijn.
+Controleer de aantallen bovenaan in Mapcontrole en test op de echte NAS.
+Pauzeren schakelt de geselecteerde regel uit. Regel verwijderen wist alleen
+de regel. Pauzeer regels voor een rollback. Regels en de laatste aantallen
+blijven buiten App bewaard in Mapcontrole.json en Mapcontrole-status.json
+onder %LOCALAPPDATA%\PasfotoWerkplek en kunnen na een upgrade weer gelden.
 
 ### Programma’s instellen
 
@@ -70,18 +99,18 @@ Bij een vroege ontgrendeling wacht Startup tot de gedeelde taak vrij is. Dubbele
 
 De beheerder bevestigde de automatische update van bèta 2 naar bèta 3, het herstel naar bèta 2 en de terugkeer naar bèta 3. De overige praktijkcontroles zijn nog niet volledig bevestigd. Laat de blokkade voor stabiele tags in release.yml actief totdat de beheerder de proef heeft afgerond en de vrijgave heeft bevestigd.
 
-Controleer op de Windows 11 Pro-werkplek met bèta 5 de volgende punten voor zover van toepassing.
+Controleer op de Windows 11 Pro-werkplek met bèta 6 de volgende punten voor zover van toepassing.
 
 - Vergelijk de lokale instellingen, bedrijfsnaam, het logo en de netwerkpaden met de oorspronkelijke waarden.
 - Controleer bij de update en rollback dat de drie pasfotoprogramma's hun proces-ID behouden. Controleer UpdateHistory.log en de versie en PID in TrayReady.json.
 - Test bij een geplande aanmelding en koude start de bestaande ARSO-instellingen, ontgrendeling, donatiemelding en focus van ID Photos Pro. Laat het registerbeleid intact.
 - Test de camera met een proefopname, de printer met een proefafdruk en de NAS met een testbestand zonder klantgegevens. Controleer de werkplekstatus en het systeemvak.
 
-Na een rollback staat de modus op manual. Kies voor normaal gebruik stable en idle. De geïnstalleerde worker met protocol 1 kan na publicatie rechtstreeks van bèta 5 naar 3.2.0. Controleer bij vrijgave de versie in de documentatie, pas de tagcontrole alleen voor de goedgekeurde versie aan en valideer de definitieve commit opnieuw vóór de tag.
+Na een rollback staat de modus op manual. Kies voor normaal gebruik stable en idle. De geïnstalleerde worker met protocol 1 kan na publicatie rechtstreeks van bèta 6 naar 3.2.0. Controleer bij vrijgave de versie in de documentatie, pas de tagcontrole alleen voor de goedgekeurde versie aan en valideer de definitieve commit opnieuw vóór de tag.
 
 ## Testgrenzen
 
-Validate.ps1 controleert PowerShell 5.1, WPF/XAML, NotifyIcon, migratie, versies, RSA en herstel. Integration.ps1 gebruikt een wegwerprunner met een tijdelijke testsleutel, een lokale downloadvervanger, echte taakregistratie, mapwissels, systeemvak en herstel. Published.ps1 installeert na publicatie de echte, via SHA256 gecontroleerde bèta 4. Het systeemvak start zelf de update via GitHub. Voor 3.2.0 gebruikt deze test het kanaal stable en draait hij pas na publicatie. De test controleert versie, back-up, instellingen, updategeschiedenis en nieuwe systeemvak-PID. Startup.ps1 test de taakvolgorde met drie tijdelijke programma’s en twee gelijknamige testmeldingen. Views.ps1 bedient de Windows-bestandskiezer met tijdelijke testbestanden en vraagt de lokale apparaatlijsten van de runner op. Voor het kiezen en opslaan van apparaten en de schermafbeeldingen gebruikt de test fictieve gegevens. Deze integratietests zijn uitsluitend voor GitHub-hosted Windows-runners.
+Validate.ps1 controleert PowerShell 5.1, WPF/XAML, NotifyIcon, migratie, versies, RSA en herstel. Folders.ps1 controleert proefweergave, filters, bewaartermijn, beveiligde bestanden en definitief verwijderen op tijdelijke bestanden. Integration.ps1 gebruikt een wegwerprunner met een tijdelijke testsleutel, een lokale downloadvervanger, echte taakregistratie, mapwissels, systeemvak en herstel. Published.ps1 installeert na publicatie de echte, via SHA256 gecontroleerde bèta 5. Het systeemvak start zelf de update via GitHub. Voor 3.2.0 gebruikt deze test het kanaal stable en draait hij pas na publicatie. De test controleert versie, back-up, instellingen, updategeschiedenis en nieuwe systeemvak-PID. Startup.ps1 test de taakvolgorde met drie tijdelijke programma’s en twee gelijknamige testmeldingen. Views.ps1 bedient de Windows-bestandskiezer met tijdelijke testbestanden en vraagt de lokale apparaatlijsten van de runner op. Voor het kiezen en opslaan van apparaten en de schermafbeeldingen gebruikt de test fictieve gegevens. Deze integratietests zijn uitsluitend voor GitHub-hosted Windows-runners.
 
 ### Lokale publicatiehulp
 

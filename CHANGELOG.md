@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.0-beta.6
+
+- Mapcontrole in het systeemvak met proefcontrole en een bewaartermijn per lokale werkmap of NAS-map.
+- Kies bestandsfilters en optioneel submappen. Automatisch definitief verwijderen staat standaard uit en vereist bevestiging per regel.
+- Pauzeer regels en bekijk de aantallen van de laatste ronde. Regels staan buiten App. Bootstrapprotocol 1 blijft geldig.
+
 ## 3.2.0-beta.5
 
 - Programma's toevoegen en bestaande EXE-paden wijzigen via de Windows-bestandskiezer.
