@@ -41,11 +41,12 @@ $body=@"
   </StackPanel></Border>
  </StackPanel></TabItem>
  <TabItem Header="Programma's"><StackPanel><Border Style="{StaticResource Card}"><StackPanel>
-  <DockPanel>
-   <Button Name="AddExe" Content="Programma toevoegen…" DockPanel.Dock="Right" Style="{StaticResource Primary}"/>
-   <TextBlock Text="Opstartvolgorde" Style="{StaticResource Section}" VerticalAlignment="Center"/>
-  </DockPanel>
-  <TextBlock Text="De lijst start van boven naar beneden. Dubbelklik om te wijzigen of selecteer een rij en druk op Delete om te verwijderen." Style="{StaticResource Hint}"/>
+  <WrapPanel>
+   <Button Name="AddExe" Content="Programma toevoegen…" Style="{StaticResource Primary}"/>
+   <Button Name="ChangeExe" Content="EXE wijzigen…"/>
+   <Button Name="Up" Content="Omhoog"/><Button Name="Down" Content="Omlaag"/>
+  </WrapPanel>
+  <TextBlock Text="Opstartvolgorde van boven naar beneden. Dubbelklik om te wijzigen of selecteer een rij en druk op Delete." Style="{StaticResource Hint}"/>
   <StackPanel><StackPanel.Resources>
    <Style x:Key="CellText" TargetType="TextBlock">
     <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="6,0"/>
@@ -53,8 +54,8 @@ $body=@"
     <Setter Property="ToolTip" Value="{Binding Text,RelativeSource={RelativeSource Self}}"/>
    </Style>
   </StackPanel.Resources>
-  <DataGrid Name="Programs"  Margin="0,14" Height="184" Background="White" RowHeaderWidth="18" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True" CanUserSortColumns="False"
-   CanUserReorderColumns="False" SelectionMode="Single" AlternatingRowBackground="#F6F6F6" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EEEEEE" BorderBrush="#DDDDDD" RowHeight="36" ColumnHeaderHeight="34">
+  <DataGrid Name="Programs" Margin="0,8,0,0" Height="166" Background="White" RowHeaderWidth="18" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True" CanUserSortColumns="False"
+   CanUserReorderColumns="False" SelectionMode="Single" AlternatingRowBackground="#F6F6F6" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#EEEEEE" BorderBrush="#DDDDDD" RowHeight="32" ColumnHeaderHeight="32">
    <DataGrid.Resources>
     <Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="#EEEEEE"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Padding" Value="6,0"/></Style>
     <Style TargetType="DataGridCell"><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Padding" Value="5,0"/></Style>
@@ -65,10 +66,6 @@ $body=@"
     <DataGridCheckBoxColumn Header="Actief" Binding="{Binding Enabled}" Width="64"/>
    </DataGrid.Columns>
   </DataGrid></StackPanel>
-  <WrapPanel>
-   <Button Name="Up" Content="Omhoog"/><Button Name="Down" Content="Omlaag"/>
-   <Button Name="ChangeExe" Content="EXE wijzigen…"/>
-  </WrapPanel>
  </StackPanel></Border>
  <Border Style="{StaticResource Card}"><StackPanel>
   <TextBlock Name="RequiresTitle" Style="{StaticResource Section}"/>
@@ -136,7 +133,7 @@ function Update-Requirements {
  }
  $row=$table.DefaultView[$index]
  $title.Text="Startvoorwaarden voor $($row['Name'])"
- $hint.Text="Dit programma start alleen als alle aangevinkte programma's al draaien. Laat alles uit voor alleen de lijstvolgorde."
+ $hint.Text="Vink aan wat al moet draaien. Laat alles uit als alleen de volgorde telt."
  $selected=@(([string]$row['Dependencies'] -split '\r?\n')|Where-Object {$_})
  $available=@(for($i=0;$i -lt $index;$i++){
   $other=$table.DefaultView[$i]

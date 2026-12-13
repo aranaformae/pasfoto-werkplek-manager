@@ -60,7 +60,39 @@ for($index=0;$index -lt $fixture.Apps.Count;$index++){
   if((ConvertTo-Json -InputObject $saved.Apps[$index].$field) -cne (ConvertTo-Json -InputObject $fixture.Apps[$index].$field)){throw "Program $index mismatch in $field"}
  }
 }
-# Feed a controlled result to the file picker. The EXE fixture must never run.
+# Exercise the real picker on this isolated runner. Only invoke buttons in
+# our own process, on a dialog carrying a fresh per-test title.
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,WindowsBase
+$references=@([Windows.Automation.AutomationElement].Assembly.Location,[Windows.Automation.ControlType].Assembly.Location,[Windows.DependencyObject].Assembly.Location)
+Add-Type -ReferencedAssemblies $references -TypeDefinition @'
+using System;
+using System.Threading;
+using System.Windows.Automation;
+public static class PickerTrial {
+ public static void Choose(string title, int pid, string buttonId) {
+  Thread worker=new Thread(delegate(){
+   for(int attempt=0;attempt<80;attempt++){
+    Thread.Sleep(150);
+    try {
+     var dialog=AutomationElement.RootElement.FindFirst(TreeScope.Children,
+      new AndCondition(new PropertyCondition(AutomationElement.ProcessIdProperty,pid),
+                       new PropertyCondition(AutomationElement.NameProperty,title)));
+     if(dialog==null) continue;
+     var button=dialog.FindFirst(TreeScope.Descendants,
+      new AndCondition(new PropertyCondition(AutomationElement.AutomationIdProperty,buttonId),
+                       new PropertyCondition(AutomationElement.ControlTypeProperty,ControlType.Button)));
+     if(button==null || !button.Current.IsEnabled)continue;
+     ((InvokePattern)button.GetCurrentPattern(InvokePattern.Pattern)).Invoke();
+     return;
+    } catch(ElementNotAvailableException){} catch(InvalidOperationException){}
+   }
+  });
+  worker.IsBackground=true;
+  worker.Start();
+ }
+}
+'@
+
 $pickQueue=[Collections.Queue]::new()
 $dummy=Join-Path $env:LOCALAPPDATA 'Test app [1].exe'
 $otherExe=Join-Path $env:LOCALAPPDATA 'Andere.EXE'
@@ -72,7 +104,14 @@ $pickQueue.Enqueue($otherExe)
 & "$app\Instellingen.ps1" -TestPicker {
  param($picker)
  if($picker.Filter -notlike '*exe*' -or !$picker.CheckFileExists -or $picker.Multiselect){throw 'Picker options'}
- $pickQueue.Dequeue()
+ $choice=$pickQueue.Dequeue()
+ $picker.Title='PWM-file-'+[guid]::NewGuid().ToString('N')
+ $buttonId=if($choice){'1'}else{'2'}
+ if($choice){$picker.FileName=$choice}
+ [PickerTrial]::Choose($picker.Title,$PID,$buttonId)
+ if($picker.ShowDialog($f)){return $picker.FileName}
+ if($choice){throw 'Unexpected cancellation'}
+
 } -Preview {
  param($dialog)
  $dialog.Show()
@@ -102,7 +141,7 @@ $pickQueue.Enqueue($otherExe)
 $roundTrip=Get-Content "$app\config.json" -Raw|ConvertFrom-Json
 if($roundTrip.Apps.Count -ne 4 -or $roundTrip.Apps[3].Dependencies.Count -ne 1 -or $roundTrip.Apps[3].Dependencies[0] -ne $fixture.Apps[2].Name -or $roundTrip.Apps[3].Path -ne $otherExe){throw 'EXE and dependencies did not persist'}
 $saved|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
-Write-Host 'Picker fixture, cancel, add, replace, dependency selection and ordering OK'
+Write-Host 'Native picker, cancel, add, replace, dependency selection and ordering OK'
 & "$app\UpdateMenu.ps1" -Preview {
  param($dialog)
  $dialog.Show()
