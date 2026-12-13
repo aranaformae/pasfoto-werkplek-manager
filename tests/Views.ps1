@@ -31,6 +31,10 @@ function Press-Button($dialog,$name){
 }
 & "$app\Instellingen.ps1" -Preview {
  param($dialog)
+ foreach($category in 'Camera','Printers','Shares'){
+  $null=@(Get-DeviceChoices $category)
+ }
+ Write-Host 'Local device enumeration completed, no real device values exported'
  $dialog.Show()
  $tabs=$dialog.FindName('Tabs')
  if($tabs.Items.Count -ne 4){throw 'Settings tabs missing'}
@@ -242,6 +246,9 @@ Write-Host 'All manager views rendered, action count, validation and settings ro
  $c.CameraPatterns=@('id:USB\Absent')
  $null=CheckHealth -Basic -Summary $summary
  if($summary.USB -ne 'Fout' -or $summary.Print -ne 'Fout'){throw 'Missing hardware not detected'}
+ function Get-PnpDevice([switch]$PresentOnly,$ErrorAction){throw 'Unavailable'}
+ $null=CheckHealth -Basic -Summary $summary
+ if($summary.USB -ne '?'){throw 'Unavailable USB scan reported a known state'}
  $tip=Get-HealthTip @{Apps='Fout';Print='Fout';USB='Fout';NAS='Fout';Disk='Fout'}
  $icon=[Windows.Forms.NotifyIcon]::new()
  try{$icon.Text=$tip;if($tip.Length -gt 63 -or $icon.Text -notmatch 'NAS Fout'){throw 'Invalid tooltip'}}finally{$icon.Dispose()}

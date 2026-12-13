@@ -4,6 +4,8 @@
 
 - Programma's toevoegen en bestaande EXE-paden wijzigen via de Windows-bestandskiezer.
 - Startvoorwaarden kiezen met vinkjes bij eerdere actieve programma's. Ongeldige keuzes blijven zichtbaar om ze te kunnen herstellen.
+- Doorzoekbare lijsten voor camera/USB, printers en gekoppelde netwerkstations, naast handmatige invoer.
+- Het systeemvakpictogram toont de laatste status van software, USB, printers, NAS en schijf bij aanwijzen.
 - De opstartvolgorde, vensterfocus, camera-instellingen en het bootstrapprotocol blijven ongewijzigd bij de update.
 
 ## 3.2.0-beta.4

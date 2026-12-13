@@ -54,6 +54,14 @@ Open **Instellingen → Programma’s**. Met **Programma toevoegen…** kies je 
 
 Kies alleen actieve programma’s die hoger in de lijst staan. Als een voorwaarde door verplaatsen, hernoemen of uitschakelen ongeldig wordt, kun je het rode vinkje weghalen of de volgorde herstellen. Behoud de ingestelde namen voor CameraApp en FocusApp als je alleen een bestand verplaatst.
 
+### Apparaten en netwerkstations
+
+Open **Instellingen → Hardware en NAS**. Gebruik **Apparaten kiezen…**, **Printers kiezen…** of **Stations kiezen…**. Zoek op naam of pad, vink de gewenste regels aan, klik op **Toevoegen** en daarna op **Opslaan**. Elke keer dat je de lijst opent, leest de manager de lokale Windows-gegevens opnieuw. De netwerkstationslijst toont bestaande koppelingen in je eigen sessie. Er wordt geen netwerk doorzocht.
+
+Je kunt ook rechtstreeks in de velden typen, één regel per apparaat. Gebruik een naam of zoekpatroon met * voor camera/USB, een exacte Windows-naam voor printers en bijvoorbeeld `U:|\server\share` voor een netwerkstation. Een apparaat met een dubbele naam krijgt bij selectie een unieke id:-regel. Controleer die opnieuw na een andere aansluiting of bij terugkeer naar een oudere bèta die alleen namen begrijpt. Bestaande regels blijven behouden. Verwijder een regel uit het veld om de controle te stoppen.
+
+Houd de muis boven het pictogram bij de klok voor de laatste controles van software, USB, printers, NAS en schijf. **OK** betekent dat de controle slaagde, **Fout** geeft een waarschuwing aan, **Uit** betekent dat geen actieve controle is ingesteld en **?** dat de status onbekend is. Dubbelklik voor een nieuwe controle en details. De USB-controle ziet Windows-apparaten, de printercontrole gebruikt de driverstatus en de NAS-controle controleert bereikbaarheid van het pad. Controleer de daadwerkelijke opname en afdruk op de werkplek.
+
 Het menu bij de klok gebruikt WinForms met een eigen weergave. Instellingen, updates, status en programmaherstel gebruiken de gedeelde WPF-opmaak. De bedrijfsnaam en het logo stel je in via Instellingen > Huisstijl. De Windows-meldingen, bestandskiezer en bevestigingen van de afzonderlijke updateworker blijven systeemvensters.
 
 Bij een vroege ontgrendeling wacht Startup tot de gedeelde taak vrij is. Dubbele opstartverzoeken worden apart tegengehouden. Test bij de volgende normale start of alle drie programma's precies één keer verschijnen. Bij een te vroege Unlock kan het log de overdracht van de venstercontrole tonen. Bij ontbrekende programma's kun je App\Start.vbs gebruiken of via het systeemvak Ontbrekende programma's starten kiezen. Test ook of de donatiemelding van digiCamControl verdwijnt. Alleen bij ingeschakelde donatiecontrole, een herkende melding en het juiste proces wordt de melding gesloten.

@@ -73,20 +73,17 @@ $body=@"
   <WrapPanel Name="Requirements" Margin="0,6,0,0"/>
  </StackPanel></Border></StackPanel></TabItem>
  <TabItem Header="Hardware en NAS"><StackPanel>
-  <Border Style="{StaticResource Card}"><StackPanel>
-   <DockPanel><Button Name="USB" Content="Apparaten kiezen…" DockPanel.Dock="Right"/><TextBlock Text="Camera en USB" Style="{StaticResource Section}"/></DockPanel>
-   <TextBlock Text="Kies uit de lijst of typ een apparaatnaam of zoekpatroon met * per regel."/>
-   <TextBox Name="Camera" AcceptsReturn="True" Height="53" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+  <Border Style="{StaticResource Card}" Padding="16,10" Margin="0,0,0,8"><StackPanel>
+   <DockPanel><Button Name="USB" Content="Apparaten kiezen…" DockPanel.Dock="Right"/><StackPanel><TextBlock Text="Camera en USB" Style="{StaticResource Section}" Margin="0,0,0,2"/><TextBlock Text="Kies uit de lijst of typ een apparaatnaam of zoekpatroon met * per regel."/></StackPanel></DockPanel>
+   <TextBox Name="Camera" AcceptsReturn="True" Margin="0,6,0,0" Height="53" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
   </StackPanel></Border>
-  <Border Style="{StaticResource Card}"><StackPanel>
-   <DockPanel><Button Name="PrintList" Content="Printers kiezen…" DockPanel.Dock="Right"/><TextBlock Text="Printers" Style="{StaticResource Section}"/></DockPanel>
-   <TextBlock Text="Kies uit de lijst of typ één exacte Windows-printernaam per regel."/>
-   <TextBox Name="Printers" AcceptsReturn="True" Height="53" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+  <Border Style="{StaticResource Card}" Padding="16,10" Margin="0,0,0,8"><StackPanel>
+   <DockPanel><Button Name="PrintList" Content="Printers kiezen…" DockPanel.Dock="Right"/><StackPanel><TextBlock Text="Printers" Style="{StaticResource Section}" Margin="0,0,0,2"/><TextBlock Text="Kies uit de lijst of typ één exacte Windows-printernaam per regel."/></StackPanel></DockPanel>
+   <TextBox Name="Printers" AcceptsReturn="True" Margin="0,6,0,0" Height="53" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
   </StackPanel></Border>
-  <Border Style="{StaticResource Card}"><StackPanel>
-   <DockPanel><Button Name="DriveList" Content="Stations kiezen…" DockPanel.Dock="Right"/><TextBlock Text="Netwerkstations" Style="{StaticResource Section}"/></DockPanel>
-   <TextBlock Text="Kies een gekoppeld station of typ per regel bijvoorbeeld U:|\\server\share"/>
-   <TextBox Name="Shares" AcceptsReturn="True" Height="53" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+  <Border Style="{StaticResource Card}" Padding="16,10" Margin="0,0,0,8"><StackPanel>
+   <DockPanel><Button Name="DriveList" Content="Stations kiezen…" DockPanel.Dock="Right"/><StackPanel><TextBlock Text="Netwerkstations" Style="{StaticResource Section}" Margin="0,0,0,2"/><TextBlock Text="Kies een gekoppeld station of typ per regel bijvoorbeeld U:|\\server\share"/></StackPanel></DockPanel>
+   <TextBox Name="Shares" AcceptsReturn="True" Margin="0,6,0,0" Height="53" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
   </StackPanel></Border>
  </StackPanel></TabItem>
  <TabItem Header="Huisstijl"><Border Style="{StaticResource Card}"><StackPanel>

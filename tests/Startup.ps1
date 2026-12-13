@@ -78,6 +78,8 @@ try{
   $action=$popup.Items|Where-Object Text -eq "Ontbrekende programma's starten"
   if(!$action){throw 'Missing recovery command'}
   $action.PerformClick()
+  if($tray.Text -notmatch 'Software OK' -or $tray.Text -notmatch 'USB Uit'){throw 'Tray status after live program scan incorrect'}
+  Write-Host 'Tray hover checked against three running test programs'
  }
  Wait-Log '[Donation] Sluitopdracht donatiemelding uitgevoerd.'
  $idsAfter=@(Get-Process PWMTrial1,PWMTrial2,PWMTrial3|Sort-Object Id|ForEach-Object Id)

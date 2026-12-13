@@ -56,6 +56,17 @@ Behoud bestaande taken met dezelfde naam (installatie werkt die bij). Importeer
 het registerbestand niet bij upgrade. Configuratie en ARSO blijven lokaal.
 Controleer de drie taken, Opstart.log, TrayReady.json, logo en instellingen.
 
+APPARATEN EN STATUS
+Ga naar Instellingen > Hardware en NAS en kies Apparaten kiezen, Printers
+kiezen of Stations kiezen. Zoek, vink aan, klik op Toevoegen en op Opslaan.
+De lijst toont aangesloten apparaten, geïnstalleerde printers en al gekoppelde
+netwerkstations. Handmatig typen blijft mogelijk, één regel per apparaat.
+Bij gelijke USB-namen gebruikt de lijst het apparaat-ID. Controleer id:-regels
+na een andere aansluiting of rollback naar een versie zonder ID-ondersteuning.
+Houd de muis boven het pictogram bij de klok voor de laatste controles.
+OK = in orde, Fout = waarschuwing, Uit = geen controle ingesteld, ? = onbekend.
+Dubbelklik voor een actuele controle met details.
+
 VAN BÈTA 4 NAAR BÈTA 5
 Kies Software-updates > beta > Opslaan. Kies daarna via het systeemvak
 Beschikbare update installeren. Laat de drie programma's open.
