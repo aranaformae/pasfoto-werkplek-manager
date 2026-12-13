@@ -17,6 +17,12 @@ jobs:
           persist-credentials: false
       - shell: powershell
         run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests/Validate.ps1
+      - name: Unlock before Startup and duplicate Startup
+        env:
+          RUNNER_ENVIRONMENT: ${{ runner.environment }}
+        shell: powershell
+        timeout-minutes: 4
+        run: powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File tests/Startup.ps1
       - name: Installer, signed fixture, live tray and rollback
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}

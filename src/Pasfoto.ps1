@@ -5,10 +5,24 @@ New-Item -ItemType Directory -Path $base -Force | Out-Null
 $log=Join-Path $base 'Opstart.log'
 function Log($s){try {Add-Content -LiteralPath $log -Value ('[{0}] [{1}] {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'),$Mode,$s)}catch{} }
 $mutex=New-Object System.Threading.Mutex($false,'Local\PasfotoWerkplek-v31-startup')
+# A second Startup should exit, but an earlier Unlock must not suppress Startup.
+$startupGate=[Threading.Mutex]::new($false,'Local\PasfotoWerkplek-startup-instance')
+$ownsGate=$false
 $owned=$false
 try {
-try {$owned=$mutex.WaitOne($(if($Mode -eq 'Unlock'){120000}else{0}))}catch [System.Threading.AbandonedMutexException]{$owned=$true}
-if(-not $owned){Log 'Andere opstartprocedure actief.';return}
+ if($Mode -eq 'Startup'){
+  try{$ownsGate=$startupGate.WaitOne(0)}catch [Threading.AbandonedMutexException]{$ownsGate=$true}
+  if(!$ownsGate){Log 'Tweede opstartverzoek overgeslagen.';return}
+ }
+ try{
+  $owned=$mutex.WaitOne(0)
+  if(!$owned){
+   Log 'Wacht op de actieve taak voor opstarten, ontgrendelen of bijwerken.'
+   $owned=$mutex.WaitOne(120000)
+  }
+ }catch [Threading.AbandonedMutexException]{$owned=$true}
+ if(!$owned){Log 'Time-out na 120 seconden. Start zo nodig App\Start.vbs.';exit 1}
+ Log 'Taak gestart.'
 $c=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'config.json') -Raw | ConvertFrom-Json
  . (Join-Path $PSScriptRoot 'Beheer.ps1')
 $c=MergeConfig $c
@@ -65,7 +79,12 @@ function FocusPhotos {
 if($Mode -eq 'Unlock'){
  if(DoneFocus){return}
  $end=(Get-Date).AddSeconds($c.UnlockWait)
- do {if(Unlocked){$r=Popup;if($r -eq 'OK' -and (FocusPhotos)){return}};Start-Sleep -Milliseconds 500}while((Get-Date) -lt $end)
+ do {
+  # Startup performs the same popup and focus checks after launching the apps.
+  try{$free=$startupGate.WaitOne(0)}catch [Threading.AbandonedMutexException]{$free=$true}
+  if(!$free){Log 'Opstarttaak neemt de venstercontrole over.';return}
+  $startupGate.ReleaseMutex()
+  if(Unlocked){$r=Popup;if($r -eq 'OK' -and (FocusPhotos)){return}};Start-Sleep -Milliseconds 500}while((Get-Date) -lt $end)
  Log 'Ontgrendeling: donatiecontrole of focus niet bevestigd; volgende ontgrendeling probeert opnieuw.';return
 }
  $c.Apps=@($c.Apps | Where-Object {$_.Enabled -ne $false})
@@ -113,4 +132,4 @@ foreach($a in $c.Apps){if(@(Proc $a.Path).Count -eq 0){$script:warn++;Log "Niet 
 try{$checks=@(CheckHealth -Basic);foreach($check in $checks){Log $check;if($check -match '^WAARSCHUWING'){$script:warn++}}}catch{Log "Controle: $_"};Progress $labels.Count;$ui.Countdown.Text='';$script:finished=$true
 if($script:warn){$ui.Headline.Text='Aandacht vereist';$ui.Status.Text='Controleer de meldingen. Details blijven beschikbaar via het systeemvak.';Say ($labels.Count-1) "$script:warn waarschuwing(en)" '#B45D00';$ui.Skip.Content='Sluiten en verdergaan';if(Unlocked){$null=WaitFor 30 {!(Unlocked) -or !$w.IsVisible}}}else{$ui.Headline.Text='Werkplek gereed';$ui.Status.Text='De opstartcontroles zijn afgerond.';Say ($labels.Count-1) 'Gereed' '#21844A';$null=WaitFor $c.CloseSeconds {$false}}
 $w.Topmost=$false;$w.Hide();if(Unlocked){if((Popup) -eq 'OK' -and !(DoneFocus)){if(!(FocusPhotos)){Log 'Voorgrond niet bevestigd; opnieuw bij ontgrendeling.'}}};if($c.TrayEnabled){try{$taskSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$service=New-Object -ComObject 'Schedule.Service';$service.Connect();$task=$service.GetFolder('\').GetTask("PasfotoWerkplek-Tray-$taskSid");$null=$task.Run($null);Log 'Onafhankelijke systeemvaktaak aangeroepen.'}catch{Log "Systeemvaktaak niet beschikbaar; directe start: $_";Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Tray')}};$w.Dispatcher.InvokeShutdown()
-}catch{Log "FATAAL: $_";if($Mode -eq 'Startup'){try{[void][System.Windows.MessageBox]::Show($_.Exception.Message,'Pasfoto Werkplek')}catch{}}}finally{if($owned){$mutex.ReleaseMutex()};$mutex.Dispose()}
+}catch{Log "FATAAL: $_";if($Mode -eq 'Startup'){try{[void][System.Windows.MessageBox]::Show($_.Exception.Message,'Pasfoto Werkplek')}catch{}}}finally{if($owned){$mutex.ReleaseMutex()};$mutex.Dispose();if($ownsGate){$startupGate.ReleaseMutex()};$startupGate.Dispose()}
