@@ -136,7 +136,7 @@ $f.FindName('Save').Add_Click({
    $exe=[string]$row['Path']
    if(!$name -or !$exe -or ![IO.Path]::IsPathRooted($exe)){throw 'Elk programma heeft een naam en een volledig EXE-pad nodig.'}
    $deps=@(([string]$row['Dependencies'] -split ';')|ForEach-Object {$_.Trim()}|Where-Object {$_})
-   [pscustomobject]@{Name=$name;Path=$exe;Dependencies=$deps;Enabled=[bool]$row['Enabled']}
+   [pscustomobject]@{Name=$name;Path=$exe;Enabled=[bool]$row['Enabled'];Dependencies=$deps}
   })
   if(!$apps.Count -or @($apps.Name|Sort-Object -Unique).Count -ne $apps.Count){throw 'Gebruik unieke namen en minimaal één programma.'}
   $seen=@()

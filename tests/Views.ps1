@@ -53,7 +53,12 @@ function Press-Button($dialog,$name){
  if($dialog.IsVisible){throw $dialog.FindName('Feedback').Text}
 }
 $saved=Get-Content "$app\config.json" -Raw|ConvertFrom-Json
-if($saved.CameraPatterns[0] -ne 'Test*' -or ($saved.Apps|ConvertTo-Json -Depth 10) -ne ($fixture.Apps|ConvertTo-Json -Depth 10)){throw 'Settings round trip failed'}
+if($saved.CameraPatterns[0] -ne 'Test*' -or $saved.Apps.Count -ne $fixture.Apps.Count){throw 'Settings round trip failed'}
+for($index=0;$index -lt $fixture.Apps.Count;$index++){
+ foreach($field in 'Name','Path','Enabled','Dependencies'){
+  if((ConvertTo-Json -InputObject $saved.Apps[$index].$field) -cne (ConvertTo-Json -InputObject $fixture.Apps[$index].$field)){throw "Program $index mismatch in $field"}
+ }
+}
 & "$app\UpdateMenu.ps1" -Preview {
  param($dialog)
  $dialog.Show()

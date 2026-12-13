@@ -1,10 +1,12 @@
 # Changelog
 
-## 3.2.0 (in voorbereiding, nog niet gepubliceerd)
+## 3.2.0-beta.4
 
-- De beheerder bevestigde de update van bèta 2 naar bèta 3, rollback en terugkeer naar bèta 3 op Windows 11 Pro. De overige praktijkcontroles staan nog open.
-- Versieaanduidingen en instructies bijgewerkt. De functionaliteit, publieke sleutel, updater en het bootstrapprotocol blijven gelijk aan bèta 3.
-- Kanaalkeuze getest met lokale testgegevens. De proef met een gepubliceerde stabiele versie is pas mogelijk na vrijgave.
+- Vroege ontgrendeling onderdrukt het starten van de programma’s niet meer. Dubbele opstartverzoeken worden apart afgevangen.
+- Het systeemvak controleert na programmaherstel ook vertraagde donatiemeldingen van de ingestelde camera-app.
+- Gedeelde vormgeving voor systeemvakmenu, instellingen, software-updates, diagnose en herstel. Nederlandse velden, een tabblad Huisstijl en een logokiezer.
+- De tests gebruiken tijdelijke vensters, lokale voorbeeldgegevens en de bestaande updater van bèta 3. Bootstrapprotocol 1 blijft geldig.
+- De beheerder bevestigde de update van bèta 2 naar bèta 3, rollback en terugkeer naar bèta 3. De nieuwe versie en de overige praktijkcontroles moeten nog op de werkplek worden bevestigd.
 
 ## 3.2.0-beta.3
 

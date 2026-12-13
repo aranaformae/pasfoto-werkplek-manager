@@ -13,7 +13,7 @@ NIEUW v3.1.1
 Stop een eventueel bestaande Werkplek Manager via het systeemvak voordat je installeert. De bestaande config.json wordt behouden; nieuwe velden worden bij het lezen aangevuld. Start de geïnstalleerde Start.vbs via %LOCALAPPDATA%\PasfotoWerkplek\App (niet de uitgepakte kopie). De systeemvakmanager heeft vanaf v3.1.2 een eigen taak; controles wachten normaal op de opstartprocedure. Waarschuwingen bij opstarten blijven maximaal 30 seconden zichtbaar, daarna via systeemvak en log.
 Instellingen > Hardware en NAS: vul camera-wildcards, exacte printernamen en NAS-regels in (bijvoorbeeld U:|\\NAS\PrintUploads, alleen een voorbeeld). Gebruik de USB- en printerlijsten. Geen wachtwoorden in de configuratie. Bestaande stations worden niet geforceerd verwijderd; Windows moet toegang hebben. NAS kan traag reageren en controles tijdelijk vertragen.
 Instellingen > Programma's: voeg EXE-paden toe, vink Actief aan, gebruik Omhoog/Omlaag. Afhankelijkheden zijn namen van eerder geplaatste actieve programma's; er wordt gecontroleerd of het proces aanwezig is, niet of de applicatie inhoudelijk gereed is. CameraApp en FocusApp zijn namen in config.json; houd de oorspronkelijke namen aan of pas die velden handmatig aan. Herstartpogingen uitsluitend als proces ontbreekt, geen geforceerde beëindiging. Periodiek automatisch starten van ontbrekende processen staat standaard uit (ook na hervatten); inschakelen via AutoRecoverMissing. Een timerpauze kan wijzen op hervatten, maar is geen gegarandeerd Windows-resume-event. Handmatig herstarten vraagt bevestiging en probeert normale venstersluiting.
-Huisstijl: stel onder Algemeen een bedrijfsnaam en het absolute pad van een eigen PNG/JPG in. De standaardheader is generiek. Bedrijfsgegevens blijven lokaal.
+Huisstijl: stel onder Huisstijl een bedrijfsnaam en het absolute pad van een eigen PNG/JPG in. De standaardheader is generiek. Bedrijfsgegevens blijven lokaal.
 Diagnostiek: systeemvak > Werkplekstatus of ZIP exporteren. ZIP bevat status en actueel log, geen foto’s; controleer voor extern delen op lokale namen en paden. CPU/RAM momentopname, SSD-status/temperatuur afhankelijk van hardware en rechten, printerstatus afhankelijk van driver. USB-detectie bewijst geen cameraverbinding in digiCamControl. Windows Update controleert bekende herstartflags, zoekt of installeert geen updates. BitLocker en ARSO tonen beschikbare status/beleid, geen bewijs van succesvolle automatische aanmelding. Logrotatie bij 2 MiB en oude geroteerde logs standaard 30 dagen.
 TESTVOLGORDE: normale start, twee gelijktijdige starts, instellingen opslaan, ontbrekend testprogramma, USB los/vast, NAS niet bereikbaar, printer offline, systeemvakmelding, ZIP export, slaap/hervat, ARSO herstart en koude start, eerste en tweede ontgrendeling. Controleer focus en donatiemelding. Niet op Windows getest.
 
@@ -48,10 +48,19 @@ Behoud bestaande taken met dezelfde naam (installatie werkt die bij). Importeer
 het registerbestand niet bij upgrade. Configuratie en ARSO blijven lokaal.
 Controleer de drie taken, Opstart.log, TrayReady.json, logo en instellingen.
 
+VAN BÈTA 3 NAAR BÈTA 4
+Kies Software-updates > beta > Opslaan. Kies daarna via het systeemvak
+Beschikbare update installeren. Laat de drie programma's open.
+Controleer na de update de versie en Instellingen > Huisstijl.
+Test bij de volgende aanmelding of alle programma's één keer starten.
+Ontbrekende programma's starten controleert nu ook de donatiemelding van
+de ingestelde camera-app. Laat het venster even staan tijdens de controle.
+Bij problemen controleer je Opstart.log en gebruik je App\Start.vbs.
+
 AUTOMATISCHE UPDATES EN HERSTEL
 Na een rollback blijft de modus manual actief. Kies voor normaal gebruik
 Software-updates > stable > idle > Opslaan. Na publicatie van 3.2.0 kan
-de geïnstalleerde bèta 3 direct bijwerken. Opnieuw installeren is overbodig.
+de geïnstalleerde bèta 4 direct bijwerken. Opnieuw installeren is overbodig.
 Gebruik Beschikbare update installeren voor direct bijwerken na publicatie.
 Controleer UpdateHistory.log, Backups, TrayReady.json, instellingen en de
 proces-ID's van de drie programma's. Beta is alleen bedoeld voor testversies.
