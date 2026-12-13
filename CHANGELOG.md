@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.0-beta.3
+
+- Testrelease voor de automatische update vanaf de gepubliceerde bèta 2.
+- Versie zichtbaar in WPF, het systeemvak en het logboek. Geen functionele wijzigingen aan de werkplek of de updater. Bootstrapprotocol 1 blijft geldig.
+- Windows-runner gebruikt het echte voorgaande releasepakket en de automatische systeemvakcontrole. De fysieke Windows 11-proef blijft afzonderlijk nodig.
+
 ## 3.2.0-beta.2
 
 - RSA-3072 via macOS, vaste publieke sleutel en onafhankelijke verificatie van de installatie-ZIP.

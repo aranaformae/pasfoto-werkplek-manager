@@ -17,7 +17,7 @@ function LoadConfig{$script:c=MergeConfig (Get-Content $config -Raw|ConvertFrom-
 LoadConfig
 if(-not $c.TrayEnabled){Log 'Systeemvak uitgeschakeld in config.json.';return}
 $context=New-Object Windows.Forms.ApplicationContext
-$tray=New-Object Windows.Forms.NotifyIcon;$tray.Text='Pasfoto Werkplek v3.2.0-beta.2';$tray.Icon=[Drawing.SystemIcons]::Information;$tray.Visible=$false
+$tray=New-Object Windows.Forms.NotifyIcon;$tray.Text='Pasfoto Werkplek v3.2.0-beta.3';$tray.Icon=[Drawing.SystemIcons]::Information;$tray.Visible=$false
 $menu=New-Object Windows.Forms.ContextMenuStrip;$tray.ContextMenuStrip=$menu
 $script:last=@();$script:previous='';$script:busy=$false;$script:lastCheck=Get-Date
 function AddTrayItem([string]$text,[scriptblock]$action){$it=$menu.Items.Add($text);$it.Add_Click($action)}

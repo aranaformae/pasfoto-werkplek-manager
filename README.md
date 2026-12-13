@@ -1,6 +1,6 @@
 # Pasfoto Werkplek Manager
 
-Windows 11 Pro / Windows PowerShell 5.1 werkplekbeheer voor digiCamControl, ID Photos Pro 8 en Phocs. Startprogramma's, ARSO-ontgrendeling, WPF, systeemvak, hardware- en opslagcontroles. De release 3.2.0-beta.2 is een testkandidaat, niet een productieverklaring.
+Windows 11 Pro / Windows PowerShell 5.1 werkplekbeheer voor digiCamControl, ID Photos Pro 8 en Phocs. Startprogramma's, ARSO-ontgrendeling, WPF, systeemvak, hardware- en opslagcontroles. De release 3.2.0-beta.3 is een testkandidaat, niet een productieverklaring.
 
 ## Installatie
 
@@ -36,15 +36,28 @@ Installeren.ps1 kopieert Bootstrap.vbs, UpdateHost.vbs en Updater.ps1 (als Updat
 4. Controleer de [gepubliceerde release](https://github.com/aranaformae/pasfoto-werkplek-manager/releases) en voer in de gecontroleerde clone van die versie op de Mac uit met Python 3, cryptography en gh. Gebruik een nieuwe lege doelmap.
 
 ```sh
-gh release download v3.2.0-beta.2 --dir dist/beta2
-python3 -I tools/verify_release.py dist/beta2
+gh release download v3.2.0-beta.3 --dir dist/beta3
+python3 -I tools/verify_release.py dist/beta3
 ```
 
 De beheerder controleert ook de publieke XML tegen de onafhankelijke vingerafdruk. Het script vergelijkt de bestanden met src (afgezien van regeleinden), voegt alleen UpdatePublicKey.xml toe en vergelijkt alle oorspronkelijke bestanden byte voor byte. De aparte .sha256 hoort bij de installatie-ZIP. Deel deze waarde via een vertrouwd kanaal. Het manifest geldt voor de ongewijzigde update-ZIP.
 
+## Praktijktest van 3.2.0-beta.2 naar 3.2.0-beta.3
+
+Controleer eerst de geïnstalleerde versie via Software-updates. Bij bèta 3 is de
+update al uitgevoerd als je vanaf bèta 2 bent begonnen en niet handmatig hebt
+geïnstalleerd. Controleer UpdateHistory.log op de overgang en de melding OK.
+Bij bèta 2 kies je beta en startup, sla je op en sluit je alleen de manager
+via het systeemvak. Start %LOCALAPPDATA%\PasfotoWerkplek\App\StartTray.vbs.
+Laat de drie programma's open en vergelijk hun proces-ID's voor en na de update.
+Controleer ook de nieuwe versie in TrayReady.json en de oude versie in Backups.
+Na een geslaagde proef kun je via Vorige versie herstellen terug naar bèta 2.
+Controleer dan manual en installeer bèta 3 via Beschikbare update installeren.
+Zet daarna het kanaal terug op stable en de modus op idle.
+
 ## Testgrenzen
 
-Validate.ps1 controleert PowerShell 5.1, WPF/XAML, NotifyIcon, migratie, versies, RSA en herstel. Integration.ps1 gebruikt een wegwerprunner met een tijdelijke testsleutel, een lokale downloadvervanger, echte taakregistratie, mapwissels, systeemvak en herstel. Published.ps1 test na publicatie het downloaden vanaf GitHub en de geïnstalleerde worker met een kunstmatig verlaagde versie. Deze twee scripts zijn uitsluitend voor GitHub-hosted Windows-runners.
+Validate.ps1 controleert PowerShell 5.1, WPF/XAML, NotifyIcon, migratie, versies, RSA en herstel. Integration.ps1 gebruikt een wegwerprunner met een tijdelijke testsleutel, een lokale downloadvervanger, echte taakregistratie, mapwissels, systeemvak en herstel. Published.ps1 installeert na publicatie de echte, via SHA256 gecontroleerde bèta 2. Het systeemvak start zelf de update via GitHub. De test controleert versie, back-up, instellingen, updategeschiedenis en nieuwe systeemvak-PID. Deze twee scripts zijn uitsluitend voor GitHub-hosted Windows-runners.
 
 Wacht op de bevestigde installatie op Windows 11 Pro vóór de opvolgende testbeta. Volg LEESMIJ voor de proef met twee echte versies en rollback. Controleer ook ARSO, focus, camera, printer, NAS, hardware, lokale huisstijl en de ongewijzigde proces-ID’s. Pas na geslaagde praktijkproeven mag de beta-beperking in de workflow via review worden aangepast voor stable.
 
