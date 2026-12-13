@@ -19,7 +19,7 @@ LoadConfig
 if(-not $c.TrayEnabled){Log 'Systeemvak uitgeschakeld in config.json.';return}
 . (Join-Path $PSScriptRoot 'ManagerUI.ps1')
 $context=New-Object Windows.Forms.ApplicationContext
-$tray=New-Object Windows.Forms.NotifyIcon;$tray.Text='Pasfoto Werkplek v3.2.0-beta.5';$tray.Icon=[Drawing.SystemIcons]::Information;$tray.Visible=$false
+$tray=New-Object Windows.Forms.NotifyIcon;$tray.Text='Pasfoto Werkplek · Eerste controle volgt';$tray.Icon=[Drawing.SystemIcons]::Information;$tray.Visible=$false
 $menu=New-Object Windows.Forms.ContextMenuStrip;$tray.ContextMenuStrip=$menu
 $script:last=@();$script:previous='';$script:busy=$false;$script:lastCheck=Get-Date
 Set-ManagerMenu $menu $c
@@ -31,7 +31,7 @@ function AddTrayItem([int]$icon,[string]$text,[scriptblock]$action){
  $it.Margin=[Windows.Forms.Padding]::new(0,0,12,0)
  $it.Add_Click($action)
 }
-function Scan {if($script:busy){return};$script:busy=$true;try{LoadConfig;RotateLogs;$script:last=@(CheckHealth);$bad=@($script:last|Where-Object {$_ -like 'WAARSCHUWING:*'});$tray.Icon=if($bad.Count){[Drawing.SystemIcons]::Warning}else{[Drawing.SystemIcons]::Information};$key=$bad -join "`n";if($key -and $key -ne $script:previous){$tray.ShowBalloonTip(5000,'Pasfoto Werkplek',($bad -join "`n"),[Windows.Forms.ToolTipIcon]::Warning);Log $key};$script:previous=$key;$script:lastCheck=Get-Date}catch{Log "Diagnose mislukt: $_"}finally{$script:busy=$false}}
+function Scan {if($script:busy){return};$script:busy=$true;try{LoadConfig;RotateLogs;$summary=@{};$script:last=@(CheckHealth -Summary $summary);$tray.Text=Get-HealthTip $summary;$bad=@($script:last|Where-Object {$_ -like 'WAARSCHUWING:*'});$tray.Icon=if($bad.Count){[Drawing.SystemIcons]::Warning}else{[Drawing.SystemIcons]::Information};$key=$bad -join "`n";if($key -and $key -ne $script:previous){$tray.ShowBalloonTip(5000,'Pasfoto Werkplek',($bad -join "`n"),[Windows.Forms.ToolTipIcon]::Warning);Log $key};$script:previous=$key;$script:lastCheck=Get-Date}catch{$tray.Text='Status onbekend · Controleer Werkplekstatus';Log "Diagnose mislukt: $_"}finally{$script:busy=$false}}
 function ShowStatus {Scan;Show-ManagerReport $c 'Werkplekstatus' $script:last}
 function CheckDonation {
  if($c.DonationEnabled){

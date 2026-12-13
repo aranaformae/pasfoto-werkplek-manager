@@ -182,3 +182,68 @@ Show-ManagerReport $fixture 'Werkplekstatus' @('OK  digiCamControl','OK  ID Phot
  }finally{$bmp.Dispose();$popup.Close()}
 }
 Write-Host 'All manager views rendered, action count, validation and settings round trip OK'
+
+# Mock only enumeration. Use real controls and a private, disposable config.
+& {
+ function Get-PnpDevice([switch]$PresentOnly,$ErrorAction){
+  [pscustomobject]@{FriendlyName='Test Camera [A]';InstanceId='USB\A';Status='OK';Class='Camera'}
+  foreach($n in 1,2){[pscustomobject]@{FriendlyName='Test USB';InstanceId="USB\B$n";Status='OK';Class='USB'}}
+ }
+ function Get-CimInstance($ClassName,$Filter,$ErrorAction){
+  if($ClassName -eq 'Win32_Printer'){[pscustomobject]@{Name='Test printer';PrinterStatus=3;Default=$true;WorkOffline=$false}}
+  elseif($ClassName -eq 'Win32_LogicalDisk'){[pscustomobject]@{DeviceID='Z:';ProviderName='\\example.invalid\test'}}
+ }
+ function Get-PSDrive($PSProvider,$ErrorAction){}
+ $fixture.Printers=@('Handmatig')
+ $fixture.CameraPatterns=@('Hand*')
+ $fixture.NetworkShares=@([pscustomobject]@{Drive='U:';Path='\\example.invalid\manual'})
+ $fixture|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
+ & "$app\Instellingen.ps1" -TestDevices {
+  param($pickerWindow,$category)
+  $pickerWindow.Show()
+  $options=$pickerWindow.FindName('Choices').Children
+  if(!$options.Count){throw 'No choices'}
+  $pickerWindow.FindName('Search').Text='no-match'
+  if($options[0].Visibility -ne 'Collapsed'){throw 'Search ignored'}
+  $pickerWindow.FindName('Search').Text=''
+  foreach($option in $options){
+   if($option.IsEnabled){
+    $option.IsChecked=$true
+    $option.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+   }
+  }
+  Render-Page $pickerWindow "picker-$category"
+  Press-Button $pickerWindow 'Append'
+  if($pickerWindow.IsVisible){$pickerWindow.Close()}
+ } -Preview {
+  param($editor)
+  $editor.Show()
+  $editor.FindName('Tabs').SelectedIndex=2
+  foreach($button in 'USB','PrintList','DriveList','PrintList'){
+   Press-Button $editor $button
+   if($editor.FindName('Feedback').Text){throw $editor.FindName('Feedback').Text}
+  }
+  Render-Page $editor 'hardware'
+  Press-Button $editor 'Save'
+  if($editor.IsVisible){throw $editor.FindName('Feedback').Text}
+ }
+ $c=Get-Content "$app\config.json" -Raw|ConvertFrom-Json
+ if($c.Printers.Count -ne 2 -or $c.Printers[0] -ne 'Handmatig' -or $c.Printers[1] -ne 'Test printer'){throw 'Printer choice or manual entry lost'}
+ if($c.NetworkShares.Count -ne 2 -or $c.NetworkShares[1].Drive -ne 'Z:' -or $c.NetworkShares[1].Path -ne '\\example.invalid\test'){throw 'Mapped station lost'}
+ if($c.CameraPatterns.Count -ne 4 -or $c.CameraPatterns[0] -ne 'Hand*' -or 'id:USB\B1' -notin $c.CameraPatterns){throw 'Device choices missing'}
+ . "$app\Beheer.ps1"
+ $c.CameraPatterns=@($c.CameraPatterns|Where-Object {$_ -ne 'Hand*'})
+ $c.Printers=@('Test printer')
+ $c.NetworkShares=@()
+ $summary=@{}
+ $null=CheckHealth -Basic -Summary $summary
+ if($summary.USB -ne 'OK' -or $summary.Print -ne 'OK' -or $summary.NAS -ne 'Uit'){throw 'Healthy/unconfigured state incorrect'}
+ $c.Printers=@('Unknown')
+ $c.CameraPatterns=@('id:USB\Absent')
+ $null=CheckHealth -Basic -Summary $summary
+ if($summary.USB -ne 'Fout' -or $summary.Print -ne 'Fout'){throw 'Missing hardware not detected'}
+ $tip=Get-HealthTip @{Apps='Fout';Print='Fout';USB='Fout';NAS='Fout';Disk='Fout'}
+ $icon=[Windows.Forms.NotifyIcon]::new()
+ try{$icon.Text=$tip;if($tip.Length -gt 63 -or $icon.Text -notmatch 'NAS Fout'){throw 'Invalid tooltip'}}finally{$icon.Dispose()}
+ Write-Host 'Device selection, manual entries, duplicate names, hardware states and NotifyIcon tooltip OK'
+}

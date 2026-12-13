@@ -1,4 +1,4 @@
-﻿param([scriptblock]$Preview,[scriptblock]$TestPicker)
+﻿param([scriptblock]$Preview,[scriptblock]$TestPicker,[scriptblock]$TestDevices)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Beheer.ps1')
 . (Join-Path $PSScriptRoot 'ManagerUI.ps1')
@@ -74,19 +74,19 @@ $body=@"
  </StackPanel></Border></StackPanel></TabItem>
  <TabItem Header="Hardware en NAS"><StackPanel>
   <Border Style="{StaticResource Card}"><StackPanel>
-   <DockPanel><Button Name="USB" Content="USB-lijst tonen" DockPanel.Dock="Right"/><TextBlock Text="Camera en USB" Style="{StaticResource Section}"/></DockPanel>
-   <TextBlock Text="Eén apparaatnaam of zoekpatroon met * per regel."/>
-   <TextBox Name="Camera" AcceptsReturn="True" Height="64" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+   <DockPanel><Button Name="USB" Content="Apparaten kiezen…" DockPanel.Dock="Right"/><TextBlock Text="Camera en USB" Style="{StaticResource Section}"/></DockPanel>
+   <TextBlock Text="Kies uit de lijst of typ een apparaatnaam of zoekpatroon met * per regel."/>
+   <TextBox Name="Camera" AcceptsReturn="True" Height="53" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
   </StackPanel></Border>
   <Border Style="{StaticResource Card}"><StackPanel>
-   <DockPanel><Button Name="PrintList" Content="Printerlijst tonen" DockPanel.Dock="Right"/><TextBlock Text="Printers" Style="{StaticResource Section}"/></DockPanel>
-   <TextBlock Text="Eén exacte Windows-printernaam per regel."/>
-   <TextBox Name="Printers" AcceptsReturn="True" Height="64" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+   <DockPanel><Button Name="PrintList" Content="Printers kiezen…" DockPanel.Dock="Right"/><TextBlock Text="Printers" Style="{StaticResource Section}"/></DockPanel>
+   <TextBlock Text="Kies uit de lijst of typ één exacte Windows-printernaam per regel."/>
+   <TextBox Name="Printers" AcceptsReturn="True" Height="53" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
   </StackPanel></Border>
   <Border Style="{StaticResource Card}"><StackPanel>
-   <TextBlock Text="Netwerkstations" Style="{StaticResource Section}"/>
-   <TextBlock Text="Eén koppeling per regel, bijvoorbeeld U:|\\server\share"/>
-   <TextBox Name="Shares" AcceptsReturn="True" Height="64" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+   <DockPanel><Button Name="DriveList" Content="Stations kiezen…" DockPanel.Dock="Right"/><TextBlock Text="Netwerkstations" Style="{StaticResource Section}"/></DockPanel>
+   <TextBlock Text="Kies een gekoppeld station of typ per regel bijvoorbeeld U:|\\server\share"/>
+   <TextBox Name="Shares" AcceptsReturn="True" Height="53" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
   </StackPanel></Border>
  </StackPanel></TabItem>
  <TabItem Header="Huisstijl"><Border Style="{StaticResource Card}"><StackPanel>
@@ -230,12 +230,126 @@ $f.FindName('Browse').Add_Click({
  $picker.Filter='Afbeeldingen|*.png;*.jpg;*.jpeg'
  if($picker.ShowDialog($f)){$f.FindName('LogoPath').Text=$picker.FileName}
 })
-$f.FindName('USB').Add_Click({
- try{Show-ManagerReport $c 'USB-apparaten' @(Get-PnpDevice -PresentOnly|Where-Object {$_.InstanceId -like 'USB*'}|Select-Object -ExpandProperty FriendlyName)}catch{Show-ManagerError $f $_.Exception.Message}
-})
-$f.FindName('PrintList').Add_Click({
- try{Show-ManagerReport $c 'Printers' @(Get-CimInstance Win32_Printer|Select-Object -ExpandProperty Name)}catch{Show-ManagerError $f $_.Exception.Message}
-})
+function Get-DeviceChoices($kind){
+ switch($kind){
+  'Camera' {
+   $devices=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {
+    $_.InstanceId -like 'USB\*' -or $_.Class -in 'Camera','Image','USB','USBDevice'
+   })
+   foreach($device in $devices){
+    $label=[string]$device.FriendlyName
+    # Prefer the same FriendlyName matching used by existing installations.
+    $value=[Management.Automation.WildcardPattern]::Escape($label)
+    $info="$($device.Class) · $($device.Status)"
+    if(!$label -or @($devices|Where-Object FriendlyName -eq $label).Count -gt 1){
+     if(!$device.InstanceId){continue}
+     if(!$label){$label='USB-apparaat'}
+     $value='id:'+$device.InstanceId
+     $info+=" · $($device.InstanceId)"
+    }
+    [pscustomobject]@{Label=$label;Info=$info;Value=$value}
+   }
+  }
+  'Printers' {
+   foreach($printer in (Get-CimInstance Win32_Printer -ErrorAction Stop)){
+    if(!$printer.Name){continue}
+    $description=if($printer.WorkOffline){'Offline'}elseif($printer.Default){'Standaardprinter'}else{'Geïnstalleerd'}
+    [pscustomobject]@{Label=$printer.Name;Info=$description;Value=$printer.Name}
+   }
+  }
+  'Shares' {
+   $paths=@{}
+   foreach($drive in (Get-PSDrive -PSProvider FileSystem -ErrorAction Stop)){
+    if($drive.Name -notmatch '^[A-Za-z]$'){continue}
+    $remote=if($drive.DisplayRoot){$drive.DisplayRoot}else{$drive.Root}
+    if($remote -like '\\*'){$paths[$drive.Name+':']=$remote}
+   }
+   try{
+    foreach($disk in (Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=4' -ErrorAction Stop)){
+     if($disk.DeviceID -match '^[A-Za-z]:$' -and $disk.ProviderName -like '\\*'){$paths[$disk.DeviceID]=$disk.ProviderName}
+    }
+   }catch{if(!$paths.Count){throw}}
+   foreach($drive in $paths.Keys){
+    $remote=$paths[$drive]
+    [pscustomobject]@{Label="$drive  $remote";Info='Gekoppeld netwerkstation';Value="$drive|$remote"}
+   }
+  }
+ }
+}
+function Show-DeviceChoices($kind,$title){
+ try{
+  $field=$f.FindName($kind)
+  $choices=@(Get-DeviceChoices $kind|Sort-Object Label,Value -Unique)
+  $layout=@'
+<Border Style="{StaticResource Card}"><StackPanel>
+ <TextBlock Text="Vink aan wat je wilt toevoegen. Bestaande regels blijven staan."/>
+ <TextBlock Text="Zoeken op naam of pad" Margin="0,10,0,0"/>
+ <TextBox Name="Search" ToolTip="Zoeken op naam of pad" Margin="0,3,0,8"/>
+ <TextBlock Name="Empty" Style="{StaticResource Hint}" Visibility="Collapsed"/>
+ <StackPanel Name="Choices"/>
+</StackPanel></Border>
+'@
+  $buttons='<Button Content="Annuleren" IsCancel="True"/><Button Name="Append" Content="Toevoegen" Style="{StaticResource Primary}" IsEnabled="False"/>'
+  $dialog=New-ManagerWindow $c $title $layout $buttons 735 640
+  $dialog.Owner=$f
+  $list=$dialog.FindName('Choices')
+  $search=$dialog.FindName('Search')
+  $existing=@(Read-Lines $kind)
+  foreach($choice in $choices){
+   $box=[Windows.Controls.CheckBox]::new()
+   $box.Tag=$choice
+   $caption=[Windows.Controls.TextBlock]::new()
+   $caption.Text=$choice.Label
+   $caption.TextWrapping='Wrap'
+   $caption.FontWeight='SemiBold'
+   $detail=[Windows.Controls.TextBlock]::new()
+   $detail.Text=$choice.Info
+   $detail.TextWrapping='Wrap'
+   $detail.Foreground='#626262'
+   $detail.FontSize=12
+   $stack=[Windows.Controls.StackPanel]::new()
+   [void]$stack.Children.Add($caption)
+   [void]$stack.Children.Add($detail)
+   $box.Content=$stack
+   if($choice.Value -in $existing){$box.IsChecked=$true;$box.IsEnabled=$false;$detail.Text+=' · Al toegevoegd'}
+   $box.Add_Click({
+    $picked=@($list.Children|Where-Object {$_.IsEnabled -and $_.IsChecked})
+    $dialog.FindName('Append').IsEnabled=$picked.Count -gt 0
+   })
+   [void]$list.Children.Add($box)
+  }
+  $empty=$dialog.FindName('Empty')
+  $empty.Text='Geen resultaten. Sluit dit venster om handmatig een regel in te vullen.'
+  if(!$choices.Count){$empty.Visibility='Visible'}
+  $search.Add_TextChanged({
+   $count=0
+   foreach($box in $list.Children){
+    $text=$box.Tag.Label+' '+$box.Tag.Info
+    if($text.IndexOf($search.Text,[StringComparison]::OrdinalIgnoreCase) -ge 0){$box.Visibility='Visible';$count++}else{$box.Visibility='Collapsed'}
+   }
+   $empty.Visibility=if($count){'Collapsed'}else{'Visible'}
+  })
+  $dialog.FindName('Append').Add_Click({
+   $lines=@($existing)
+   foreach($box in $list.Children){
+    if(!$box.IsEnabled -or !$box.IsChecked){continue}
+    $value=$box.Tag.Value
+    if($value -in $lines){continue}
+    if($kind -eq 'Shares' -and ($lines|Where-Object {$_.StartsWith($value.Substring(0,3),[StringComparison]::OrdinalIgnoreCase)})){
+     Show-ManagerError $dialog "Station $($value.Substring(0,2)) staat al in de lijst met een ander pad. Controleer de bestaande regel."
+     return
+    }
+    $lines+=$value
+   }
+   $field.Text=$lines -join [Environment]::NewLine
+   $dialog.Close()
+  })
+  if($Preview -and $TestDevices){& $TestDevices $dialog $kind}else{[void]$dialog.ShowDialog()}
+ }catch{Show-ManagerError $f "Lijst niet beschikbaar. Handmatig invullen blijft mogelijk. $($_.Exception.Message)"}
+}
+$f.FindName('USB').Add_Click({Show-DeviceChoices 'Camera' 'Camera of USB-apparaat kiezen'})
+$f.FindName('PrintList').Add_Click({Show-DeviceChoices 'Printers' 'Printers kiezen'})
+$f.FindName('DriveList').Add_Click({Show-DeviceChoices 'Shares' 'Netwerkstations kiezen'})
 function Read-Lines($name){
  $f.FindName($name).Text -split '\r?\n'|Where-Object {$_}
 }
