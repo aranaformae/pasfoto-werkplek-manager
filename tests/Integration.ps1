@@ -48,7 +48,7 @@ try{
  function Download($url,$path){Copy-Item (Join-Path "$fixture\dist" (Split-Path $url -Leaf)) $path}
  $assets=Get-ChildItem "$fixture\dist" | Select-Object Name,@{n='size';e={$_.Length}}
  $rel=@{Version=$v;Release=@{tag_name="v$v";assets=$assets}}
- $work=New-Item -ItemType Directory "$fixture\stage"
+ $work=New-Item -ItemType Directory "$base\Update-fixture"
  $zip="$fixture\dist\PasfotoWerkplek-$v.zip"
  $data=[IO.File]::ReadAllBytes($zip)
  $data[0]=0
