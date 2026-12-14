@@ -15,6 +15,15 @@ function Get-WorkProcess([string]$path,[switch]$VerifiedOnly,[switch]$RequireAcc
   }elseif([string]::Equals($actual,$expected,[StringComparison]::OrdinalIgnoreCase)){$candidate}
  }
 }
+# Require the same main window at every sample, including after a splash screen closes.
+function Test-StableForeground([IntPtr]$expected,[scriptblock]$sample){
+ if($expected -eq [IntPtr]::Zero){return $false}
+ for($i=0;$i -le 10;$i++){
+  if($i){Start-Sleep -Milliseconds 200}
+  if((& $sample) -ne $expected){return $false}
+ }
+ return $true
+}
 function Get-LaunchFile([string]$path){
  $sha=[Security.Cryptography.SHA256]::Create()
  try{$id=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($path.ToUpperInvariant()))).Replace('-','')}

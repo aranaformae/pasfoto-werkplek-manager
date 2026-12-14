@@ -54,6 +54,16 @@ function Wait-Log($pattern){
 }
 try{
  . "$app\Beheer.ps1"
+ # Simulated window handles. A different window of the same process is not sufficient.
+ $samples=@{Count=0}
+ if(Test-StableForeground ([IntPtr]11) {
+  $samples.Count++
+  if($samples.Count -gt 3){return [IntPtr]12}
+  return [IntPtr]11
+ }){throw 'Transient foreground accepted'}
+ if(Test-StableForeground ([IntPtr]11) {return}){throw 'Locked desktop accepted'}
+ if(!(Test-StableForeground ([IntPtr]11) {return [IntPtr]11})){throw 'Stable foreground rejected'}
+ Write-Host 'Foreground sample fixtures: late switch, lock and stable window OK'
  $empty=Get-Content "$app\defaults.json" -Raw|ConvertFrom-Json
  $empty.TrayEnabled=$false
  $empty.InitialWait=0
