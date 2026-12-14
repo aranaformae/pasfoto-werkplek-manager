@@ -25,6 +25,26 @@ $default=Get-Content (Join-Path $Source 'defaults.json') -Raw|ConvertFrom-Json;A
   Assert $rejected 'Reversed disk thresholds accepted'
  }finally{[IO.File]::Delete($file)}
 }
+. (Join-Path $Source 'Planning.ps1')
+& {
+ $now=[datetime]::new(2026,1,1,23,0,0)
+ $prefs=$default.PSObject.Copy()
+ $available=@{Status='Available';Version='test'}
+ function Plan([int]$gap,[int]$age,[bool]$busy){
+  Get-TrayPlan $prefs $now $now.AddSeconds(-$gap) $now.AddSeconds(-60) $now.AddSeconds(-$age) $now $busy $true $available ''
+ }
+ $plan=Plan 5 299 $false
+ Assert ($plan.Scan -and !$plan.Connect -and !$plan.Update -and $plan.Notify -and $plan.CheckCleanup) 'Normal interval failed'
+ $plan=Plan 5 300 $true
+ Assert (!$plan.Scan -and $plan.Update -eq 'AutoStartup') 'Duplicate scan or idle retry failed'
+ $prefs.QuietStart='22:00';$prefs.QuietEnd='07:00';$prefs.UpdateMode='manual'
+ $plan=Plan 21 86400 $true
+ Assert ($plan.Scan -and $plan.Connect -and !$plan.Notify -and !$plan.Update) 'Resume or quiet hours failed'
+ Assert (!(Test-CleanupDue $now $now.AddHours(-2) $now.AddMinutes(-59) 99)) 'Cleanup too early'
+ Assert (Test-CleanupDue $now $now.AddHours(-2) $now.AddMinutes(-60) 60) 'Cleanup interval missed'
+ Assert (Test-CleanupDue $now $now $now.AddMinutes(-1) 60) 'Changed rules missed'
+ Write-Host 'Tray planning: idle retry, busy, resume, quiet time and cleanup OK'
+}
 $drives=@(foreach($freeGB in 4,5,20,40,0){
  [pscustomobject]@{Name='X:';DriveType='Fixed';IsReady=$true;AvailableFreeSpace=$freeGB*1GB;TotalSize=if($freeGB){400GB}else{0}}
 })

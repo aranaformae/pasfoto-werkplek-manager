@@ -1,5 +1,5 @@
-Achtergrond.ps1
 ARSO-Beveiligd.reg
+Achtergrond.ps1
 Beheer.ps1
 Bootstrap.vbs
 Configuratie.ps1
@@ -16,6 +16,7 @@ Mapregels.ps1
 Netwerk.ps1
 Pasfoto.ps1
 Pasfoto.xaml
+Planning.ps1
 Probe.ps1
 Start.vbs
 StartTray.vbs

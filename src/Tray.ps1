@@ -34,6 +34,7 @@ if($script:invalidConfig){$tray.Text='Configuratie beschadigd · Open Instelling
 $menu=New-Object Windows.Forms.ContextMenuStrip;$tray.ContextMenuStrip=$menu
 $script:last=@();$script:alerts=@{};$script:dashboard=@();$script:busy=$false;$script:lastCheck=Get-Date
 . (Join-Path $PSScriptRoot 'Dashboard.ps1')
+. (Join-Path $PSScriptRoot 'Planning.ps1')
 Set-ManagerMenu $menu $c
 $healthyIcon=[ManagerMenuRenderer]::CreateHealthyIcon()
 function Get-TrayIcon($rows,$failed,$paused){
@@ -341,45 +342,76 @@ function StartupBusy {
  $m=$null;$acquired=$false
  try{$m=[Threading.Mutex]::OpenExisting('Local\PasfotoWerkplek-v31-startup');try{$acquired=$m.WaitOne(0)}catch [Threading.AbandonedMutexException]{$acquired=$true};return (-not $acquired)}catch [Threading.WaitHandleCannotBeOpenedException]{return $false}finally{if($m){if($acquired){$m.ReleaseMutex()};$m.Dispose()}}
 }
+function Suspend-TrayWork($paused){
+ if($script:pendingConnect -eq 'Automatic'){$script:pendingConnect=$null}
+ if($script:busy -and $script:autoScan){
+  $script:scanTimer.Stop()
+  $script:busy=$false
+  $script:notice='Automatische controle gepauzeerd.'
+  Close-Probe $script:localSlot
+  Close-Probe $script:networkSlot
+  Paint-Dashboard
+ }
+ if(!$script:busy){Close-Probe $script:localSlot;Close-Probe $script:networkSlot}
+ $tray.Icon=[Drawing.SystemIcons]::Information
+ $tray.Text="Onderhoud · $paused";$script:lastCheck=[datetime]::MinValue
+}
+function Invoke-DueCleanup([datetime]$now){
+ $script:nextCleanup=$now.AddMinutes(1)
+ $rulePath=Join-Path $base 'Mapcontrole.json'
+ if(![IO.File]::Exists($rulePath) -or [IO.File]::Exists((Join-Path $base 'UpdateJournal.json'))){return}
+ $reportPath=Join-Path $base 'Mapcontrole-status.json'
+ $report=if([IO.File]::Exists($reportPath)){[IO.File]::GetLastWriteTime($reportPath)}
+ $period=(Read-LocalStatus 'Mapcontrole-status.json').Minutes
+ if(Test-CleanupDue $now ([IO.File]::GetLastWriteTime($rulePath)) $report $period){
+  Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Cleanup')
+ }
+}
+function Invoke-TrayPlan($plan,$now,$status){
+ if($plan.CheckCleanup){
+  try{Invoke-DueCleanup $now}catch{Log 'Mapcontrole uitgesteld. Controleer de mapregels.' 'WAARSCHUWING'}
+ }
+ if($plan.Notify){
+  $tray.ShowBalloonTip(5000,'Werkplek Manager - Update',$status.Message,[Windows.Forms.ToolTipIcon]::Info)
+  $script:updateNotice=$status.Version
+ }
+ if($plan.Update -and [IO.File]::Exists((Join-Path $base 'UpdatePublicKey.xml'))){
+  $script:lastUpdate=$now
+  try{RunUpdate $plan.Update;$script:firstUpdate=$false}
+  catch{Log 'Updater kon niet starten. Controleer Software-updates.' 'WAARSCHUWING'}
+ }
+ if(!$plan.Scan -or (Get-Maintenance)){return}
+ if($plan.Connect){Log 'Hervatting of lange timerpauze gedetecteerd'}
+ Scan -Connect:$plan.Connect -Auto
+ if($c.AutoRecoverMissing -and !(Get-Maintenance)){StartMissing}
+}
+function Invoke-TrayTick {
+ if(Test-Path -LiteralPath (Join-Path $base 'UpdatePause.flag')){
+  if($script:livePanel){$script:livePanel.Close()}
+  $context.ExitThread()
+  return
+ }
+ $now=Get-Date
+ $previousTick=$script:lastTick
+ $script:lastTick=$now
+ $paused=Get-Maintenance
+ if($paused){Suspend-TrayWork $paused;return}
+ if(StartupBusy){return}
+ try{LoadConfig}catch{
+  $tray.Text='Configuratie beschadigd · Open Instellingen'
+  $tray.Icon=[Drawing.SystemIcons]::Warning
+  return
+ }
+ $status=Read-LocalStatus 'UpdateStatus.json'
+ $plan=Get-TrayPlan $c $now $previousTick $script:lastCheck $script:lastUpdate $script:nextCleanup $script:busy $script:firstUpdate $status $script:updateNotice
+ Invoke-TrayPlan $plan $now $status
+}
 $timer.Add_Tick({
- try{
-  if(Test-Path (Join-Path $base 'UpdatePause.flag')){if($script:livePanel){$script:livePanel.Close()};$context.ExitThread();return}
-  $now=Get-Date;$gap=($now-$script:lastTick).TotalSeconds;$script:lastTick=$now
-  $paused=Get-Maintenance
-  if($paused){
-   if($script:pendingConnect -eq 'Automatic'){$script:pendingConnect=$null}
-   if($script:busy -and $script:autoScan){
-    $script:scanTimer.Stop()
-    $script:busy=$false
-    $script:notice='Automatische controle gepauzeerd.'
-    Close-Probe $script:localSlot
-    Close-Probe $script:networkSlot
-    Paint-Dashboard
-   }
-   if(!$script:busy){Close-Probe $script:localSlot;Close-Probe $script:networkSlot}
-   $tray.Icon=[Drawing.SystemIcons]::Information
-   $tray.Text="Onderhoud · $paused";$script:lastCheck=[datetime]::MinValue;return}
-  if(StartupBusy){return}
-  try{LoadConfig}catch{$tray.Text='Configuratie beschadigd · Open Instellingen';$tray.Icon=[Drawing.SystemIcons]::Warning;return}
-  if($now -ge $script:nextCleanup){
-   $script:nextCleanup=$now.AddMinutes(1)
-   $rulePath=Join-Path $base 'Mapcontrole.json'
-   if((Test-Path -LiteralPath $rulePath) -and !(Test-Path (Join-Path $base 'UpdateJournal.json'))){
-    $reportPath=Join-Path $base 'Mapcontrole-status.json'
-    $period=(Read-LocalStatus 'Mapcontrole-status.json').Minutes
-    if($period -notin 15,30,60,180,360,720,1440){$period=60}
-    if(!(Test-Path $reportPath) -or (Get-Item $reportPath).LastWriteTime -le $now.AddMinutes(-[int]$period) -or (Get-Item $rulePath).LastWriteTime -gt (Get-Item $reportPath).LastWriteTime){
-     Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Cleanup')
-    }
-   }
-  }
-  $status=Read-LocalStatus 'UpdateStatus.json'
-  if(!(Test-QuietTime $c $now) -and $c.UpdateNotify -and $status -and $status.Status -eq 'Available' -and $status.Version -ne $script:updateNotice){$tray.ShowBalloonTip(5000,'Werkplek Manager - Update',$status.Message,[Windows.Forms.ToolTipIcon]::Info);$script:updateNotice=$status.Version}
-  $interval=[Math]::Max(1,[int]$c.UpdateIntervalHours)*3600;if($c.UpdateMode -eq 'idle' -and $status -and $status.Status -eq 'Available'){$interval=300}
-  if($c.UpdateMode -ne 'manual' -and (Test-Path (Join-Path $base 'UpdatePublicKey.xml')) -and ($now-$script:lastUpdate).TotalSeconds -ge $interval){$mode=if($script:firstUpdate){'AutoStartup'}else{'Auto'};$script:firstUpdate=$false;$script:lastUpdate=$now;RunUpdate $mode}
-  if($gap -gt 20){Log 'Hervatting of lange timerpauze gedetecteerd';Scan -Connect -Auto;if($c.AutoRecoverMissing -and !(Get-Maintenance)){StartMissing}}
-  elseif(($now-$script:lastCheck).TotalSeconds -ge [Math]::Max(15,$c.MonitorSeconds) -and !$script:busy){Scan -Auto;if($c.AutoRecoverMissing -and !(Get-Maintenance)){StartMissing}}
- }catch{Log "Timerfout: $_"}
+ try{Invoke-TrayTick}catch{
+  $tray.Icon=[Drawing.SystemIcons]::Warning
+  $tray.Text='Controle onderbroken · Open het dashboard'
+  Log 'Timerfout. Open het dashboard en vernieuw de controle.' 'FOUT'
+ }
 })
 $tray.Visible=$true
 try{$v=Get-ManagerVersion -Technical;$tmp=Join-Path $base ('TrayReady-'+$PID+'.tmp');@{Version=$v;Pid=$PID;Time=(Get-Date).ToString('o')}|ConvertTo-Json|Set-Content $tmp -Encoding UTF8;$rp=Join-Path $base 'TrayReady.json';if(Test-Path $rp){[IO.File]::Replace($tmp,$rp,[System.Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($tmp,$rp)}}catch{Log "Heartbeat: $_"}
