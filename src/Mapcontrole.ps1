@@ -12,8 +12,9 @@ $rules=[Collections.ArrayList]::new()
 foreach($saved in (Read-FolderRules $ruleFile)){[void]$rules.Add($saved)}
 
 if($Automatic){
- $totals=[ordered]@{Time=(Get-Date).ToString('yyyy-MM-dd HH:mm');Active=0;Blocked=0;Minutes=$minutes;Found=0;Removed=0;Skipped=0;Errors=0}
+ $totals=[ordered]@{Paused=$false;Time=(Get-Date).ToString('yyyy-MM-dd HH:mm');Active=0;Blocked=0;Minutes=$minutes;Found=0;Removed=0;Skipped=0;Errors=0}
  foreach($saved in $rules){
+  if((Get-Maintenance)){$totals.Paused=$true;break}
   if(!$saved.Enabled){continue}
   $totals.Active++
   try{
@@ -21,7 +22,7 @@ if($Automatic){
    foreach($key in 'Blocked','Found','Removed','Skipped','Errors'){$totals[$key]+=$run.$key}
   }catch{$totals.Errors++}
  }
- if((Get-Maintenance)){return}
+ if((Get-Maintenance)){$totals.Paused=$true}
  $totals|ConvertTo-Json|Set-Content -LiteralPath $reportFile -Encoding UTF8
  $previous=@()
  if(Test-Path -LiteralPath $historyFile){
@@ -80,6 +81,7 @@ $f.FindName('History').Add_Click({
   $lines=@('Laatste 50 rondes · alle mappen samen')
   if(Test-Path -LiteralPath $historyFile){
    foreach($item in (Get-Content -LiteralPath $historyFile -Raw|ConvertFrom-Json).Rounds){
+    if($item.Paused){$lines+='Onderbroken door onderhoud'}
     $lines+="$($item.Time)   ·   $($item.Removed) verwijderd   ·   $($item.Blocked) boven limiet   ·   $($item.Errors) fouten"
    }
   }
@@ -91,6 +93,7 @@ if(Test-Path -LiteralPath $reportFile){
  try{
   $r=Get-Content -LiteralPath $reportFile -Raw|ConvertFrom-Json
   $last="Laatste controle  ·  $($r.Time)  ·  $($r.Removed) verwijderd  ·  $($r.Skipped) overgeslagen  ·  $($r.Errors) fouten"
+  if($r.Paused){$last+=' · Onderbroken door onderhoud'}
   if($r.Blocked){$last+=" · Limiet overschreden bij $($r.Blocked) map(pen), niets verwijderd in die mappen."}
  }catch{$last='Resultaat van laatste controle niet leesbaar.'}
 }
@@ -126,7 +129,7 @@ function Show-Rules([int]$index){
  foreach($entry in $rules){
   $state=if($entry.Enabled){'Actief'}else{'Uit'}
   $line=[Windows.Controls.TextBlock]::new()
-  $line.Text="$state   ·   $($entry.Days) dagen   ·   $($entry.Filters)   ·   $($entry.Path)"
+  $line.Text="$state   ·   $($entry.Days) dagen   ·   max. $($entry.Limit)   ·   $($entry.Filters)   ·   $($entry.Path)"
   $line.ToolTip=$line.Text
   $line.Margin='4,3'
   [void]$list.Items.Add($line)
@@ -161,6 +164,7 @@ $f.FindName('Check').Add_Click({
   $lines=@("Geen bestanden verwijderd. Er voldoen $($scan.Found) bestanden aan de regel.",
    "Overgeslagen: $($scan.Skipped)  ·  Fouten: $($scan.Errors)  ·  Maximaal 100 voorbeelden")
   if($scan.Blocked){$lines+='WAARSCHUWING: boven de limiet. De hele map wordt overgeslagen.'}
+  if($scan.Errors){$lines+='WAARSCHUWING: de controle was onvolledig. De map wordt overgeslagen.'}
   $lines+=@($scan.Sample)
   if($Preview){$f.Tag=$scan}else{Show-ManagerReport $c 'Proefcontrole' $lines}
  }catch{Show-ManagerError $f $_.Exception.Message}

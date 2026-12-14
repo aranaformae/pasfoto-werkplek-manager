@@ -1,15 +1,16 @@
 ﻿function Read-WorkConfig([string]$file){
  $obj=Get-Content -LiteralPath $file -Encoding UTF8 -Raw -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop
- if($obj -isnot [pscustomobject] -or $obj.Apps -isnot [array]){throw 'Configuratie mist de programmalijst.'}
+ if($obj -isnot [pscustomobject] -or $obj.Apps -isnot [array] -or !$obj.Apps.Count){throw 'Configuratie mist de programmalijst.'}
  $obj=MergeConfig $obj
  $seen=@()
  foreach($item in $obj.Apps){
-  if(!$item.Name -or $item.Name -in $seen -or $item.Path -isnot [string] -or $item.Path -notmatch '^(?:[a-z]:\\|\\\\)' -or $item.Enabled -isnot [bool]){throw 'Ongeldige programmalijst.'}
+  if($item.Name -isnot [string] -or !$item.Name -or $item.Name -in $seen -or $item.Path -isnot [string] -or $item.Path -notmatch '^(?:[a-z]:\\|\\\\)' -or $item.Enabled -isnot [bool]){throw 'Ongeldige programmalijst.'}
   $seen+=$item.Name
  }
  foreach($key in 'InitialWait','MaxAppWait','RetryCount','CloseSeconds','UnlockWait','MinStable','LowGB','CriticalGB','LowPercent','MonitorSeconds','LogDays','UpdateIntervalHours','UpdateIdleMinutes','UpdateKeepBackups'){
   if($obj.$key -notmatch '^\d{1,5}$' -or [int]$obj.$key -gt 10000){throw "Ongeldige waarde voor $key."}
  }
+ if($obj.LowPercent -gt 100 -or $obj.CriticalGB -gt $obj.LowGB -or $obj.MaxAppWait -lt 1 -or $obj.MinStable -gt $obj.MaxAppWait){throw 'Ongeldige schijfgrenzen of wachttijden.'}
  foreach($key in 'DonationEnabled','AutoRecoverMissing','TrayEnabled','UpdateNotify'){
   if($obj.$key -isnot [bool]){throw "Ongeldige waarde voor $key."}
  }
@@ -88,6 +89,7 @@ function Show-ConfigArchive([string]$file,[scriptblock]$Inspect){
     if($program.Path -notmatch '\.exe$' -or $program.Path -match '[\x00-\x1f]'){throw 'Ongeldig programmapad.'}
     $lines+="$(if($program.Enabled){'Aan'}else{'Uit'}) · $($program.Name) · $($program.Path)"
    }
+   $lines+="Automatisch starten van ontbrekende programma's: $($chosen.AutoRecoverMissing)"
    $panel.FindName('Summary').Text=$lines -join [Environment]::NewLine
    $selection.Value=$chosen
    $panel.FindName('Restore').IsEnabled=$true
@@ -96,7 +98,8 @@ function Show-ConfigArchive([string]$file,[scriptblock]$Inspect){
  }
  foreach($copy in @(Get-ConfigArchive)){
   $item=[Windows.Controls.ComboBoxItem]::new()
-  $item.Content='Back-up   ·   '+$copy.CreationTime.ToString('dd-MM-yyyy HH:mm:ss')
+  $number=$combo.Items.Count+1
+  $item.Content="Back-up $number   ·   "+$copy.CreationTime.ToString('dd-MM-yyyy HH:mm:ss')
   $item.Tag=$copy.FullName
   [void]$combo.Items.Add($item)
  }

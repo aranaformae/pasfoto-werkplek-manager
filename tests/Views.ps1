@@ -348,6 +348,11 @@ Write-Host 'All manager views rendered, action count, validation and settings ro
  if((Read-WorkConfig $transfer).InitialWait -ne 12){throw 'Export failed'}
  Set-Content -LiteralPath $file -Value '{invalid' -Encoding UTF8
  $damaged=(Get-FileHash $file).Hash
+ & "$app\Tray.ps1" -Preview {
+  param($popup)
+  if($tray.Text -notmatch 'beschadigd' -or !($popup.Items|Where-Object Text -eq 'Instellingen...')){throw 'No recovery access from tray'}
+ }
+
  & "$app\Instellingen.ps1" -Preview {
   param($panel)
   $panel.Show()
@@ -375,7 +380,7 @@ Write-Host 'All manager views rendered, action count, validation and settings ro
  Copy-Item "$root\src" $app -Recurse
  Copy-Item "$root\release-public-key.xml" "$base\UpdatePublicKey.xml"
  $settings=Get-Content "$app\defaults.json" -Raw|ConvertFrom-Json
- $settings.Apps=@()
+ foreach($trialApp in $settings.Apps){$trialApp.Enabled=$false}
  $settings.UpdateMode='startup'
  $settings|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
  @'

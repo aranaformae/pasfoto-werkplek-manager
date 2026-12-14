@@ -59,6 +59,10 @@ try{
   $win.Show()
   if($win.FindName('Enabled').IsChecked -or $win.FindName('Recursive').IsChecked){throw 'Unsafe defaults'}
   $win.FindName('Folder').Text=$work
+  $win.FindName('Limit').Text='150'
+  $win.FindName('Exclude').Text='test*'
+  $win.FindName('ExcludeDirs').Text='archive'
+  $win.FindName('Interval').SelectedItem=30
   $win.FindName('Filters').Text='*.jpg;?.png'
   Click-Button $win Check
   if($win.Tag.Found -notin 1,2 -or $win.Tag.Errors -or ![IO.File]::Exists("$work\old.JPG")){throw "Preview failed $($win.Tag)"}
@@ -66,6 +70,7 @@ try{
   $win.Close()
  }
  $rule=Read-FolderRules $ruleFile
+ if($rule.Limit -ne 150 -or $rule.Exclude -ne 'test*' -or $rule.ExcludeDirs -ne 'archive' -or (Get-FolderInterval $ruleFile) -ne 30){throw 'Map editor options lost'}
  if(!$rule -or $rule.Enabled -or (Run-Worker).Active -or ![IO.File]::Exists("$work\old.JPG")){throw 'Disabled rule failed'}
  Reject {Invoke-FolderRule $rule -Automatic}
  . "$app\Beheer.ps1"
@@ -138,4 +143,13 @@ $report=Run-Worker
 if($report.Removed -ne 2 -or $report.Errors -or ![IO.File]::Exists("$cap\private.jpg") -or ![IO.File]::Exists("$cap\KeepMe\c.jpg")){throw 'Exact limit or exclusions failed'}
 $historyText=Get-Content "$base\Mapcontrole-historie.json" -Raw
 if($historyText -match 'private|KeepMe|\.jpg|photos' -or ($historyText|ConvertFrom-Json).Rounds.Count -lt 2){throw 'History failed'}
+# A disconnected share must resume safely as soon as the worker can reach it again.
+$null=New-SmbShare -Name $share -Path $shareDir -FullAccess ([Security.Principal.WindowsIdentity]::GetCurrent().Name)
+try{
+ Fixture "$shareDir\out\second.jpg"
+ Save-FolderRules $ruleFile @($network)
+ $resumed=Run-Worker
+ if($resumed.Removed -ne 1 -or $resumed.Errors -or ![IO.File]::Exists("$shareDir\out\recent.jpg")){throw 'SMB resume failed'}
+ Write-Output 'SMB after reconnection OK'
+}finally{Remove-SmbShare -Name $share -Force}
 Write-Output 'Limits, exclusions, legacy defaults and aggregate history OK'
