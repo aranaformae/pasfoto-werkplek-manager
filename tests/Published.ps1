@@ -5,12 +5,12 @@ $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
 if(Test-Path $base){throw 'Existing installation'}
 $root=Split-Path $PSScriptRoot -Parent
 $version=(Get-Content "$root\src\version.json" -Raw|ConvertFrom-Json).version
-$previous='3.2.0-beta.5'
+$previous='3.2.0-beta.6'
 $zip=Join-Path $env:RUNNER_TEMP 'previous.zip'
 $src=Join-Path $env:RUNNER_TEMP 'previous'
 [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12
 Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/aranaformae/pasfoto-werkplek-manager/releases/download/v$previous/PasfotoWerkplek-$previous.zip" -OutFile $zip -TimeoutSec 60
-if((Get-FileHash $zip).Hash -ne 'f2e73f4a9021a8b7c940056738170ae63b2396689fa6c81f77542930e85d9e30'){throw 'Previous release mismatch'}
+if((Get-FileHash $zip).Hash -ne 'f3959acaf6d6dc6de727383dd21bbbf14564af5bb2a323d3a32413b987caf4e0'){throw 'Previous release mismatch'}
 Expand-Archive -LiteralPath $zip -DestinationPath $src
 Copy-Item "$root\release-public-key.xml" "$src\UpdatePublicKey.xml"
 $app=Join-Path $base 'App'

@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.0-beta.7 (in ontwikkeling)
+
+- Werkplekdashboard met programma- en apparaatstatus, laatste mapcontrole en updates, diagnose en herstelknoppen.
+- Meldingen bij statuswijzigingen en herstel met een instelbare stille periode, vertraagde NAS-waarschuwingen en kritiek niveau voor schijfruimte.
+- Onderhoudsmodus voor 15 minuten, één uur of tot de volgende Windows-herstart. Bootstrapprotocol 1 blijft geldig.
+
 ## 3.2.0-beta.6
 
 - Mapcontrole in het systeemvak met proefcontrole en een bewaartermijn per lokale werkmap of NAS-map.
