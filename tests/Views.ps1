@@ -189,6 +189,17 @@ Show-ManagerReport $fixture 'Werkplekstatus' @('OK  digiCamControl','OK  ID Phot
 & "$app\Tray.ps1" -Preview {
  param($popup)
  if($popup.Items.Count -ne 21){throw 'Missing menu actions'}
+ $trialPrograms=@(foreach($a in $fixture.Apps){
+  [pscustomobject]@{Name=$a.Name;Result='Venster reageert';Running=$true;Attempts=1;Seconds=2.5}
+ })
+ $example=@{Time='14-12-2026 09:00';Complete=$true;Programs=$trialPrograms;Donation='Sluiting bevestigd';Target=$fixture.FocusApp;Focus='Voorgrond bevestigd'}
+ Show-StartupReport $example {
+  param($panel)
+  $panel.Show()
+  if($panel.FindName('Results').Children.Count -ne 6){throw 'Startup report incomplete'}
+  Render-Page $panel 'opstartcontrole'
+  $panel.Close()
+ }
  $health=@{Programs=@{};USB='OK';Print='Fout';NAS='OK';Disk='OK';Space=@('C:\ 184 GB vrij')}
  foreach($program in $fixture.Apps){$health.Programs[$program.Name]='Actief'}
  $rows=@(Get-DashboardRows $fixture $health @{Active=1;Removed=12;Time='10:00'} @{Status='Current';Version='3.2.0-beta.7'})

@@ -89,7 +89,8 @@ function Show-ConfigArchive([string]$file,[scriptblock]$Inspect){
     if($program.Path -notmatch '\.exe$' -or $program.Path -match '[\x00-\x1f]'){throw 'Ongeldig programmapad.'}
     $lines+="$(if($program.Enabled){'Aan'}else{'Uit'}) · $($program.Name) · $($program.Path)"
    }
-   $lines+="Automatisch starten van ontbrekende programma's: $($chosen.AutoRecoverMissing)"
+   $auto=if($chosen.AutoRecoverMissing){'Aan'}else{'Uit'}
+   $lines+="Ontbrekende programma's automatisch starten · $auto"
    $panel.FindName('Summary').Text=$lines -join [Environment]::NewLine
    $selection.Value=$chosen
    $panel.FindName('Restore').IsEnabled=$true
