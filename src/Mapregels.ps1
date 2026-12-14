@@ -150,6 +150,7 @@ function Invoke-FolderRule($Rule,[switch]$Automatic){
      $result.Found++
      $result.Bytes+=$file.Length
      if($Automatic){
+      if((Get-Maintenance)){return $result}
       if($file.DeleteIfUnchanged($cutoff)){$result.Removed++}else{$result.Skipped++}
      }elseif($result.Sample.Count -lt 100){
       $result.Sample.Add(('{0:dd-MM-yyyy HH:mm}     {1}' -f $file.LastWriteTimeUtc.ToLocalTime(),$file.FullName.Substring($checked.Path.Length+1)))

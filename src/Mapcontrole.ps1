@@ -1,6 +1,8 @@
 ﻿param([switch]$Automatic,[scriptblock]$Preview)
 $ErrorActionPreference='Stop'
 $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
+. (Join-Path $PSScriptRoot 'Beheer.ps1')
+if($Automatic -and (Get-Maintenance)){return}
 $ruleFile=Join-Path $base 'Mapcontrole.json'
 $reportFile=Join-Path $base 'Mapcontrole-status.json'
 . (Join-Path $PSScriptRoot 'Mapregels.ps1')
@@ -17,12 +19,12 @@ if($Automatic){
    foreach($key in 'Found','Removed','Skipped','Errors'){$totals[$key]+=$run.$key}
   }catch{$totals.Errors++}
  }
+ if((Get-Maintenance)){return}
  $totals|ConvertTo-Json|Set-Content -LiteralPath $reportFile -Encoding UTF8
  return
 }
 
 Add-Type -AssemblyName System.Windows.Forms
-. (Join-Path $PSScriptRoot 'Beheer.ps1')
 . (Join-Path $PSScriptRoot 'ManagerUI.ps1')
 $c=MergeConfig (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'config.json') -Raw|ConvertFrom-Json)
 $body=@'

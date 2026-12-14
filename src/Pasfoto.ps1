@@ -26,6 +26,7 @@ try {
 $c=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'config.json') -Raw | ConvertFrom-Json
  . (Join-Path $PSScriptRoot 'Beheer.ps1')
 $c=MergeConfig $c
+if((Get-Maintenance)){Log 'Onderhoud actief. Automatische taak overgeslagen.';return}
 $sid=(Get-Process -Id $PID).SessionId
 $boot=(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('o')
 $token="$boot|$sid"
@@ -51,6 +52,7 @@ function Unlocked {
 }
 function Proc($path){if(!$path){return};Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($path)) -ErrorAction SilentlyContinue | Where-Object {$_.SessionId -eq $sid}}
 function Popup {
+ if((Get-Maintenance)){return 'Paused'}
  $script:dialogClosed=$false
  if(-not $c.DonationEnabled){return 'OK'}
  if(-not (Unlocked)){return 'Deferred'}
@@ -69,6 +71,7 @@ function Popup {
  }catch{Log "Donatiecontrole: $_";return 'Unresolved'}
 }
 function FocusPhotos {
+ if((Get-Maintenance)){return $false}
  if(-not (Unlocked)){return $false}
  foreach($a in @(Proc ($c.Apps | Where-Object Name -eq $c.FocusApp | Select-Object -First 1).Path)){
  try{$a.Refresh();$h=$a.MainWindowHandle;if($h -eq [IntPtr]::Zero){continue};if([Desk]::IsIconic($h)){[void][Desk]::ShowWindowAsync($h,9)};[void][Desk]::SetForegroundWindow($h);Start-Sleep -Milliseconds 200
@@ -129,10 +132,10 @@ try{
  foreach($d in [IO.DriveInfo]::GetDrives()){if($d.DriveType -ne 'Fixed' -or -not $d.IsReady){continue};$gb=$d.AvailableFreeSpace/1GB;$pct=100*$d.AvailableFreeSpace/$d.TotalSize;$msgs+=('{0} {1:N1} GB vrij ({2:N0}%)' -f $d.Name,$gb,$pct);if($gb -lt $c.CriticalGB){$critical=$true};if($gb -lt $c.LowGB -or $pct -lt $c.LowPercent){$bad=$true}}
  if($critical){$script:warn++;Say 0 ($msgs -join ' | ') '#B91C1C'}elseif($bad -or !$msgs.Count){Warn 0 ($msgs -join ' | ')}else{Say 0 ($msgs -join ' | ') '#21844A'}
 }catch{Warn 0 "Schijfcontrole mislukt: $_"};Progress 1
-Say 1 'Windows voorbereiden';$r=WaitFor $c.InitialWait {$false};try{ReconnectShares}catch{Log 'NAS-herverbinding niet gelukt'};Say 1 $(if($r -eq 'Skipped'){'Overgeslagen'}else{'Gereed'}) '#21844A';Progress 2
+Say 1 'Windows voorbereiden';$r=WaitFor $c.InitialWait {$false};if((Get-Maintenance)){return};try{ReconnectShares}catch{Log 'NAS-herverbinding niet gelukt'};Say 1 $(if($r -eq 'Skipped'){'Overgeslagen'}else{'Gereed'}) '#21844A';Progress 2
 for($i=0;$i -lt $c.Apps.Count;$i++){
  $app=$c.Apps[$i];$row=$i+2
- try{if(!(DependenciesReady $app)){throw 'Afhankelijkheid niet beschikbaar; controleer instellingen'};if(@(Proc $app.Path).Count -eq 0){if(!(Test-Path -LiteralPath $app.Path -PathType Leaf)){throw 'Programmabestand ontbreekt'};Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path -Parent $app.Path);Say $row 'Programma wordt gestart'}else{Say $row 'Al actief; niet opnieuw gestart'}
+ try{if(!(DependenciesReady $app)){throw 'Afhankelijkheid niet beschikbaar; controleer instellingen'};if(@(Proc $app.Path).Count -eq 0){if(!(Test-Path -LiteralPath $app.Path -PathType Leaf)){throw 'Programmabestand ontbreekt'};if((Get-Maintenance)){return};Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path -Parent $app.Path);Say $row 'Programma wordt gestart'}else{Say $row 'Al actief; niet opnieuw gestart'}
  $script:stable=$null;$script:popupResult='Deferred'
  $r=WaitFor $c.MaxAppWait {
  if($app.Name -eq $c.CameraApp){$script:popupResult=Popup}
@@ -140,7 +143,7 @@ for($i=0;$i -lt $c.Apps.Count;$i++){
  if($app.Name -eq $c.CameraApp -and $script:popupResult -eq 'Unresolved'){$ready=$false}
  if($ready){if($null -eq $script:stable){$script:stable=Get-Date};return (((Get-Date)-$script:stable).TotalSeconds -ge $c.MinStable)};$script:stable=$null;return $false
  }
- if($r -eq 'Timeout' -and @(Proc $app.Path).Count -eq 0){for($retry=0;$retry -lt $c.RetryCount;$retry++){Say $row ('Nieuwe startpoging '+($retry+1));Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path -Parent $app.Path);$r=WaitFor $c.MaxAppWait {@(Proc $app.Path).Count -gt 0};if($r -ne 'Timeout'){break}};if($r -eq 'Ready'){$r='ProcessOnly'}}
+ if($r -eq 'Timeout' -and @(Proc $app.Path).Count -eq 0){for($retry=0;$retry -lt $c.RetryCount;$retry++){Say $row ('Nieuwe startpoging '+($retry+1));if((Get-Maintenance)){return};Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path -Parent $app.Path);$r=WaitFor $c.MaxAppWait {@(Proc $app.Path).Count -gt 0};if($r -ne 'Timeout'){break}};if($r -eq 'Ready'){$r='ProcessOnly'}}
  if($r -eq 'ProcessOnly'){Warn $row 'Proces na herstart actief; venster nog niet bevestigd'}elseif($r -eq 'Ready'){if(Unlocked){Say $row 'Reagerend venster gedetecteerd' '#21844A'}else{Say $row 'Proces actief; venstercontrole bij ontgrendeling beperkt' '#555555'}}elseif($r -eq 'Skipped'){Warn $row 'Wachttijd overgeslagen; gereedheid niet bevestigd'}else{Warn $row 'Gereedheid niet tijdig bevestigd'}
  }catch{Warn $row "Startprobleem: $_"};Progress ($row+1)
 }

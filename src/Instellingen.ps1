@@ -37,6 +37,8 @@ $body=@"
    </StackPanel></Border>
   </Grid>
   <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="Gedrag" Style="{StaticResource Section}"/>
+   <WrapPanel><TextBlock VerticalAlignment="Center" Text="Stille periode voor meldingen van "/><TextBox Name="QuietStart" Width="76"/><TextBlock Text=" tot " VerticalAlignment="Center"/><TextBox Name="QuietEnd" Width="76"/></WrapPanel>
+   <TextBlock Text="Gebruik 24-uursnotatie (bijv. 22:00 tot 07:00). Laat beide tijden leeg voor altijd melden." Style="{StaticResource Hint}"/>
    <CheckBox Name="DonationEnabled"/><CheckBox Name="TrayEnabled"/><CheckBox Name="AutoRecoverMissing"/>
   </StackPanel></Border>
  </StackPanel></TabItem>
@@ -98,6 +100,7 @@ $actions='<Button Content="Annuleren" IsCancel="True"/><Button Name="Save" Conte
 $f=New-ManagerWindow $c 'Instellingen' $body $actions 888 790
 foreach($name in $numbers.Keys){$f.FindName($name).Text=[string]$c.$name}
 foreach($name in $checks.Keys){$f.FindName($name).Content=$checks[$name];$f.FindName($name).IsChecked=[bool]$c.$name}
+foreach($field in 'QuietStart','QuietEnd'){$f.FindName($field).Text=[string]$c.$field}
 $f.FindName('Company').Text=$c.CompanyName
 $f.FindName('LogoPath').Text=$c.LogoPath
 $f.FindName('Camera').Text=$c.CameraPatterns -join [Environment]::NewLine
@@ -353,6 +356,12 @@ function Read-Lines($name){
 $f.FindName('Save').Add_Click({
  try{
   Commit-Program
+  $qs=$f.FindName('QuietStart').Text.Trim()
+  $qe=$f.FindName('QuietEnd').Text.Trim()
+  $clock='^([01][0-9]|2[0-3]):[0-5][0-9]$'
+  if(($qs -or $qe) -and ($qs -notmatch $clock -or $qe -notmatch $clock -or $qs -eq $qe)){throw 'Vul twee verschillende tijden in (uu:mm) of laat beide leeg.'}
+  $c.QuietStart=$qs
+  $c.QuietEnd=$qe
   $apps=@(foreach($row in $table.DefaultView){
    $name=[string]$row['Name']
    $exe=[string]$row['Path']

@@ -48,5 +48,7 @@
   "UpdateWindowStart": "",
   "UpdateWindowEnd": "",
   "UpdateKeepBackups": 3,
+  "QuietStart": "",
+  "QuietEnd": "",
   "UpdateNotify": true
 }
