@@ -147,10 +147,14 @@ function FocusPhotos {
    if($h -eq [IntPtr]::Zero -or !$a.Responding){continue}
    $found=$true
    if([Desk]::IsIconic($h)){[void][Desk]::ShowWindowAsync($h,9)}
+   # Hand off while the startup window is still visible, then verify after hiding it.
    if([Desk]::GetForegroundWindow() -ne $h){
-    [void][Desk]::SetForegroundWindow($h)
+    if(![Desk]::SetForegroundWindow($h)){
+     [void][Desk]::ShowWindowAsync($h,5)
+    }
     Start-Sleep -Milliseconds 200
    }
+   if($Mode -eq 'Startup' -and $w.IsVisible){$w.Hide();Pump}
    if([Desk]::GetForegroundWindow() -ne $h -and (Unlocked) -and !(Get-Maintenance)){
     $sh=New-Object -ComObject WScript.Shell
     [void]$sh.AppActivate($a.Id)
@@ -290,18 +294,19 @@ Say ($labels.Count-1) 'Apparaten en opslag controleren…'
 try{$checks=@(Wait-StartupProbe Basic 25)+$networkChecks;foreach($check in $checks){Log $check;if($check -match '^WAARSCHUWING'){$script:warn++}}}catch{Log "Controle: $_"};Progress $labels.Count;$ui.Countdown.Text='';$script:finished=$true
 if($script:warn){$ui.Headline.Text='Aandacht vereist';$ui.Status.Text='Controleer de meldingen. Details blijven beschikbaar via het systeemvak.';Say ($labels.Count-1) "$script:warn waarschuwing(en)" '#B45D00';$ui.Skip.Content='Sluiten en verdergaan';if(Unlocked){$null=WaitFor 30 {!(Unlocked) -or !$w.IsVisible}}}else{$ui.Headline.Text='Werkplek gereed';$ui.Status.Text='De opstartcontroles zijn afgerond.';Say ($labels.Count-1) 'Gereed' '#21844A';$null=WaitFor $c.CloseSeconds {$false}}
 $w.Topmost=$false
-$w.Hide()
 if(Unlocked){
  if((Popup) -eq 'OK' -and $c.FocusApp){
   $focusWait=[Diagnostics.Stopwatch]::StartNew()
   do{
    if(FocusPhotos){break}
+   if($w.IsVisible){$w.Hide();Pump}
    if(!(Unlocked) -or (Get-Maintenance)){break}
    Start-Sleep -Milliseconds 500
   }while($focusWait.Elapsed.TotalSeconds -lt 5)
   if(!(DoneFocus)){Log 'Voorgrond niet bevestigd; opnieuw bij ontgrendeling.'}
  }
 }elseif($c.FocusApp){Set-FocusResult 'Uitgesteld tot ontgrendeling'}
+if($w.IsVisible){$w.Hide()}
 $script:startupReport.Complete=$true
 if($c.TrayEnabled){try{$taskSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$service=New-Object -ComObject 'Schedule.Service';$service.Connect();$task=$service.GetFolder('\').GetTask("PasfotoWerkplek-Tray-$taskSid");$null=$task.Run($null);Log 'Onafhankelijke systeemvaktaak aangeroepen.'}catch{Log "Systeemvaktaak niet beschikbaar; directe start: $_";Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Tray')}};$w.Dispatcher.InvokeShutdown()
 }catch{Log "FATAAL: $_";if($Mode -eq 'Startup'){try{[void][System.Windows.MessageBox]::Show($_.Exception.Message,'Werkplek Manager')}catch{}}}finally{if($owned){if($script:startupReport){

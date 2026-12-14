@@ -1,4 +1,4 @@
-# Run the real startup and unlock scripts in separate 5.1 processes.
+﻿# Run the real startup and unlock scripts in separate 5.1 processes.
 $ErrorActionPreference='Stop'
 if($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Hosted runner required'}
 $env:LOCALAPPDATA=Join-Path $env:RUNNER_TEMP 'StartupTrial'
@@ -103,6 +103,18 @@ try{
  if(Select-String -Path "$base\Opstart.log" -Pattern 'FATAAL|Startprobleem|Time-out na'){throw 'Startup error'}
  $diagnosis=Get-Content "$base\Opstartstatus.json" -Raw|ConvertFrom-Json
  if(!$diagnosis.Complete -or $diagnosis.Programs.Count -ne 3 -or $diagnosis.Donation -ne 'Uitgeschakeld' -or !$diagnosis.Focus){throw 'Incomplete startup report'}
+ Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class TrialDesktop {
+ [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+}
+'@
+ $expectedWindow=(Get-Process -Name PWMTrial2).MainWindowHandle
+ if($diagnosis.Target -ne 'Trial2' -or $diagnosis.Focus -ne 'Voorgrond bevestigd' -or $expectedWindow -eq [IntPtr]::Zero -or [TrialDesktop]::GetForegroundWindow() -ne $expectedWindow){
+  throw "Wrong foreground after startup: $($diagnosis.Focus)"
+ }
+ Write-Host 'Foreground verified against live main window after startup host exit OK'
  foreach($program in $diagnosis.Programs){
   if(!$program.Running -or $program.Attempts -ne 1 -or $null -eq $program.Seconds){throw 'Invalid startup measurements'}
  }
