@@ -117,7 +117,17 @@ function Show-WorkHistory([scriptblock]$Inspect){
   <StackPanel Grid.Column="2"><TextBlock Text="Status"/><ComboBox Name="Severity"/></StackPanel>
  </Grid>
  <TextBlock Name="Total" Style="{StaticResource Hint}"/>
- <ListView Name="Events" Margin="0,10,0,0" Height="315" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+ <ListView Name="Events" Margin="0,10,0,0" Height="300" BorderThickness="0" AlternationCount="2" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+  <ListView.Resources>
+   <Style TargetType="GridViewColumnHeader">
+    <Setter Property="HorizontalContentAlignment" Value="Left"/><Setter Property="Padding" Value="6,5"/>
+    <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="#EEEEEE"/>
+   </Style>
+  </ListView.Resources>
+  <ListView.ItemContainerStyle><Style TargetType="ListViewItem">
+   <Setter Property="Foreground" Value="#242424"/><Setter Property="MinHeight" Value="29"/>
+   <Style.Triggers><Trigger Property="ItemsControl.AlternationIndex" Value="1"><Setter Property="Background" Value="#F6F6F6"/></Trigger></Style.Triggers>
+  </Style></ListView.ItemContainerStyle>
   <ListView.View><GridView AllowsColumnReorder="False">
    <GridViewColumn Header="Tijdstip" Width="140" DisplayMemberBinding="{Binding Time}"/>
    <GridViewColumn Header="Categorie" Width="134" DisplayMemberBinding="{Binding Category}"/>
@@ -155,7 +165,7 @@ function Show-WorkHistory([scriptblock]$Inspect){
   $panel.FindName('Total').Text=if($selected.Count -eq 1){'1 gebeurtenis'}elseif($selected.Count){"$($selected.Count) gebeurtenissen · nieuwste bovenaan"}else{'Geen gebeurtenissen voor deze selectie.'}
  }
  function Read-EventList {
-  try{$data.Events=@(Read-WorkEvents);Update-EventList}
+  try{$data.Events=@(Read-WorkEvents);Update-EventList;$panel.FindName('Feedback').Visibility='Collapsed'}
   catch{Show-ManagerError $panel 'De lokale historie is niet leesbaar.'}
  }
  $category.Add_SelectionChanged({Update-EventList})

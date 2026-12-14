@@ -37,6 +37,13 @@ $path=Join-Path $base 'Werkplekhistorie.tsv'
 $expired=@($now.AddDays(-31).Ticks,'USB','Fault',2,1,0) -join [char]9
 [IO.File]::WriteAllLines($path,[string[]]@($expired,'invalid'))
 Write-WorkEvent Startup Started 0
+$memory=@{}
+$missing=Get-CameraState @() 'Private*' 1 $true
+$back=Get-CameraState $devices 'Private*' 1 $true
+if(@(Get-StatusChanges $memory @($missing) $now $true).Count){throw 'Quiet time ignored'}
+if(@(Get-StatusChanges $memory @($missing) $now $false).Count -ne 1){throw 'Missing USB alert'}
+if(@(Get-StatusChanges $memory @($missing) $now $false).Count){throw 'Repeated USB alert'}
+if((Get-StatusChanges $memory @($back) $now $false).Previous -ne 'Missing'){throw 'USB recovery not detected'}
 $rows=@(Observe)
 Expect-Code $rows[0] Ready
 Expect-Code $rows[1] Ready
@@ -60,6 +67,9 @@ foreach($state in 3,4,5,6,8,9){
  $expected=@{3='PaperLow';4='PaperOut';5='InkLow';6='InkOut';8='Jam';9='Offline'}
  Expect-Code (Get-PrinterState $testPrinter 'A' 1 $true) $expected[$state]
 }
+Expect-Code (Get-PrinterState @{PrinterStatus=3;ExtendedPrinterStatus=9} 'A' 1 $true) Fault
+Expect-Code (Get-PrinterState @{PrinterStatus=3;ExtendedPrinterStatus=15} 'A' 1 $true) Ready
+Expect-Code (Get-PrinterState @{PrinterStatus=3;ExtendedPrinterStatus=18} 'A' 1 $true) Paper
 $testPrinter.ExtendedDetectedErrorState=9
 Expect-Code (Get-PrinterState $testPrinter 'A' 1 $true) Service
 $testPrinter.ExtendedDetectedErrorState=0

@@ -11,7 +11,7 @@ function Get-CameraState($devices,$pattern,$number,[bool]$available){
   }else{$devices|Where-Object {$_.FriendlyName -like $pattern}}
   if(!$present){return New-DeviceRow USB $number $pattern $label Missing 'Niet aangesloten of niet gedetecteerd' 1}
   foreach($d in $present){
-   if($d.Status -eq 'OK' -and !$d.ConfigManagerErrorCode){return New-DeviceRow USB $number $pattern $label Ready 'Aangesloten' 0}
+   if($d.Status -eq 'OK' -and !$d.ConfigManagerErrorCode -and $d.Problem -ne 'CM_PROB_DISABLED'){return New-DeviceRow USB $number $pattern $label Ready 'Aangesloten' 0}
   }
   $device=@($present)[0]
   $errorCode=[int]$device.ConfigManagerErrorCode
@@ -62,8 +62,14 @@ function Get-PrinterState($printer,$name,$number,[bool]$available){
   return New-DeviceRow Print $number $name $label $detail[0] $detail[1] $detail[2]
  }
  if($extended -eq 8){return New-DeviceRow Print $number $name $label Paused 'Gepauzeerd' 1}
- if($state -eq 6 -or $extended -eq 6 -or $printer.Status -in 'Error','Degraded' -or $errorState -eq 1){
+ if($extended -in 11,16){return New-DeviceRow Print $number $name $label Offline 'Niet beschikbaar' 1}
+ if($extended -eq 18){return New-DeviceRow Print $number $name $label Paper 'Handmatige papierinvoer nodig' 1}
+ if($state -eq 6 -or $extended -in 6,9 -or $printer.Status -in 'Error','Degraded' -or $errorState -eq 1){
   return New-DeviceRow Print $number $name $label Fault 'Printerstoring' 2
+ }
+ if($extended -in 10,12,13,14,15,17){
+  $activity=@{10='Bezet';12='In afwachting';13='Verwerken';14='Initialiseren';15='Energiebesparing';17='Gegevensoverdracht'}
+  return New-DeviceRow Print $number $name $label Ready $activity[$extended] 0
  }
  if($state -notin 3,4,5 -and $extended -notin 3,4,5){
   return New-DeviceRow Print $number $name $label Unknown 'Status onbekend' (-1)

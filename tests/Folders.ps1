@@ -152,4 +152,6 @@ try{
  if($resumed.Removed -ne 1 -or $resumed.Errors -or ![IO.File]::Exists("$shareDir\out\recent.jpg")){throw 'SMB resume failed'}
  Write-Output 'SMB after reconnection OK'
 }finally{Remove-SmbShare -Name $share -Force}
+$logEntries=@(Read-WorkEvents|Where-Object Category -eq 'Mapcontrole')
+if(!@($logEntries|Where-Object Description -like 'Limiet overschreden*').Count -or !@($logEntries|Where-Object Description -like '*2 verwijderd').Count){throw 'Missing cleanup history'}
 Write-Output 'Limits, exclusions, legacy defaults and aggregate history OK'

@@ -82,6 +82,7 @@ try{
  foreach($program in $diagnosis.Programs){
   if(!$program.Running -or $program.Attempts -ne 1 -or $null -eq $program.Seconds){throw 'Invalid startup measurements'}
  }
+ if(!@(Read-WorkEvents|Where-Object Category -eq 'Opstarten').Count){throw 'No startup history'}
  Write-Host 'Startup status, process checks and timing OK'
  Write-Host 'Unlock first, concurrent Startup and duplicate Startup: three live test windows OK'
  $c.TrayEnabled=$true

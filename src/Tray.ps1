@@ -164,7 +164,7 @@ $timer.Add_Tick({
   if(Test-Path (Join-Path $base 'UpdatePause.flag')){$context.ExitThread();return}
   $now=Get-Date;$gap=($now-$script:lastTick).TotalSeconds;$script:lastTick=$now
   $paused=Get-Maintenance
-  if($paused){$tray.Text="Onderhoud · $paused";$script:lastCheck=[datetime]::MinValue;return}
+  if($paused){$script:printProgress=@{};$tray.Text="Onderhoud · $paused";$script:lastCheck=[datetime]::MinValue;return}
   if(StartupBusy){return}
   try{LoadConfig}catch{$tray.Text='Configuratie beschadigd · Open Instellingen';$tray.Icon=[Drawing.SystemIcons]::Warning;return}
   if($now -ge $script:nextCleanup){
