@@ -1,6 +1,7 @@
 ARSO-Beveiligd.reg
 Beheer.ps1
 Bootstrap.vbs
+Dashboard.ps1
 Installeren.bat
 Installeren.ps1
 Instellingen.ps1

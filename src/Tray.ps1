@@ -21,7 +21,8 @@ if(-not $c.TrayEnabled){Log 'Systeemvak uitgeschakeld in config.json.';return}
 $context=New-Object Windows.Forms.ApplicationContext
 $tray=New-Object Windows.Forms.NotifyIcon;$tray.Text='Pasfoto Werkplek · Eerste controle volgt';$tray.Icon=[Drawing.SystemIcons]::Information;$tray.Visible=$false
 $menu=New-Object Windows.Forms.ContextMenuStrip;$tray.ContextMenuStrip=$menu
-$script:last=@();$script:previous='';$script:busy=$false;$script:lastCheck=Get-Date
+$script:last=@();$script:alerts=@{};$script:dashboard=@();$script:busy=$false;$script:lastCheck=Get-Date
+. (Join-Path $PSScriptRoot 'Dashboard.ps1')
 Set-ManagerMenu $menu $c
 function AddTrayItem([int]$icon,[string]$text,[scriptblock]$action){
  $it=$menu.Items.Add($text)
@@ -31,8 +32,54 @@ function AddTrayItem([int]$icon,[string]$text,[scriptblock]$action){
  $it.Margin=[Windows.Forms.Padding]::new(0,0,12,0)
  $it.Add_Click($action)
 }
-function Scan {if($script:busy){return};$script:busy=$true;try{LoadConfig;RotateLogs;$summary=@{};$script:last=@(CheckHealth -Summary $summary);$tray.Text=Get-HealthTip $summary;$bad=@($script:last|Where-Object {$_ -like 'WAARSCHUWING:*'});$tray.Icon=if($bad.Count){[Drawing.SystemIcons]::Warning}else{[Drawing.SystemIcons]::Information};$key=$bad -join "`n";if($key -and $key -ne $script:previous){$tray.ShowBalloonTip(5000,'Pasfoto Werkplek',($bad -join "`n"),[Windows.Forms.ToolTipIcon]::Warning);Log $key};$script:previous=$key;$script:lastCheck=Get-Date}catch{$tray.Text='Status onbekend · Controleer Werkplekstatus';Log "Diagnose mislukt: $_"}finally{$script:busy=$false}}
-function ShowStatus {Scan;Show-ManagerReport $c 'Werkplekstatus' $script:last}
+function Scan {
+ if($script:busy){return}
+ $script:busy=$true
+ try{
+  LoadConfig
+  $paused=Get-Maintenance
+  if(!$paused){RotateLogs}
+  $summary=@{}
+  $script:last=@(CheckHealth -Summary $summary)
+  $folderState=Read-LocalStatus 'Mapcontrole-status.json'
+  $updateState=Read-LocalStatus 'UpdateStatus.json'
+  $script:dashboard=@(Get-DashboardRows $c $summary $folderState $updateState)
+  $tray.Text=if($paused){"Onderhoud · $paused"}else{Get-HealthTip $summary}
+  $bad=@($script:dashboard|Where-Object {$_.Level -gt 0})
+  $tray.Icon=if($bad.Count){[Drawing.SystemIcons]::Warning}else{[Drawing.SystemIcons]::Information}
+  $now=Get-Date
+  if(!$paused){
+   $quiet=Test-QuietTime $c $now
+   $changes=@(Get-StatusChanges $script:alerts $script:dashboard $now $quiet|Sort-Object Level -Descending)
+   if($changes.Count){
+    $title=@('Hersteld','Waarschuwing','Kritiek')[$changes[0].Level]
+    $icon=@('Info','Warning','Error')[$changes[0].Level]
+    $message=$changes.Message -join [Environment]::NewLine
+    Log $message
+    if($message.Length -gt 230){$message=$message.Substring(0,225)+'…'}
+    $tray.ShowBalloonTip(5000,('Pasfoto Werkplek · '+$title),$message,[Windows.Forms.ToolTipIcon]$icon)
+   }
+  }
+  $script:lastCheck=$now
+ }catch{
+  $script:dashboard=@(New-StatusRow 'Scan' 'Controle' 'Mislukt, bekijk het logboek' 1)
+  $script:last=@('WAARSCHUWING: controle mislukt')
+  $tray.Text='Status onbekend · Controleer Werkplekstatus'
+  Log "Diagnose mislukt: $_"
+ }finally{$script:busy=$false}
+}
+function ShowStatus {
+ do{
+  Scan
+  $choice=Show-Dashboard $c $script:dashboard (Get-Maintenance)
+  switch($choice){
+   'Details' {Show-ManagerReport $c 'Werkplekstatus' $script:last}
+   'Missing' {StartMissing -Manual}
+   'Connect' {ReconnectShares}
+   'Maintenance' {Show-Maintenance}
+  }
+ }while($choice)
+}
 function CheckDonation {
  if($c.DonationEnabled){
   Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Donation')
@@ -47,7 +94,9 @@ function RestartApp {
  if($list.Items.Count){$list.SelectedIndex=0}
  $b=$form.FindName('Restart')
  $b.Add_Click({if($list.SelectedIndex -lt 0){return};$a=$c.Apps[$list.SelectedIndex];if([Windows.Forms.MessageBox]::Show('Sla eerst alle klantfoto''s op. Programma afsluiten en opnieuw starten?','Bevestigen','YesNo','Warning') -ne 'Yes'){return};try{$procs=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($a.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId);foreach($p in $procs){[void]$p.CloseMainWindow()};foreach($p in $procs){if(!$p.WaitForExit(5000)){throw 'Programma nog open. Sluit het handmatig; er wordt niets geforceerd.'}};if(!(DependenciesReady $a)){throw 'Afhankelijkheid ontbreekt'};Start-Process -FilePath $a.Path -WorkingDirectory (Split-Path $a.Path);if($a.Name -eq $c.CameraApp){CheckDonation};$form.Close()}catch{Show-ManagerError $form $_.Exception.Message}});[void]$form.ShowDialog()}
-AddTrayItem 0xe9d9 'Werkplekstatus / diagnose' {ShowStatus}
+AddTrayItem 0xe9d9 'Werkplekdashboard / diagnose' {ShowStatus}
+AddTrayItem 0xe90f 'Onderhoudsmodus...' {Show-Maintenance}
+$maintenanceItem=$menu.Items[$menu.Items.Count-1]
 AddTrayItem 0xe768 'Ontbrekende programma''s starten' {StartMissing -Manual;Scan}
 AddTrayItem 0xe72c 'Programma veilig herstarten...' {RestartApp;Scan}
 AddTrayItem 0xe968 'NAS opnieuw verbinden' {LoadConfig;ReconnectShares;ShowStatus}
@@ -67,7 +116,7 @@ AddTrayItem 0xe7a7 'Vorige versie herstellen...' {RunUpdate 'Rollback'}
 [void]$menu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
 AddTrayItem 0xe7e8 'Werkplek Manager afsluiten' {$context.ExitThread()}
 if($Preview){& $Preview $menu;return}
-$menu.Add_Opening({try{LoadConfig;$menu.Renderer.Company=$c.CompanyName}catch{Log "Menu: $_"}})
+$menu.Add_Opening({try{LoadConfig;$menu.Renderer.Company=$c.CompanyName;$paused=Get-Maintenance;$maintenanceItem.Text=if($paused){"Onderhoud $paused..."}else{'Onderhoudsmodus...'}}catch{Log "Menu: $_"}})
 $tray.Add_DoubleClick({ShowStatus})
 $timer=New-Object Windows.Forms.Timer
 $timer.Interval=5000
@@ -83,6 +132,8 @@ $timer.Add_Tick({
  try{
   if(Test-Path (Join-Path $base 'UpdatePause.flag')){$context.ExitThread();return}
   $now=Get-Date;$gap=($now-$script:lastTick).TotalSeconds;$script:lastTick=$now
+  $paused=Get-Maintenance
+  if($paused){$tray.Text="Onderhoud · $paused";$script:lastCheck=[datetime]::MinValue;return}
   if(StartupBusy){return}
   LoadConfig
   if($now -ge $script:nextCleanup){
@@ -96,11 +147,11 @@ $timer.Add_Tick({
    }
   }
   $u=Join-Path $base 'UpdateStatus.json';$status=$null;if(Test-Path $u){try{$status=Get-Content $u -Raw|ConvertFrom-Json}catch{}}
-  if($c.UpdateNotify -and $status -and $status.Status -eq 'Available' -and $status.Version -ne $script:updateNotice){$tray.ShowBalloonTip(5000,'Pasfoto Werkplek - Update',$status.Message,[Windows.Forms.ToolTipIcon]::Info);$script:updateNotice=$status.Version}
+  if(!(Test-QuietTime $c $now) -and $c.UpdateNotify -and $status -and $status.Status -eq 'Available' -and $status.Version -ne $script:updateNotice){$tray.ShowBalloonTip(5000,'Pasfoto Werkplek - Update',$status.Message,[Windows.Forms.ToolTipIcon]::Info);$script:updateNotice=$status.Version}
   $interval=[Math]::Max(1,[int]$c.UpdateIntervalHours)*3600;if($c.UpdateMode -eq 'idle' -and $status -and $status.Status -eq 'Available'){$interval=300}
   if($c.UpdateMode -ne 'manual' -and (Test-Path (Join-Path $base 'UpdatePublicKey.xml')) -and ($now-$script:lastUpdate).TotalSeconds -ge $interval){$mode=if($script:firstUpdate){'AutoStartup'}else{'Auto'};$script:firstUpdate=$false;$script:lastUpdate=$now;RunUpdate $mode}
-  if($gap -gt 20){Log 'Hervatting of lange timerpauze gedetecteerd';try{LoadConfig;ReconnectShares}catch{Log "NAS: $_"};Scan;if($c.AutoRecoverMissing){StartMissing}}
-  elseif(($now-$script:lastCheck).TotalSeconds -ge [Math]::Max(15,$c.MonitorSeconds)){Scan;if($c.AutoRecoverMissing){StartMissing}}
+  if($gap -gt 20){Log 'Hervatting of lange timerpauze gedetecteerd';try{LoadConfig;ReconnectShares}catch{Log "NAS: $_"};Scan;if($c.AutoRecoverMissing -and !(Get-Maintenance)){StartMissing}}
+  elseif(($now-$script:lastCheck).TotalSeconds -ge [Math]::Max(15,$c.MonitorSeconds)){Scan;if($c.AutoRecoverMissing -and !(Get-Maintenance)){StartMissing}}
  }catch{Log "Timerfout: $_"}
 })
 $tray.Visible=$true

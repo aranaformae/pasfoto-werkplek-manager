@@ -1,0 +1,154 @@
+﻿function New-StatusRow($key,$label,$value,[int]$level){
+ [pscustomobject]@{Key=$key;Label=$label;Value=$value;Level=$level}
+}
+function Get-DashboardRows($settings,$health,$folder,$update){
+ foreach($a in $settings.Apps){
+  if(!$a.Enabled){continue}
+  $state=$health.Programs[$a.Name]
+  $level=if(!$state){-1}elseif($state -eq 'Actief'){0}else{1}
+  if(!$state){$state='Onbekend'}
+  New-StatusRow ('App/'+$a.Name) $a.Name $state $level
+ }
+ $labels=[ordered]@{USB='Camera en USB';Print='Printers';NAS='Netwerkstations';Disk='Schijfruimte'}
+ foreach($key in $labels.Keys){
+  $level=-1
+  $value=switch($health[$key]){
+   'OK' {$level=0;'In orde'}
+   'Fout' {$level=1;'Controle nodig'}
+   'Uit' {'Niet ingesteld'}
+   default {'Onbekend'}
+  }
+  if($key -eq 'Disk'){
+   if($health.Critical){$level=2;$value='Kritiek'}
+   if($health.Space){$value+='   ·   '+($health.Space -join ', ')}
+  }
+  New-StatusRow $key $labels[$key] $value $level
+ }
+ $level=-1
+ $value='Geen controle bekend'
+ if($folder){
+  if($folder.Active -gt 0){
+   $level=0
+   $value="$($folder.Removed) verwijderd   ·   $($folder.Time)"
+   if($folder.Errors){$level=1;$value="$($folder.Errors) fouten   ·   $value"}
+  }else{$value='Geen actieve regels'}
+ }
+ New-StatusRow 'Folders' 'Mapcontrole' $value $level
+ $level=-1
+ $value=switch($update.Status){
+  'Available' {$level=0;"Beschikbaar   ·   $($update.Version)"}
+  'Current' {$level=0;"Actueel   ·   $($update.Version)"}
+  'Installed' {$level=0;"Geïnstalleerd   ·   $($update.Version)"}
+  'Blocked' {$level=1;'Automatische update geblokkeerd'}
+  'Unconfigured' {'Niet ingesteld'}
+  'Error' {$level=1;'Controle of installatie mislukt'}
+  default {'Nog niet gecontroleerd'}
+ }
+ New-StatusRow 'Updates' 'Software-updates' $value $level
+ foreach($key in 'Load','Restart','Encryption'){
+  $label=@{Load='CPU of geheugen';Restart='Windows';Encryption='BitLocker'}[$key]
+  $issue=@{Load='Hoge belasting';Restart='Herstart vereist';Encryption='Niet actief'}[$key]
+  if($health[$key]){New-StatusRow $key $label $issue 1}
+  elseif($null -ne $health[$key]){New-StatusRow $key $label 'In orde' 0}
+ }
+}
+function Read-LocalStatus($name){
+ try{
+  $path=Join-Path $base $name
+  if(Test-Path -LiteralPath $path){Get-Content -LiteralPath $path -Raw -Encoding UTF8|ConvertFrom-Json}
+ }catch{Log 'Lokale status niet leesbaar.'}
+}
+# Compare stable keys and severity, never changing measurements or timestamps.
+function Get-StatusChanges($memory,$rows,[datetime]$now,[bool]$quiet){
+ $active=@{}
+ foreach($row in $rows){
+  $key=$row.Key
+  $active[$key]=$true
+  if(!$memory.ContainsKey($key)){$memory[$key]=@{Sent=0;Since=$null}}
+  $record=$memory[$key]
+  if($row.Level -lt 0){$record.Since=$null;continue}
+  if($key -eq 'NAS' -and $row.Level -gt 0){
+   if(!$record.Since){$record.Since=$now;continue}
+   if(($now-$record.Since).TotalSeconds -lt 30){continue}
+  }else{$record.Since=$null}
+  if($quiet -or $row.Level -eq $record.Sent){continue}
+  $record.Sent=$row.Level
+  $msg=if($row.Level -eq 0){'Hersteld · '+$row.Label}else{$row.Label+' · '+$row.Value}
+  [pscustomobject]@{Level=$row.Level;Message=$msg}
+ }
+ foreach($key in @($memory.Keys)){if(!$active.ContainsKey($key)){$memory.Remove($key)}}
+}
+function Show-Dashboard($settings,$rows,$paused,[scriptblock]$Inspect){
+ $body=@'
+<Border Style="{StaticResource Card}">
+ <StackPanel>
+  <DockPanel><TextBlock Name="Stamp" DockPanel.Dock="Right" Style="{StaticResource Hint}"/>
+   <TextBlock Name="Overview" Style="{StaticResource Section}"/></DockPanel>
+  <TextBlock Name="PauseInfo" Foreground="#A04A00" Margin="0,0,0,8"/>
+  <StackPanel Name="Checks"/>
+ </StackPanel>
+</Border>
+'@
+ $buttons=@'
+<Button Name="Details" Content="Diagnose"/>
+<Button Name="Missing" Content="Ontbrekende starten"/>
+<Button Name="Connect" Content="NAS verbinden"/>
+<Button Name="Maintenance" Content="Onderhoud"/>
+<Button Name="Refresh" Content="Vernieuwen" Style="{StaticResource Primary}"/>
+'@
+ $window=New-ManagerWindow $settings 'Werkplekdashboard' $body $buttons 870 820
+ $count=@($rows|Where-Object {$_.Level -gt 0}).Count
+ $window.FindName('Overview').Text=if($count){"Aandacht nodig voor $count onderdelen"}else{'Geen waarschuwingen'}
+ $window.FindName('Stamp').Text='Controle om '+(Get-Date -Format 'HH:mm')
+ if($paused){$window.FindName('PauseInfo').Text="Onderhoud actief $paused. Automatische acties zijn gepauzeerd."}
+ else{$window.FindName('PauseInfo').Visibility='Collapsed'}
+ foreach($row in $rows){
+  if($row.Key -in 'Restart','Encryption','Load' -and $row.Level -eq 0){continue}
+  $line=[Windows.Controls.DockPanel]::new()
+  $line.Margin='0,2'
+  $line.Background='#F7F7F7'
+  $color=switch($row.Level){2{'#B51923'} 1{'#9B4A00'} 0{'#197141'} default{'#626262'}}
+  foreach($field in 'Label','Value'){
+   $cell=[Windows.Controls.TextBlock]::new()
+   $cell.Text=$row.$field
+   $cell.Margin='12,7'
+   $cell.TextWrapping='Wrap'
+   if($field -eq 'Label'){$cell.Width=245;$cell.FontWeight='SemiBold'}
+   else{$cell.Foreground=$color;$cell.Text='●  '+$cell.Text}
+   [void]$line.Children.Add($cell)
+  }
+  [void]$window.FindName('Checks').Children.Add($line)
+ }
+ foreach($id in 'Details','Missing','Connect','Maintenance','Refresh'){
+  $window.FindName($id).Add_Click({param($source,$eventArgs) $window.Tag=$source.Name;$window.Close()})
+ }
+ if($Inspect){& $Inspect $window}else{[void]$window.ShowDialog()}
+ return $window.Tag
+}
+function Show-Maintenance([scriptblock]$Inspect){
+ $body=@'
+<Border Style="{StaticResource Card}"><StackPanel>
+ <TextBlock Name="Current" Style="{StaticResource Section}"/>
+ <TextBlock Text="Pauzeert automatische controles, meldingen, programmaherstel, opstarten, vensteracties, NAS-herverbinding, mapcontrole en nieuwe automatische updates."/>
+ <TextBlock Style="{StaticResource Hint}" Text="Handmatige acties blijven mogelijk. Lopende bewerkingen kunnen nog afronden. Na hervatten kunnen oude bestanden weer definitief verwijderd worden."/>
+ <WrapPanel Margin="0,16,0,0"><Button Name="Short" Tag="15" Content="15 minuten"/><Button Name="Hour" Tag="60" Content="1 uur"/><Button Name="Boot" Tag="Boot" Content="Tot Windows opnieuw start"/></WrapPanel>
+</StackPanel></Border>
+'@
+ $win=New-ManagerWindow $c 'Onderhoudsmodus' $body '<Button Content="Sluiten" IsCancel="True"/><Button Name="Resume" Content="Nu hervatten" Tag="Resume" Style="{StaticResource Primary}"/>' 715 510
+ $paused=Get-Maintenance
+ $win.FindName('Current').Text=if($paused){"Gepauzeerd $paused"}else{'Automatische acties zijn actief'}
+ $win.FindName('Resume').IsEnabled=[bool]$paused
+ foreach($name in 'Short','Hour','Boot','Resume'){
+  $win.FindName($name).Add_Click({
+   param($source,$eventArgs)
+   try{
+    Set-Maintenance $source.Tag
+    $script:lastCheck=[datetime]::MinValue
+    $script:nextCleanup=Get-Date
+    $tray.Text=if((Get-Maintenance)){'Onderhoud · '+(Get-Maintenance)}else{'Hervat · controle volgt'}
+    $win.Close()
+   }catch{Show-ManagerError $win 'Wijzigen van de onderhoudsmodus is mislukt.'}
+  })
+ }
+ if($Inspect){& $Inspect $win}else{[void]$win.ShowDialog()}
+}
