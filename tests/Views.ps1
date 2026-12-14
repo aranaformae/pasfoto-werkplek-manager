@@ -313,12 +313,22 @@ Write-Host 'All manager views rendered, action count, validation and settings ro
    Press-Button $editor $button
    if($editor.FindName('Feedback').Text){throw $editor.FindName('Feedback').Text}
   }
+  if(!$editor.FindName('Credentials') -or !$editor.FindName('RepairShares').IsChecked){throw 'Network settings missing'}
+  $editor.FindName('Scroller').ScrollToEnd()
   Render-Page $editor 'hardware'
+  $entries=$editor.FindName('Shares')
+  $before=$entries.Text
+  $entries.Text+=[Environment]::NewLine+'u:|\\example.invalid\other'
+  Press-Button $editor 'Save'
+  if(!$editor.IsVisible -or $editor.FindName('Feedback').Text -notmatch 'stationsletter'){throw 'Duplicate drive accepted'}
+  $entries.Text=$before
+  $editor.FindName('RepairShares').IsChecked=$false
   Press-Button $editor 'Save'
   if($editor.IsVisible){throw $editor.FindName('Feedback').Text}
  }
  $c=Get-Content "$app\config.json" -Raw|ConvertFrom-Json
  if($c.Printers.Count -ne 2 -or $c.Printers[0] -ne 'Handmatig' -or $c.Printers[1] -ne 'Test printer'){throw 'Printer choice or manual entry lost'}
+ if($c.RepairShares){throw 'Network preference lost'}
  if($c.NetworkShares.Count -ne 2 -or $c.NetworkShares[1].Drive -ne 'Z:' -or $c.NetworkShares[1].Path -ne '\\example.invalid\test'){throw 'Mapped station lost'}
  if($c.CameraPatterns.Count -ne 4 -or $c.CameraPatterns[0] -ne 'Hand*' -or 'id:USB\B1' -notin $c.CameraPatterns){throw 'Device choices missing'}
  . "$app\Beheer.ps1"
