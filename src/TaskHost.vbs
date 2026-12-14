@@ -35,7 +35,8 @@ Select Case LCase(mode)
 End Select
 ps = sh.ExpandEnvironmentStrings("%SystemRoot%") & "\System32\WindowsPowerShell\v1.0\powershell.exe"
 cmd = Quote(ps) & " -NoProfile -STA -ExecutionPolicy Bypass -WindowStyle Hidden -File " & Quote(fs.BuildPath(root, target)) & args
-sh.CurrentDirectory = root
+' Keep the replaceable App directory free during updates.
+sh.CurrentDirectory = fs.GetParentFolderName(root)
 On Error Resume Next
 rc = sh.Run(cmd, 0, True)
 If Err.Number <> 0 Then

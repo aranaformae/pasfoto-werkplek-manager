@@ -67,7 +67,56 @@ try{
  [IO.File]::WriteAllBytes($zip,$data)
  $stage=StageRelease $c $rel $work.FullName
  '{"version":"3.1.4","bootstrapProtocol":1}'|Set-Content "$app\version.json"
- ApplyStage $stage $v $c
+ # Keep a log reader alive across the actual directory swap. Use a disposable
+ # executable instead of Notepad so this test never touches a desktop session.
+ $trayAst=[Management.Automation.Language.Parser]::ParseFile("$app\Tray.ps1",[ref]$null,[ref]$null)
+ $openLog=$trayAst.Find({param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Open-WorkLog'},$true)
+ . ([scriptblock]::Create($openLog.Extent.Text))
+ $reader=Join-Path $base 'TrialReader.exe'
+ Add-Type -OutputAssembly $reader -OutputType WindowsApplication -TypeDefinition @'
+using System;
+using System.IO;
+using System.Threading;
+public class TrialReader {
+ public static void Main(string[] args){
+  try{
+   using(var stream=File.Open(args[0],FileMode.Open,FileAccess.Read,FileShare.ReadWrite)){
+    File.WriteAllText(args[0]+".reading",Environment.CurrentDirectory);
+    for(int i=0;i<900 && !File.Exists(args[0]+".stop");i++) Thread.Sleep(100);
+   }
+  }finally{File.WriteAllText(args[0]+".done","done");}
+ }
+}
+'@
+ function Start-Reader($viewer,$log,$working){
+  Start-Process -FilePath $viewer -WorkingDirectory $working -ArgumentList ('"'+$log+'"')
+ }
+ function Wait-Marker($file){
+  for($i=0;$i -lt 100;$i++){if(Test-Path -LiteralPath $file){return};Start-Sleep -Milliseconds 100}
+  throw 'Log reader timeout'
+ }
+ $trialDir=Join-Path $base 'TrialApp'
+ $null=New-Item -ItemType Directory $trialDir
+ $sample=Join-Path $base 'Trial.log'
+ Set-Content $sample 'Fixture'
+ try{
+  Start-Reader $reader $sample $trialDir
+  Wait-Marker "$sample.reading"
+  $held=$false
+  try{[IO.Directory]::Move($trialDir,$trialDir+'-moved')}
+  catch{$held=($_.Exception.GetBaseException().HResult -band 65535) -in 5,32,33}
+  if($held){Write-Host 'Reproduced folder lock with viewer working directory inside App'}
+  else{Write-Host 'No folder lock observed on this Windows build'}
+ }finally{Set-Content "$sample.stop" 'stop';Wait-Marker "$sample.done"}
+ $startupLog=Join-Path $base 'Opstart.log'
+ try{
+  & {param($log) Open-WorkLog $reader} $startupLog
+  Wait-Marker "$startupLog.reading"
+  Assert ((Get-Content "$startupLog.reading" -Raw) -eq $base) 'Unsafe log viewer working directory'
+  ApplyStage $stage $v $c
+  Assert (!(Test-Path "$startupLog.done")) 'Reader ended before swap'
+  Write-Host 'Live log reader remained open across signed fixture update OK'
+ }finally{Set-Content "$startupLog.stop" 'stop';Wait-Marker "$startupLog.done"}
  Assert ((VersionOf $app) -eq $v -and (Get-FileHash "$app\config.json").Hash -eq $hash -and !(Test-Path $journal)) 'Swap failed'
  Write-Host 'Signed ZIP, hash rejection, swap and new tray OK'
  $Mode='Rollback'

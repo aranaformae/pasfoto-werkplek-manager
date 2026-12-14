@@ -2,6 +2,7 @@
 
 ## 3.2.0 RC2 (3.2.0-beta.11, in ontwikkeling)
 
+- Logboek en taakhost gebruiken de bovenliggende werkmap zodat de manager de App-map tijdens updates kan vervangen.
 - Periodiek herstel van ontbrekende netwerkstations via Windows en een snelkoppeling naar Referentiebeheer.
 - Status per stationsletter, controle van de doelmap en bescherming tegen dubbele of bezette letters.
 - De netwerkstap bij het opstarten wacht maximaal vijf seconden. Bootstrapprotocol 1 blijft geldig.

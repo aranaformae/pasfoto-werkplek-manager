@@ -240,6 +240,13 @@ blijven buiten App bewaard in Mapcontrole.json en Mapcontrole-status.json
 onder %LOCALAPPDATA%\PasfotoWerkplek en kunnen na een upgrade weer gelden.
 
 AUTOMATISCHE UPDATES EN HERSTEL
+Meldt Windows bij Move dat een ander proces het bestand gebruikt? Controleer
+of het systeemvak met de oude versie terug is. Sluit het logboek, vensters
+van de manager en Verkenner of terminals in de App-map. Laat de drie
+pasfotoprogramma's open. Kies rechtstreeks in het systeemvak Beschikbare
+update installeren. Verwijder zelf geen journaal, configuratie of back-up.
+Bij herhaling controleer je Update.log en UpdateHistory.log in de map
+%LOCALAPPDATA%\PasfotoWerkplek.
 Na een rollback blijft de modus manual actief. Kies voor normaal gebruik
 Software-updates > stable > idle > Opslaan. Na publicatie van 3.2.0 kan
 de geïnstalleerde RC1 direct bijwerken. Opnieuw installeren is overbodig.

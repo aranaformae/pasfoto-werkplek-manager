@@ -249,7 +249,13 @@ AddTrayItem 0xe722 'Camera, printer en USB controleren' {ShowStatus}
 [void]$menu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
 AddTrayItem 0xe713 'Instellingen...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Settings')}
 AddTrayItem 0xe8b7 'Mapcontrole...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Folders')}
-AddTrayItem 0xe8a5 'Logboek openen' {if(Test-Path $log){Start-Process notepad.exe -ArgumentList ('"'+$log+'"')}}
+function Open-WorkLog($viewer=(Join-Path $env:SystemRoot 'System32\notepad.exe')){
+ if(Test-Path -LiteralPath $log){
+  # A viewer can outlive the tray. Its current directory must not lock App.
+  Start-Process -FilePath $viewer -WorkingDirectory $base -ArgumentList ('"'+$log+'"')
+ }
+}
+AddTrayItem 0xe8a5 'Logboek openen' {Open-WorkLog}
 AddTrayItem 0xe74e 'Diagnostisch ZIP exporteren' {
  $script:pendingExport=$true
  Scan
