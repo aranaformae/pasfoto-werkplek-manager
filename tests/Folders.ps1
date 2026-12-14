@@ -117,6 +117,7 @@ try{
  $report=Run-Worker
  if($report.Removed -ne 1 -or $report.Errors -or [IO.File]::Exists("$shareDir\out\old.jpg") -or ![IO.File]::Exists("$shareDir\out\recent.jpg")){throw "SMB selection $report"}
  Write-Output 'Loopback SMB selection and deletion OK'
+ & "$PSScriptRoot\Network.ps1" $app $share
 }finally{Remove-SmbShare -Name $share -Force}
 $report=Run-Worker
 if($report.Errors -ne 1 -or $report.Removed){throw "Missing share $report"}

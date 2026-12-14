@@ -25,7 +25,9 @@ while($null -ne ($action=$reader.ReadLine())){
    'Health' {$lines=@(CheckHealth -Summary $summary -WithoutNetwork)}
    'Basic' {$lines=@(CheckHealth -Summary $summary -Basic -WithoutNetwork)}
    'Network' {$lines=@(Get-ShareHealth $summary)}
-   'Connect' {ReconnectShares;$lines=@(Get-ShareHealth $summary)}
+   'Connect' {$lines=@(Get-ShareHealth $summary -Repair -Manual)}
+   'StartupNetwork' {$lines=@(Get-ShareHealth $summary -Repair -Budget 3000)}
+   'RepairNetwork' {$lines=@(Get-ShareHealth $summary -Repair:(!(Get-Maintenance)))}
    {$_ -in 'Camera','Printers','Shares'} {$choices=@(Get-DeviceChoices $action|Sort-Object Label,Value -Unique)}
    default {throw 'Onbekende controle.'}
   }

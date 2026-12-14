@@ -22,6 +22,7 @@ function Get-DashboardRows($settings,$health,$folder,$update){
    'Uit' {'Niet ingesteld'}
    default {'Onbekend'}
   }
+  if($key -eq 'NAS' -and $health.Stations){$value=$health.Stations -join [Environment]::NewLine}
   if($key -eq 'Disk'){
    if($health.Critical){$level=2;$value='Kritiek'}
    if($health.Space){$value+='   ·   '+($health.Space -join ', ')}

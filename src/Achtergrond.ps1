@@ -5,7 +5,7 @@ function Close-Probe($slot){
  try{if(!$child.HasExited){$child.Kill()}}catch{Write-Verbose 'Controleproces al gestopt.'}
  finally{$child.Dispose();$slot.Clear()}
 }
-function Start-Probe($slot,[ValidateSet('Health','Basic','Network','Connect','Camera','Printers','Shares','PreviewFolder')][string]$action,[int]$seconds=20,$request=$null){
+function Start-Probe($slot,[ValidateSet('Health','Basic','StartupNetwork','RepairNetwork','Network','Connect','Camera','Printers','Shares','PreviewFolder')][string]$action,[int]$seconds=20,$request=$null){
  if($slot.Pending){return}
  try{
   if($slot.Process -and ($slot.Process.HasExited -or $slot.Calls -ge 60)){Close-Probe $slot}
@@ -57,6 +57,7 @@ function Receive-Probe($slot){
   $xml=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($raw.Substring(4)))
   $result=[Management.Automation.PSSerializer]::Deserialize($xml)
   if($result -isnot [hashtable] -or $result.Action -ne $slot.Action){throw 'Ongeldig antwoord.'}
+  if($result.Summary.Recycle){Close-Probe $slot}
   return $result
  }catch{
   Close-Probe $slot

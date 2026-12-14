@@ -199,7 +199,7 @@ Say 1 'Windows voorbereiden';$r=WaitFor $c.InitialWait {$false};if((Get-Maintena
 $networkChecks=@()
 if(@($c.NetworkShares).Count){
  Say 1 'Netwerkstations verbinden en controleren…'
- $networkChecks=@(Wait-StartupProbe Connect 10)
+ $networkChecks=@(Wait-StartupProbe StartupNetwork 5)
 }
 if($networkChecks -match '^WAARSCHUWING'){Say 1 'Controleer de netwerkstations' '#B45D00'}
 elseif($networkChecks -match 'overgeslagen' -or $r -eq 'Skipped'){Say 1 'Overgeslagen'}

@@ -111,7 +111,7 @@ function Scan([switch]$Connect,[switch]$Auto) {
   $script:networkResult=$null
   Start-Probe $script:localSlot Health 25
   if(@($c.NetworkShares).Count){
-   $op=if($Connect){'Connect'}else{'Network'}
+   $op=if($Connect -and !$Auto){'Connect'}elseif($Auto -and ($Connect -or $c.RepairShares)){'RepairNetwork'}else{'Network'}
    Start-Probe $script:networkSlot $op 10
   }else{$script:networkResult=@{Summary=@{NAS='Uit'};Lines=@()}}
   $script:scanTimer.Start()
@@ -159,6 +159,7 @@ function Receive-Scan {
    $problems+="NAS · $($script:networkResult.Failure)"
   }else{
    $summary.NAS=$script:networkResult.Summary.NAS
+   $summary.Stations=$script:networkResult.Summary.Stations
    $script:last+=@($script:networkResult.Lines)
   }
   $script:failed=[bool]$problems.Count

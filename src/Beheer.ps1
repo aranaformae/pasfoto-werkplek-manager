@@ -6,7 +6,7 @@
 }
 function RotateLogs {try {if((Test-Path $log) -and (Get-Item $log).Length -gt 2MB){Move-Item $log (Join-Path $base ('Opstart-'+(Get-Date -Format yyyyMMdd-HHmmss)+'.log')) -Force};Get-ChildItem $base -Filter 'Opstart-*.log' | Where-Object LastWriteTime -lt (Get-Date).AddDays(-$c.LogDays) | Remove-Item -Force}catch{}}
 function DependenciesReady($app){foreach($dep in @($app.Dependencies)){if(!$dep){continue};$other=$c.Apps|Where-Object Name -eq $dep|Select-Object -First 1;if(!$other -or @(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($other.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId).Count -eq 0){return $false}};return $true}
-function ReconnectShares {foreach($share in @($c.NetworkShares)){if(!$share){continue};if($share.Drive -match '^[A-Za-z]:$' -and $share.Path -match '^\\\\'){try{if(!(Test-Path ($share.Drive+'\'))){$existing=Get-PSDrive -Name $share.Drive.Substring(0,1) -ErrorAction SilentlyContinue;if(!$existing){New-PSDrive -Name $share.Drive.Substring(0,1) -PSProvider FileSystem -Root $share.Path -Persist -Scope Global -ErrorAction Stop|Out-Null}}}catch{Log "NAS herverbinding mislukt: $($share.Drive)"}}}}
+. (Join-Path $PSScriptRoot 'Netwerk.ps1')
 function Get-HealthTip($summary){
  # Windows PowerShell 5.1 NotifyIcon.Text accepts at most 63 characters.
  return ("Software {0} | USB {1}{5}Printer {2} | NAS {3}{5}Schijf {4}" -f $summary.Apps,$summary.USB,$summary.Print,$summary.NAS,$summary.Disk,[Environment]::NewLine)
@@ -14,18 +14,6 @@ function Get-HealthTip($summary){
 . (Join-Path $PSScriptRoot 'Hardware.ps1')
 . (Join-Path $PSScriptRoot 'Historie.ps1')
 . (Join-Path $PSScriptRoot 'Achtergrond.ps1')
-function Get-ShareHealth($Summary){
- $Summary.NAS='Uit'
- foreach($share in @($c.NetworkShares)){
-  if(!$share){continue}
-  try{
-   if(Test-Path -LiteralPath $share.Path -ErrorAction Stop){
-    if($Summary.NAS -eq 'Uit'){$Summary.NAS='OK'}
-    'OK: NAS bereikbaar: '+$share.Drive
-   }else{$Summary.NAS='Fout';'WAARSCHUWING: NAS niet bereikbaar: '+$share.Drive}
-  }catch{$Summary.NAS='Fout';'WAARSCHUWING: NAS niet bereikbaar: '+$share.Drive}
- }
-}
 function CheckHealth([switch]$Basic,[hashtable]$Summary=@{},[switch]$WithoutNetwork){
  $Summary.Programs=@{}
  $Summary.Space=@()
