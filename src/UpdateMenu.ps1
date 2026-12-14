@@ -44,7 +44,7 @@ $body=@'
 $actions='<Button Content="Annuleren" IsCancel="True"/><Button Name="Save" Content="Opslaan" Style="{StaticResource Primary}"/>'
 $f=New-ManagerWindow $c 'Software-updates' $body $actions 790 828
 $v=(Get-Content (Join-Path $PSScriptRoot 'version.json') -Raw|ConvertFrom-Json).version
-$f.FindName('Installed').Text="Geïnstalleerd  ·  $(Get-ManagerVersion)  ·  v$v"
+$f.FindName('Installed').Text="Geïnstalleerd  ·  v$v"
 $status=Join-Path $base 'UpdateStatus.json'
 $msg='Nog geen updatecontrole.'
 if(Test-Path $status){try{$msg=(Get-Content $status -Raw|ConvertFrom-Json).Message}catch{$msg='Status niet beschikbaar.'}}

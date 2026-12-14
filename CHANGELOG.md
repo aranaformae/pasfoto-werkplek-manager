@@ -1,6 +1,11 @@
 # Changelog
 
-## 3.2.0 RC2 (3.2.0-beta.11, in ontwikkeling)
+## 3.2.0
+
+- Eerste stabiele GitHub-release na de praktijkcontrole van RC2. Het standaardkanaal blijft Stable en bootstrapprotocol 1 blijft geldig.
+- Het systeemvak toont een groen rondje met wit vinkje bij een geslaagde controle. De waarschuwing blijft zichtbaar bij fouten.
+
+## 3.2.0 RC2 (3.2.0-beta.11)
 
 - Logboek en taakhost gebruiken de bovenliggende werkmap zodat de manager de App-map tijdens updates kan vervangen.
 - Periodiek herstel van ontbrekende netwerkstations via Windows en een snelkoppeling naar Referentiebeheer.

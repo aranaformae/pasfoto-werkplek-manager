@@ -58,12 +58,12 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Require main tip and unused beta tag
+      - name: Require main tip and unused approved tag
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ($env:GITHUB_REF_NAME -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$') { throw 'Only beta releases enabled' }
+          if ($env:GITHUB_REF_NAME -cne 'v3.2.0' -and $env:GITHUB_REF_NAME -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+-beta\.[0-9]+$') { throw 'Only beta tags and v3.2.0 approved' }
           $tip = gh api "repos/$env:GITHUB_REPOSITORY/commits/main" --jq .sha
           if ($LASTEXITCODE -or $tip -cne $env:GITHUB_SHA) { throw 'Tag must point at main' }
           $tags = gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases" --jq '.[].tag_name'
@@ -81,7 +81,7 @@ jobs:
           $tag = $env:GITHUB_REF_NAME
           $version = $tag.TrimStart('v')
           $argsList = @('release','create',$tag,'--verify-tag','--repo',$env:GITHUB_REPOSITORY,'--title',"Pasfoto Werkplek $version",'--generate-notes')
-          if ($version -match '-beta\.') { $argsList += '--prerelease' }
+          if ($version -match '-beta\.') { $argsList += '--prerelease' } else { $argsList += '--latest' }
           $argsList += @("dist/PasfotoWerkplek-$version.zip",'dist/manifest.json','dist/manifest.sig','dist/UpdatePublicKey.xml')
           & gh @argsList
           if ($LASTEXITCODE) { throw 'Publiceren mislukt' }
@@ -93,7 +93,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Automatic tray update from published RC1
+      - name: Automatic tray update from published RC2
         shell: powershell
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}
