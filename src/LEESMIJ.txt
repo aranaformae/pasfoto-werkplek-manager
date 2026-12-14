@@ -1,4 +1,4 @@
-﻿PASFOTO WERKPLEK v3.2.0-beta.8 - Windows 11 Pro
+﻿PASFOTO WERKPLEK v3.2.0-beta.9 - Windows 11 Pro
 1. Pak de ZIP volledig uit. Voer Installeren.bat uit als de normale pasfoto-gebruiker (niet als ander administratoraccount). Er worden drie interactieve taken geregistreerd. Als rechten dit blokkeren, configureer de taken in Taakplanner als dezelfde gebruiker.
 2. Verwijder de oude PasfotoOpstarten snelkoppeling uit shell:startup en eventuele oude taken. Test Start.vbs of de kopie in %LOCALAPPDATA%\PasfotoWerkplek\App.
 3. Optioneel: importeer ARSO-Beveiligd.reg met administratorrechten. Dit wijzigt machinebeleid, geen wachtwoord wordt door dit pakket opgeslagen. BitLocker moet actief en niet onderbroken zijn. Controleer manage-bde -status als administrator. Groepsbeleid kan de instelling overschrijven. Zie https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-windowslogon
@@ -34,7 +34,7 @@ HOTFIX v3.1.3: typografische apostroffen in Tray.ps1 en Instellingen.ps1 vervang
 
 HOTFIX v3.2.0-beta.1: alle drie geplande taken en normale launchers gebruiken wscript.exe en TaskHost.vbs. De PowerShell-child start verborgen (Run style 0); de taak wacht op de child en krijgt diens exitcode terug. De fallback en het instellingenmenu gebruiken dezelfde launcher. TrayDiagnose.bat en Installeren.bat blijven bewust zichtbaar. Sluit een oude manager eerst via het systeemvak, installeer vanuit het eigen gebruikersaccount en herstart Windows om oude processen op te ruimen. Controleer het systeemvak, logboek en acties van alle drie geplande taken. Windows Script Host moet toegestaan zijn. Configuratie en ARSO-beleid ongewijzigd. Niet op Windows getest.
 
-v3.2.0-beta.8 - Software-updates
+v3.2.0-beta.9 - Software-updates
 =================================
 Updates via systeemvak > Software-updates.
 Geen automatische updates zonder lokaal vertrouwde UpdatePublicKey.xml in
@@ -43,7 +43,7 @@ Bestaande configuratie en ARSO blijven behouden. De updater wijzigt geen
 klantbestanden of pasfotoprogramma's. Zie README.md in het broncodepakket.
 
 EERSTE INSTALLATIE EN UPGRADE VANAF 3.1.4
-Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.0-beta.8-installatie.zip -Algorithm SHA256
+Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.0-beta.9-installatie.zip -Algorithm SHA256
 Vergelijk met het apart ontvangen controlegetal. Controleer na uitpakken ook
 Get-FileHash .\UpdatePublicKey.xml -Algorithm SHA256
 Vertrouwde SHA256 van de publieke XML (vergelijk onafhankelijk met de beheerder)
@@ -66,6 +66,39 @@ na een andere aansluiting of rollback naar een versie zonder ID-ondersteuning.
 Houd de muis boven het pictogram bij de klok voor de laatste controles.
 OK = in orde, Fout = waarschuwing, Uit = geen controle ingesteld, ? = onbekend.
 Dubbelklik voor een actuele controle met details.
+
+HARDWAREBEWAKING EN WERKPLEKHISTORIE
+
+Kies in Instellingen > Hardware en NAS de gewenste camera, USB-apparaten
+en printers. Bij gelijke namen geeft een apparaat-ID de nauwkeurigste keuze.
+De controle volgt het ingestelde interval onder Algemeen. Dubbelklik op
+het systeemvakpictogram voor een nieuwe meting. Apparaten en wachtrijen
+krijgen afzonderlijke regels. Een apparaat kan aangesloten, afwezig,
+uitgeschakeld in Windows of in storing zijn. Een stroomloze camera kan
+voor Windows hetzelfde lijken als een losgekoppelde camera. Een gemelde
+storing kan ook door de driver komen. Bevestig de werking in de camera-app.
+
+Papier-, inkt- of tonerwaarschuwingen en storingen verschijnen voor zover
+de printerdriver ze doorgeeft. De manager meet geen voorraadpercentages.
+De wachtrijcontrole meldt onder meer geblokkeerde opdrachten. Na minimaal
+vijf minuten zonder waargenomen wijziging van status of afgedrukte pagina's
+kan de melding Mogelijk vastgelopen verschijnen. Controleer de printer zelf.
+De manager annuleert geen opdrachten en herstart de afdrukservice niet.
+
+Kies Werkplekhistorie in het systeemvak. Filter op categorie en status
+of kies Vernieuwen. De tijd staat in lokale tijd, nieuwste bovenaan.
+Het nummer verwijst naar de volgorde bij de meting. De lokale historie
+gebruikt vaste codes en aantallen. De manager bewaart hierin geen
+documentnamen, gebruikersnamen, apparaat-ID's, programmapaden of NAS-paden.
+De stille periode onderdrukt meldingen. De historie blijft wijzigingen
+registreren zolang controles lopen. Korte onderbrekingen tussen twee
+metingen kunnen onopgemerkt blijven. Tijdens onderhoud pauzeren de
+automatische controles. De historie wordt vanaf installatie opgebouwd.
+
+Werkplekhistorie.tsv staat in %LOCALAPPDATA%\PasfotoWerkplek buiten App.
+Bij openen en periodiek tijdens gebruik vervallen gebeurtenissen ouder
+dan 30 dagen. De bestaande opstartlog en de 50 rondes van Mapcontrole
+blijven afzonderlijke overzichten. Controleer gewone logs vóór extern delen.
 
 DASHBOARD, MELDINGEN EN ONDERHOUD
 
@@ -95,7 +128,7 @@ Na Nu hervatten of automatisch verlopen kunnen mapregels weer bestanden
 definitief verwijderen. Een overgeslagen aanmelding wordt niet herhaald.
 Gebruik zo nodig Ontbrekende starten. Oudere versies kennen de pauze niet.
 
-VAN BÈTA 7 NAAR BÈTA 8 NA PUBLICATIE
+VAN BÈTA 8 NAAR BÈTA 9 NA PUBLICATIE
 Kies Software-updates > beta > Opslaan. Kies daarna via het systeemvak
 Beschikbare update installeren. Laat de drie programma's open.
 Controleer na de update de versie en Instellingen > Huisstijl.
@@ -176,7 +209,7 @@ onder %LOCALAPPDATA%\PasfotoWerkplek en kunnen na een upgrade weer gelden.
 AUTOMATISCHE UPDATES EN HERSTEL
 Na een rollback blijft de modus manual actief. Kies voor normaal gebruik
 Software-updates > stable > idle > Opslaan. Na publicatie van 3.2.0 kan
-de geïnstalleerde bèta 8 direct bijwerken. Opnieuw installeren is overbodig.
+de geïnstalleerde bèta 9 direct bijwerken. Opnieuw installeren is overbodig.
 Gebruik Beschikbare update installeren voor direct bijwerken na publicatie.
 Controleer UpdateHistory.log, Backups, TrayReady.json, instellingen en de
 proces-ID's van de drie programma's. Beta is alleen bedoeld voor testversies.

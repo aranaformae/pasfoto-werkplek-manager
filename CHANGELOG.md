@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.0-beta.9 (in ontwikkeling)
+
+- Afzonderlijke status per ingestelde camera, USB-apparaat, printer en wachtrij. Herstel wordt zichtbaar bij een volgende geslaagde meting.
+- Meldingen voor papier, inkt of toner en mogelijke afdrukproblemen op basis van beschikbare Windows-gegevens.
+- Lokale werkplekhistorie voor 30 dagen met categorie- en statusfilter en zonder klantgegevens. Bootstrapprotocol 1 blijft geldig.
+
 ## 3.2.0-beta.8
 
 - Bestandslimiet per map, uitsluitingen, controle-interval en historie met alleen aantallen. De volledige map wordt overgeslagen boven de limiet.
