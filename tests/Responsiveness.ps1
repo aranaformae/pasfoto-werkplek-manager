@@ -32,39 +32,49 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary,[switch]$WithoutNetwork)
   param($popup)
   Show-Dashboard $c @() '' -Live -Inspect {
    param($panel)
-   $panel.Show()
+   # Use the same modal WPF dispatcher loop as the tray in production.
    $refresh=$panel.FindName('Refresh')
    $activity=$panel.FindName('Activity')
    $message=$panel.FindName('ActionText')
    $beat=[Windows.Threading.DispatcherTimer]::new()
    $beat.Interval=[TimeSpan]::FromMilliseconds(75)
-   $beat.Add_Tick({$trial.Ticks++})
-   $beat.Start()
-   try{
-    foreach($pass in 1..3){
-     if($pass -gt 1){
-      Press-Button $panel Refresh
-      if(!$panel.FindName('Checks').Children.Count){throw 'Last result vanished'}
-     }
+   $trial.Pass=1
+   $trial.Start=$true
+   $beat.Add_Tick({
+    try{
+     $pass=$trial.Pass
+     if($trial.Start){
+      $trial.Start=$false
+      if($pass -gt 1){
+       Press-Button $panel Refresh
+       if(!$panel.FindName('Checks').Children.Count){throw 'Last result vanished'}
+      }
      if($refresh.IsEnabled -or !$activity.IsIndeterminate -or !$message.Text){throw "Missing click feedback $($message.Text)"}
      $trial.Children+=@($localSlot.Process.Id,$networkSlot.Process.Id)
      Scan
      if($localSlot.Calls -ne $pass){throw 'Duplicate or lost local scan'}
      if($pass -eq 2){$networkSlot.Seconds=1;Render-Page $panel 'vernieuwen'}
      $trial.Ticks=0
-     $limit=(Get-Date).AddSeconds(16)
-     $partialSeen=$false
-     while(!$refresh.IsEnabled -and (Get-Date) -lt $limit){
-      [Windows.Forms.Application]::DoEvents()
-      if($message.Text -match 'Wachten op netwerkstations'){$partialSeen=$true}
-      Start-Sleep -Milliseconds 25
+     $trial.Limit=(Get-Date).AddSeconds(18)
+     $trial.PartialSeen=$false
+     }
+     if(!$refresh.IsEnabled -and (Get-Date) -lt $trial.Limit){
+      $trial.Ticks++
+      if($message.Text -match 'Wachten op netwerkstations'){$trial.PartialSeen=$true}
+      return
      }
      if(!$refresh.IsEnabled -or $activity.IsIndeterminate -or $trial.Ticks -lt 3){throw "Incomplete pass $pass, ticks $($trial.Ticks), state $($message.Text)"}
      if($pass -eq 2){
       if($message.Text -notmatch 'Tijdslimiet' -or $tray.Text -notmatch 'NAS \?'){throw 'Missing timeout feedback'}
-     }elseif(!$partialSeen -or $message.Text -notmatch 'afgerond' -or $tray.Text -notmatch 'NAS OK'){throw "No recovery or partial progress $($message.Text)"}
-    }
-   }finally{$beat.Stop();$panel.Close()}
+     }elseif(!$trial.PartialSeen -or $message.Text -notmatch 'afgerond' -or $tray.Text -notmatch 'NAS OK'){throw "No recovery or partial progress $($message.Text)"}
+     if($pass -eq 3){$trial.Done=$true;$panel.Close();return}
+     $trial.Pass++
+     $trial.Start=$true
+    }catch{$trial.Error=$_.Exception.Message;$panel.Close()}
+   })
+   $beat.Start()
+   try{[void]$panel.ShowDialog()}finally{$beat.Stop()}
+   if(!$trial.Done){throw "Live dashboard failed $($trial.Error)"}
   }
  }
  Start-Sleep -Milliseconds 500
