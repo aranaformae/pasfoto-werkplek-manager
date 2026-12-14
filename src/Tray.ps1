@@ -75,7 +75,7 @@ function Paint-Dashboard {
  $panel.FindName('Refresh').IsEnabled=!$script:busy
  $panel.FindName('Refresh').Content=if($script:busy){'Bezig…'}else{'Vernieuwen'}
  $panel.FindName('Connect').IsEnabled=!$script:busy
- $panel.FindName('Missing').IsEnabled=!$script:busy
+ $panel.FindName('Missing').IsEnabled=(!$script:busy -and [bool]@($c.Apps|Where-Object Enabled).Count)
  $panel.FindName('Details').IsEnabled=[bool]$script:last.Count
  $panel.FindName('Activity').Visibility=if($script:busy){'Visible'}else{'Collapsed'}
  $panel.FindName('Activity').IsIndeterminate=$script:busy
@@ -271,7 +271,9 @@ AddTrayItem 0xe823 'Laatste opstartcontrole...' {Show-StartupReport (Read-LocalS
 AddTrayItem 0xe90f 'Onderhoudsmodus...' {Show-Maintenance}
 $maintenanceItem=$menu.Items[$menu.Items.Count-1]
 AddTrayItem 0xe768 'Ontbrekende programma''s starten' {StartMissing -Manual;Scan}
+$missingItem=$menu.Items[$menu.Items.Count-1]
 AddTrayItem 0xe72c 'Programma veilig herstarten...' {RestartApp;Scan}
+$restartItem=$menu.Items[$menu.Items.Count-1]
 AddTrayItem 0xe968 'Netwerkstations opnieuw verbinden' {ShowStatus -Connect}
 AddTrayItem 0xe722 'Camera, printer en USB controleren' {ShowStatus}
 [void]$menu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
@@ -301,7 +303,7 @@ AddTrayItem 0xe7a7 'Vorige versie herstellen...' {RunUpdate 'Rollback'}
 [void]$menu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
 AddTrayItem 0xe7e8 'Werkplek Manager afsluiten' {$context.ExitThread()}
 if($Preview){& $Preview $menu;return}
-$menu.Add_Opening({try{LoadConfig;$menu.Renderer.Company=$c.CompanyName;$paused=Get-Maintenance;$maintenanceItem.Text=if($paused){"Onderhoud $paused..."}else{'Onderhoudsmodus...'}}catch{Log "Menu: $_"}})
+$menu.Add_Opening({try{LoadConfig;$missingItem.Enabled=[bool]@($c.Apps|Where-Object Enabled).Count;$restartItem.Enabled=[bool]$c.Apps.Count;$menu.Renderer.Company=$c.CompanyName;$paused=Get-Maintenance;$maintenanceItem.Text=if($paused){"Onderhoud $paused..."}else{'Onderhoudsmodus...'}}catch{Log "Menu: $_"}})
 $tray.Add_DoubleClick({ShowStatus})
 $timer=New-Object Windows.Forms.Timer
 $timer.Interval=5000

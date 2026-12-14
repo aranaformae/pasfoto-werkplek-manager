@@ -1,5 +1,8 @@
 ﻿function MergeConfig($old){
  $defaults=Get-Content (Join-Path $PSScriptRoot 'defaults.json') -Raw | ConvertFrom-Json
+ # Retain the previous fallbacks for older photo installations with incomplete settings.
+ if('digiCamControl' -in @($old.Apps.Name)){$defaults.CameraApp='digiCamControl';$defaults.DonationEnabled=$true}
+ if('ID Photos Pro 8' -in @($old.Apps.Name)){$defaults.FocusApp='ID Photos Pro 8'}
  foreach($prop in $defaults.PSObject.Properties){if(!$old.PSObject.Properties[$prop.Name]){$old | Add-Member NoteProperty $prop.Name $prop.Value}}
  foreach($a in $old.Apps){if(!$a.PSObject.Properties['Enabled']){$a|Add-Member NoteProperty Enabled $true};if(!$a.PSObject.Properties['Dependencies']){$a|Add-Member NoteProperty Dependencies @()}}
  return $old

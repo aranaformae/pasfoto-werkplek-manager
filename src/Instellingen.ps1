@@ -88,7 +88,7 @@ $body=@"
    <TextBox Name="Printers" AcceptsReturn="True" Margin="0,6,0,0" Height="53" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
   </StackPanel></Border>
   <Border Style="{StaticResource Card}" Padding="16,10" Margin="0,0,0,8"><StackPanel>
-   <DockPanel><Button Name="DriveList" Content="Stations kiezen…" DockPanel.Dock="Right"/><Button Name="Credentials" Content="Referentiebeheer" DockPanel.Dock="Right" ToolTip="Open Windows-referenties voor je NAS-account"/><StackPanel><TextBlock Text="Netwerkstations" Style="{StaticResource Section}" Margin="0,0,0,2"/><TextBlock Text="Eén station per regel, bijvoorbeeld U:|\\server\share"/></StackPanel></DockPanel>
+   <DockPanel><Button Name="DriveList" Content="Stations kiezen…" DockPanel.Dock="Right"/><Button Name="Credentials" Content="Referentiebeheer" DockPanel.Dock="Right" ToolTip="Open Windows-referenties voor je netwerkaccount"/><StackPanel><TextBlock Text="Netwerkstations" Style="{StaticResource Section}" Margin="0,0,0,2"/><TextBlock Text="Eén station per regel, bijvoorbeeld U:|\\server\share"/></StackPanel></DockPanel>
    <CheckBox Name="RepairShares" Content="Ontbrekende stations bij elke periodieke controle opnieuw koppelen"/>
    <TextBlock Text="Apart netwerkaccount? Voeg in Windows een Windows-referentie toe voor de servernaam. Vul hier geen wachtwoord in." Style="{StaticResource Hint}"/>
    <TextBox Name="Shares" AcceptsReturn="True" Margin="0,6,0,0" Height="53" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
@@ -142,7 +142,7 @@ function Update-Requirements {
  $f.FindName('ChangeExe').IsEnabled=$valid
  if(!$valid){
   $title.Text='Startvoorwaarden'
-  $hint.Text='Selecteer een programma om te kiezen wat er al moet draaien.'
+  $hint.Text=if(!$table.DefaultView.Count){"Er zijn nog geen programma's ingesteld. Kies Programma toevoegen of laat de lijst leeg voor alleen werkplekcontroles."}else{'Selecteer een programma om te kiezen wat er al moet draaien.'}
   return
  }
  $row=$table.DefaultView[$index]

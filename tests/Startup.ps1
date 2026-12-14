@@ -54,6 +54,20 @@ function Wait-Log($pattern){
 }
 try{
  . "$app\Beheer.ps1"
+ $empty=Get-Content "$app\defaults.json" -Raw|ConvertFrom-Json
+ $empty.TrayEnabled=$false
+ $empty.InitialWait=0
+ $empty.CloseSeconds=1
+ $empty.LowGB=0
+ $empty.CriticalGB=0
+ $empty.LowPercent=0
+ $empty|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
+ $first=Start-Trial Startup
+ if(!$first.WaitForExit(55000) -or $first.ExitCode -ne 0){throw 'Empty startup failed'}
+ $firstReport=Get-Content "$base\Opstartstatus.json" -Raw|ConvertFrom-Json
+ if(!$firstReport.Complete -or $firstReport.Programs.Count -or $firstReport.Target){throw 'Unexpected application on new workstation'}
+ Write-Host 'Live startup with zero programs completed OK'
+ $c|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
  Set-Maintenance '15'
  foreach($taskName in 'Startup','Unlock','Donation'){
   $pausedProcess=Start-Trial $taskName
