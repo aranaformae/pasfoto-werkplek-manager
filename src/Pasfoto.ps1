@@ -1,4 +1,4 @@
-﻿param([ValidateSet('Startup','Unlock','Donation')][string]$Mode='Startup')
+﻿param([ValidateSet('Startup','Unlock','Donation','Focus')][string]$Mode='Startup')
 $ErrorActionPreference='Stop'
 $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
 New-Item -ItemType Directory -Path $base -Force | Out-Null
@@ -64,10 +64,55 @@ public static class Desk {
 [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr window);
 [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr window);
 [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+delegate bool Visitor(IntPtr window,IntPtr data);
+[DllImport("user32.dll")] static extern bool EnumWindows(Visitor visitor,IntPtr data);
+[DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+[DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window,uint command);
+[DllImport("user32.dll")] static extern int GetWindowLong(IntPtr window,int index);
+[DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr window,int attribute,out int value,int size);
+[StructLayout(LayoutKind.Sequential)] struct Bounds { public int left,top,right,bottom; }
+[DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window,out Bounds rect);
+public static bool Usable(IntPtr window,uint process) {
+ uint id; int cloaked;
+ return GetWindowThreadProcessId(window,out id)!=0 && id==process && IsWindowVisible(window)
+  && IsWindowEnabled(window) && !IsHungAppWindow(window)
+  && (GetWindowLong(window,-20) & 0x08000080)==0 // WS_EX_NOACTIVATE or WS_EX_TOOLWINDOW
+  && (DwmGetWindowAttribute(window,14,out cloaked,4)!=0 || cloaked==0);
+}
+public static IntPtr SelectWindow(uint process,out string details) {
+ IntPtr best=IntPtr.Zero;
+ int visible=0,disabled=0,usable=0,rank=0;
+ long area=0;
+ EnumWindows(delegate(IntPtr window,IntPtr data) {
+  uint id;
+  if(GetWindowThreadProcessId(window,out id)==0 || id!=process || !IsWindowVisible(window)) return true;
+  visible++;
+  if(!IsWindowEnabled(window)) disabled++;
+  if(!Usable(window,process)) return true;
+  Bounds rect;
+  if(!GetWindowRect(window,out rect) || rect.right<=rect.left || rect.bottom<=rect.top) return true;
+  IntPtr owner=GetWindow(window,4); // GW_OWNER
+  int priority=2;
+  if(owner!=IntPtr.Zero) {
+   uint ownerPid;
+   if(GetWindowThreadProcessId(owner,out ownerPid)==0 || ownerPid!=process) return true;
+   priority=IsWindowEnabled(owner) ? 1 : 3;
+  }
+  usable++;
+  long size=(long)(rect.right-rect.left)*(rect.bottom-rect.top);
+  if(priority>rank || (priority==rank && size>area)){
+   best=window; area=size; rank=priority;
+  }
+  return true;
+ },IntPtr.Zero);
+ details="zichtbaar="+visible+", uitgeschakeld="+disabled+", bruikbaar="+usable+", keuze="+
+  (rank==3 ? "dialoog" : rank==2 ? "hoofdvenster" : rank==1 ? "nevenvenster" : "geen");
+ return best;
+}
 static int transferring;
 public static string Transfer(IntPtr front,uint owner,IntPtr target,uint destination) {
  if(System.Threading.Interlocked.Exchange(ref transferring,1)!=0) return "Nog bezig";
- string result="Venster gewijzigd";
+ string result="Voorgrond gewijzigd voor overdracht";
  // Keep the host dispatcher independent of the other application's message queue.
  var worker=new System.Threading.Thread(delegate() {
   try {
@@ -75,12 +120,16 @@ public static string Transfer(IntPtr front,uint owner,IntPtr target,uint destina
    PeekMessage(out message,IntPtr.Zero,0,0,0);
    uint current=GetCurrentThreadId(), pid;
    uint other=GetWindowThreadProcessId(front,out pid);
-   if(other==0 || owner!=pid || GetForegroundWindow()!=front || IsHungAppWindow(front)) return;
+   if(other==0 || owner!=pid){result="Bronvenster verdwenen of vervangen"; return;}
+   if(GetForegroundWindow()!=front) return;
+   if(IsHungAppWindow(front)){result="Bron reageert niet"; return;}
    uint targetThread=GetWindowThreadProcessId(target,out pid);
-   if(targetThread==0 || destination!=pid || !IsWindowEnabled(target) || IsHungAppWindow(target)) return;
+   if(targetThread==0 || destination!=pid){result="Doelvenster verdwenen of vervangen"; return;}
+   if(!IsWindowEnabled(target)){result="Doelvenster uitgeschakeld"; return;}
+   if(IsHungAppWindow(target)){result="Doel reageert niet"; return;}
    if(!AttachThreadInput(current,other,true)){ result="Bron niet beschikbaar"; return; }
    try {
-    if(GetForegroundWindow()!=front) return;
+    if(GetForegroundWindow()!=front){result="Voorgrond gewijzigd tijdens overdracht"; return;}
     if(!AttachThreadInput(current,targetThread,true)){ result="Doel niet beschikbaar"; return; }
     try {
      BringWindowToTop(target);
@@ -161,6 +210,7 @@ function Invoke-DonationCheck {
 function Get-FrontProgram {
  [uint32]$frontId=0
  [void][Desk]::GetWindowThreadProcessId([Desk]::GetForegroundWindow(),[ref]$frontId)
+ $script:foregroundPid=$frontId
  foreach($program in $c.Apps){
   if($frontId -in @(Get-WorkProcess -VerifiedOnly $program.Path | Select-Object -ExpandProperty Id)){return $program}
  }
@@ -172,6 +222,13 @@ function Set-FocusResult($message){
  }
  if($script:focusMessage -ne $message){Log "Voorgrond $($c.FocusApp) · $message";$script:focusMessage=$message}
 }
+function Test-FocusDesktop {
+ if(!(Unlocked)){return $false}
+ $before=[Desk]::GetForegroundWindow()
+ if($before -eq [IntPtr]::Zero){return $false}
+ Start-Sleep -Milliseconds 200
+ return ((Unlocked) -and [Desk]::GetForegroundWindow() -eq $before)
+}
 function FocusPhotos {
  if(!$c.FocusApp){return $true}
  if((Get-Maintenance) -or !(Unlocked)){return $false}
@@ -181,21 +238,23 @@ function FocusPhotos {
  foreach($a in @(Get-WorkProcess -VerifiedOnly $target.Path)){
   try{
    $a.Refresh()
-   $h=$a.MainWindowHandle
-   if($h -eq [IntPtr]::Zero -or !$a.Responding){continue}
+   $details=''
+   $h=[Desk]::SelectWindow($a.Id,[ref]$details)
+   if($script:lastDetails -ne $details){
+    Log "Vensterkeuze $($target.Name) · PID=$($a.Id), $details"
+    $script:lastDetails=$details
+   }
+   if($h -eq [IntPtr]::Zero){continue}
    $found=$true
    if([Desk]::IsIconic($h)){[void][Desk]::ShowWindowAsync($h,9)}
    # Hand off while the startup window is still visible, then verify after hiding it.
    if([Desk]::GetForegroundWindow() -ne $h){
-    [void][Desk]::SetForegroundWindow($h)
+    if(![Desk]::Usable($h,$a.Id)){continue}
+    $accepted=[Desk]::SetForegroundWindow($h)
+    if($script:lastRequest -ne $accepted){$state=if($accepted){'Geaccepteerd'}else{'Geweigerd'};Log "Activeringsverzoek · $state";$script:lastRequest=$accepted}
     Start-Sleep -Milliseconds 200
    }
    if($Mode -eq 'Startup' -and $w.IsVisible){$w.Hide();Pump}
-   if([Desk]::GetForegroundWindow() -ne $h -and (Unlocked) -and !(Get-Maintenance)){
-    $sh=New-Object -ComObject WScript.Shell
-    [void]$sh.AppActivate($a.Id)
-    Start-Sleep -Milliseconds 200
-   }
    if([Desk]::GetForegroundWindow() -ne $h -and (Unlocked) -and !(Get-Maintenance)){
     # Only hand off from a verified, enabled program in this workstation's list.
     $front=[Desk]::GetForegroundWindow()
@@ -216,25 +275,32 @@ function FocusPhotos {
    $confirmed=Test-StableForeground $h {
     if(!(Unlocked) -or (Get-Maintenance)){return}
     $a.Refresh()
-    if($a.HasExited -or $a.MainWindowHandle -ne $h -or [Desk]::IsIconic($h)){return}
+    if($a.HasExited -or ![Desk]::Usable($h,$a.Id) -or [Desk]::IsIconic($h)){return}
     return [Desk]::GetForegroundWindow()
    } -intervals $intervals
    if(!$confirmed){
     if(Unlocked){
      $active=Get-FrontProgram
-     $label=if($active){$active.Name}else{'ander venster'}
+     $label=if($active){$active.Name}else{"ander venster (PID=$script:foregroundPid)"}
      Set-FocusResult ('Hoofdvenster niet stabiel vooraan. Voorgrond · '+$label)
     }
     else{Set-FocusResult 'Uitgesteld tot ontgrendeling'}
     continue
    }
+   if(![Desk]::Usable($h,$a.Id) -or [Desk]::GetForegroundWindow() -ne $h){continue}
    Set-FocusResult 'Voorgrond bevestigd'
    try{Set-Content -LiteralPath $marker -Value $focusToken -Encoding UTF8}catch{Log 'Voorgrondstatus kon niet worden opgeslagen.'}
    return $true
-  }catch{Set-FocusResult 'Venstercontrole onderbroken'}
+  }catch{Set-FocusResult ('Venstercontrole onderbroken · '+$_.Exception.GetBaseException().GetType().Name);return $false}
  }
  if(!$found){Set-FocusResult 'Geen reagerend hoofdvenster gevonden'}
  return $false
+}
+if($Mode -eq 'Focus'){
+ if(!$c.FocusApp){Log 'Geen voorkeursprogramma ingesteld.';return}
+ if(!(Test-FocusDesktop)){Set-FocusResult 'Bureaublad nog niet beschikbaar';return}
+ if(!(FocusPhotos)){Log 'Handmatige activering niet bevestigd.' 'WAARSCHUWING'}
+ return
 }
 if($Mode -eq 'Donation'){
  if(!$c.DonationEnabled){return}
@@ -263,6 +329,10 @@ if($Mode -eq 'Unlock'){
   if(!$free){Log 'Opstarttaak neemt de venstercontrole over.';return}
   $startupGate.ReleaseMutex()
   $ready=(Unlocked) -and (Popup) -eq 'OK'
+  if($ready -and $c.FocusApp -and !(Test-FocusDesktop)){
+   $ready=$false
+   Set-FocusResult 'Bureaublad of actief venster nog niet stabiel'
+  }
   if($lastChance){
    # One extra attempt only while another configured application is in front.
    if(!$ready -or (Get-Maintenance)){break}

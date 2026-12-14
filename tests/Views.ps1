@@ -216,7 +216,7 @@ Show-ManagerReport $fixture 'Werkplekstatus' @('OK  digiCamControl','OK  ID Phot
 }
 & "$app\Tray.ps1" -Preview {
  param($popup)
- if($popup.Items.Count -ne 22){throw 'Missing menu actions'}
+ if($popup.Items.Count -ne 23){throw 'Missing menu actions'}
  $trialPrograms=@(foreach($a in $fixture.Apps){
   [pscustomobject]@{Name=$a.Name;Result='Venster reageert';Running=$true;Attempts=1;Seconds=2.5}
  })

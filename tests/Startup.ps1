@@ -31,6 +31,19 @@ public static class TestWindow {
     SetForegroundWindow(other.MainWindowHandle);
    };
    check.Start();
+   var modal=new Timer(); modal.Interval=100;
+   modal.Tick+=delegate {
+    if(!System.IO.File.Exists(signal+".modal")) return;
+    modal.Stop();
+    var dialog=new Form(); dialog.Text="Private fixture title";
+    dialog.Shown+=delegate {
+     var other=System.Diagnostics.Process.GetProcessesByName("PWMTrial3")[0];
+     SetForegroundWindow(other.MainWindowHandle);
+     System.IO.File.WriteAllText(signal+".handle",dialog.Handle.ToInt64().ToString());
+    };
+    dialog.ShowDialog(form);
+   };
+   modal.Start();
   }
   Application.Run(form);
  }
@@ -112,7 +125,7 @@ try{
  Write-Host 'Live startup with zero programs completed OK'
  $c|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
  Set-Maintenance '15'
- foreach($taskName in 'Startup','Unlock','Donation'){
+ foreach($taskName in 'Startup','Unlock','Donation','Focus'){
   $pausedProcess=Start-Trial $taskName
   if(!$pausedProcess.WaitForExit(15000) -or $pausedProcess.ExitCode -ne 0){throw 'Maintenance task timeout'}
   Wait-Log "[$taskName] Onderhoud actief"
@@ -224,4 +237,23 @@ public static class TrialDesktop {
  if(!(Test-Path "$base\PWMTrial1.exe.closed") -or (Test-Path "$base\PWMTrial3.exe.closed")){throw 'Wrong donation dialog handling'}
  $null=Get-Process PWMTrial1
  Write-Host 'Only the matching camera test dialog was closed'
+ # The main window is blocked by its own modal dialog. Keep the dialog open.
+ Set-Content "$base\PWMTrial2.exe.switch.modal" 'open'
+ $handleFile="$base\PWMTrial2.exe.switch.handle"
+ $deadline=(Get-Date).AddSeconds(8)
+ while(!(Test-Path $handleFile) -and (Get-Date) -lt $deadline){Start-Sleep -Milliseconds 100}
+ Start-Sleep -Milliseconds 300
+ $dialog=[IntPtr]([long](Get-Content $handleFile -Raw))
+ if($dialog -eq [IntPtr]::Zero -or $dialog -eq $expectedWindow -or [TrialDesktop]::GetForegroundWindow() -eq $dialog){throw 'Modal foreground fixture invalid'}
+ & "$app\Tray.ps1" -Preview {
+  param($popup)
+  $action=$popup.Items|Where-Object Text -eq 'Voorkeursprogramma naar voorgrond'
+  if(!$action){throw 'Missing focus command'}
+  $action.PerformClick()
+ }
+ Wait-Log ('[Focus] Voorgrond Trial2 '+[char]183+' Voorgrond bevestigd')
+ Wait-Log 'keuze=dialoog'
+ if([TrialDesktop]::GetForegroundWindow() -ne $dialog){throw 'Wrong dialog selected'}
+ if(Select-String -Path "$base\Opstart.log" -SimpleMatch 'Private fixture title' -Quiet){throw 'Window title logged'}
+ Write-Host 'Tray focus command selected interactive dialog over disabled owner OK'
 }finally{Get-Content "$base\Opstart.log" -ErrorAction SilentlyContinue}
