@@ -6,6 +6,17 @@ Werkplekbeheer voor Windows 11 Pro met Windows PowerShell 5.1. De stabiele versi
 
 Een nieuwe installatie start zonder programma’s. Gebruik Instellingen → Programma’s → Programma toevoegen om zelf een EXE te kiezen. De lijst mag leeg blijven voor alleen werkplekcontroles. Gebruik Huisstijl voor de eigen naam en het logo. Op bestaande werkplekken blijven de programmalijst, startvolgorde, voorwaarden en lokale huisstijl behouden. De pasfotofuncties blijven beschikbaar voor daarvoor ingerichte werkplekken.
 
+## Automatisch starten
+
+Instellingen > Algemeen > Opstarten > Werkplek Manager automatisch starten.
+Vink uit en klik op Opslaan om de drie taken bij aanmelden en ontgrendelen
+uit te schakelen. De huidige sessie blijft actief tot je de manager afsluit.
+Zonder systeemvak zijn automatische updates en periodieke controles inactief.
+Laat Systeemvak inschakelen aan voor handmatig gebruik.
+Open met Win+R `%LOCALAPPDATA%\PasfotoWerkplek\App\StartTray.vbs` om het
+menu te openen en automatisch starten weer aan te zetten. Gebruik Start.vbs
+in dezelfde map voor de volledige opstartprocedure. ARSO blijft ongewijzigd.
+
 ## Startproblemen en beveiliging
 
 De manager onderscheidt ontbrekende of onbereikbare bestanden, ontbrekende startvoorwaarden, geweigerde toegang, Windows-blokkades en niet-reagerende vensters. Na een herkende beveiligingsblokkade worden automatische pogingen voor dat EXE-pad overgeslagen, ook na opnieuw aanmelden. Onder Startstatus staat lokaal per pad een foutcode met een SHA256 van het pad als bestandsnaam. Na herstel kies je Ontbrekende programma’s starten. Een geslaagde start of detectie van het actieve programma wist de foutstatus.

@@ -34,6 +34,8 @@ $body=@"
  <TabItem Header="Algemeen"><StackPanel>
   <Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
    <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="Opstarten" Style="{StaticResource Section}"/>
+    <CheckBox Name="AutoStartManager" Content="Werkplek Manager automatisch starten"/>
+    <TextBlock Name="AutoStartHint" Style="{StaticResource Hint}" TextWrapping="Wrap" Text="Bij aanmelden en ontgrendelen, inclusief systeemvak. Handmatig starten blijft mogelijk."/>
     $($rows[0..5] -join '')
    </StackPanel></Border>
    <Border Grid.Column="2" Style="{StaticResource Card}"><StackPanel><TextBlock Text="Bewaking en opslag" Style="{StaticResource Section}"/>
@@ -111,6 +113,18 @@ $body=@"
 "@
 $actions='<Button Name="Archive" Content="Back-ups en herstel"/><Button Content="Annuleren" IsCancel="True"/><Button Name="Save" Content="Opslaan" Style="{StaticResource Primary}"/>'
 $f=New-ManagerWindow $c 'Instellingen' $body $actions 888 790
+$autoBox=$f.FindName('AutoStartManager')
+$autoInitial=$null
+try{
+ $states=@(Get-ManagerTasks | ForEach-Object {$_.Enabled} | Select-Object -Unique)
+ if($states.Count -eq 1){$autoInitial=[bool]$states[0]}
+ else{$f.FindName('AutoStartHint').Text='De taken verschillen. Kies aan of uit om ze gelijk te zetten.'}
+ $autoBox.IsChecked=$autoInitial
+}catch{
+ $autoBox.IsEnabled=$false
+ $autoBox.IsChecked=$null
+ $f.FindName('AutoStartHint').Text='Automatisch starten niet beschikbaar. Controleer de drie taken in Taakplanner.'
+}
 foreach($name in $numbers.Keys){$f.FindName($name).Text=[string]$c.$name}
 foreach($name in $checks.Keys){$f.FindName($name).Content=$checks[$name];$f.FindName($name).IsChecked=[bool]$c.$name}
 if(!$c.CameraApp -and !$c.DonationEnabled){$f.FindName('DonationEnabled').Visibility='Collapsed'}
@@ -441,7 +455,9 @@ $f.FindName('Save').Add_Click({
    [pscustomobject]@{Drive=$parts[0];Path=$parts[1]}
   })
   Show-ManagerActivity $f 'Instellingen opslaan…'
-  Save-WorkConfig $path $c
+  if($autoBox.IsEnabled -and $null -ne $autoBox.IsChecked -and $autoBox.IsChecked -ne $autoInitial){
+   Set-ManagerAutoStart $autoBox.IsChecked {Save-WorkConfig $path $c}
+  }else{Save-WorkConfig $path $c}
   $f.Close()
  }catch{Show-ManagerError $f $_.Exception.Message}
 })

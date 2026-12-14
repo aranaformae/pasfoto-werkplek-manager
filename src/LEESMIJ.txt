@@ -66,6 +66,16 @@ Bij beschadigde instellingen kies je Instellingen voor herstel. Bij een
 afgebroken meting kun je Vernieuwen kiezen. Controleer een diagnose-ZIP
 altijd zelf op lokale gegevens voordat je die deelt.
 
+AUTOMATISCH STARTEN
+Instellingen > Algemeen > Opstarten > Werkplek Manager automatisch starten.
+Vink uit en klik op Opslaan om de drie taken bij aanmelden en ontgrendelen
+uit te schakelen. De huidige sessie blijft actief tot je de manager afsluit.
+Zonder systeemvak zijn automatische updates en periodieke controles inactief.
+Laat Systeemvak inschakelen aan voor handmatig gebruik.
+Open met Win+R %LOCALAPPDATA%\PasfotoWerkplek\App\StartTray.vbs om het
+menu te openen en automatisch starten weer aan te zetten. Gebruik Start.vbs
+in dezelfde map voor de volledige opstartprocedure. ARSO blijft ongewijzigd.
+
 SYSTEEMVAK EN OPSTARTHULP
 Controleer bij een ontbrekend pictogram eerst het pijltje naast de klok en
 Instellingen > Persoonlijke instellingen > Taakbalk. Open StartTray.vbs in
@@ -74,7 +84,7 @@ TrayDiagnose.bat toont fouten in een zichtbaar venster. Bekijk Opstart.log
 voor de startversie en de melding dat het pictogram geregistreerd is.
 De taken gebruiken Windows Script Host. De systeemvaktaak probeert na een
 fout maximaal drie keer opnieuw. Na handmatig afsluiten kan ontgrendeling
-het systeemvak opnieuw starten als TrayEnabled aan staat.
+het systeemvak opnieuw starten als automatisch starten en TrayEnabled aan staan.
 
 Bij gelijknamige programma's controleert de manager de map van het EXE-bestand
 en de Windows-sessie. Als Windows het pad afschermt, vermijdt de manager een

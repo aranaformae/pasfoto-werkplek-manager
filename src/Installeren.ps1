@@ -25,10 +25,15 @@ if((Test-Path $keySource) -and !(Test-Path $keyDest)){Copy-Item $keySource $keyD
 $wscript=Join-Path $env:SystemRoot 'System32\wscript.exe'
 $sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $service=New-Object -ComObject 'Schedule.Service';$service.Connect();$folder=$service.GetFolder('\')
+$existing=@{}
+foreach($registered in $folder.GetTasks(1)){
+ $existing[$registered.Name]=[bool]$registered.Enabled
+}
 foreach($mode in 'Startup','Unlock','Tray'){
+ $taskName="PasfotoWerkplek-$mode-$sid"
  $task=$service.NewTask(0);$task.RegistrationInfo.Description="Werkplek Manager - $mode"
  $task.Principal.UserId=$sid;$task.Principal.LogonType=3;$task.Principal.RunLevel=0
- $task.Settings.Enabled=$true;$task.Settings.StartWhenAvailable=$true;$task.Settings.DisallowStartIfOnBatteries=$false;$task.Settings.StopIfGoingOnBatteries=$false;$task.Settings.ExecutionTimeLimit='PT0S';$task.Settings.MultipleInstances=2
+ $task.Settings.Enabled=(!$existing.ContainsKey($taskName) -or $existing[$taskName]);$task.Settings.StartWhenAvailable=$true;$task.Settings.DisallowStartIfOnBatteries=$false;$task.Settings.StopIfGoingOnBatteries=$false;$task.Settings.ExecutionTimeLimit='PT0S';$task.Settings.MultipleInstances=2
  if($mode -in 'Startup','Tray'){$tr=$task.Triggers.Create(9);$tr.UserId=$sid;if($mode -eq 'Tray'){$tr.Delay='PT10S'}}
  if($mode -in 'Unlock','Tray'){$tr=$task.Triggers.Create(11);$tr.UserId=$sid;$tr.StateChange=8}
  if($mode -eq 'Tray'){$task.Settings.RestartCount=3;$task.Settings.RestartInterval='PT1M'}
@@ -38,4 +43,5 @@ foreach($mode in 'Startup','Unlock','Tray'){
 $startup=[Environment]::GetFolderPath('Startup');Write-Host "Verwijder de oude PasfotoOpstarten-snelkoppeling uit: $startup" -ForegroundColor Yellow
 Write-Host "Geinstalleerd voor $user. ARSO is afzonderlijk in te stellen."
 
+if(!$folder.GetTask("PasfotoWerkplek-Tray-$sid").Enabled){Write-Host 'Automatische systeemvaktaak blijft uit. Gebruik StartTray.vbs in de App-map.';return}
 try{$null=$folder.GetTask("PasfotoWerkplek-Tray-$sid").Run($null);Write-Host 'Systeemvaktaak gestart.'}catch{Write-Warning ('Systeemvak niet direct gestart: '+$_.Exception.Message);Write-Host 'Gebruik StartTray.vbs in de App-map.'}

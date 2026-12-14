@@ -142,6 +142,39 @@ public class TrialReader {
  Assert (WaitTray '3.1.4') 'Bootstrap recovery failed'
  Assert (!(Test-Path $journal) -and (Test-Path $blocked)) 'Journal recovery failed'
  Write-Host 'Rollback and bootstrap after interrupted swap OK'
+ . "$app\Configuratie.ps1"
+ function Assert-TaskState([bool]$expected){
+  $tasks=@(Get-ManagerTasks)
+  Assert ($tasks.Count -eq 3) 'Incomplete task set'
+  foreach($task in $tasks){Assert ($task.Enabled -eq $expected) "Unexpected task state $($task.Name)"}
+ }
+ function Save-StartChoice([bool]$wanted){
+  & "$app\Instellingen.ps1" -Preview {
+   param($editor)
+   $editor.Show()
+   $box=$editor.FindName('AutoStartManager')
+   if(!$box.IsEnabled -or $box.IsChecked -ne (!$wanted)){throw 'Unexpected auto-start preference'}
+   $box.IsChecked=$wanted
+   $editor.FindName('Save').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+   if($editor.IsVisible){throw $editor.FindName('Feedback').Text}
+  }
+  Assert-TaskState $wanted
+ }
+ Assert-TaskState $true
+ try{Set-ManagerAutoStart $false {throw 'fixture save failure'};throw 'Failure ignored'}
+ catch{if($_.Exception.Message -ne 'fixture save failure'){throw}}
+ Assert-TaskState $true
+ Save-StartChoice $false
+ Assert (WaitTray '3.1.4') 'Changing startup stopped the running tray'
+ PauseTray
+ Remove-Item $ready,$pause -ErrorAction SilentlyContinue
+ & "$src\Installeren.ps1"
+ Assert-TaskState $false
+ Start-Process wscript.exe -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+$app+'\StartTray.vbs"')
+ Assert (WaitTray $v) 'Manual tray launch failed'
+ Assert-TaskState $false
+ Save-StartChoice $true
+ Write-Host 'Auto-start: three real tasks, failed save rollback, reinstall, manual tray and re-enable OK'
 }finally{
  if(Test-Path "$base\Opstart.log"){Get-Content "$base\Opstart.log" -Tail 12}
  if(Test-Path $log){Get-Content $log -Tail 12}

@@ -2,6 +2,7 @@
 
 ## 3.2.1-beta.6
 
+- Onder Algemeen kun je automatisch starten bij aanmelden en ontgrendelen uitzetten. De drie Windows-taken behouden hun status bij herinstallatie. Handmatig starten blijft mogelijk.
 - De ontgrendeltaak controleert of het actieve venster stabiel is en kiest een bruikbaar venster van het geverifieerde programma. Een dialoog die het hoofdvenster blokkeert krijgt voorrang.
 - Met **Voorkeursprogramma naar voorgrond** in het systeemvak kun je de keuze opnieuw toepassen. De actie start of sluit geen werkprogramma’s.
 - Opstart.log onderscheidt geweigerde activering, een gewijzigde voorgrond en een uitgeschakeld of niet reagerend venster. De diagnose gebruikt procesnummers en aantallen zonder venstertitels.

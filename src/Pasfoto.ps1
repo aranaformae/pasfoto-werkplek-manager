@@ -446,7 +446,24 @@ if(Unlocked){
 }elseif($c.FocusApp){Set-FocusResult 'Uitgesteld tot ontgrendeling'}
 if($w.IsVisible){$w.Hide()}
 $script:startupReport.Complete=$true
-if($c.TrayEnabled){try{$taskSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$service=New-Object -ComObject 'Schedule.Service';$service.Connect();$task=$service.GetFolder('\').GetTask("PasfotoWerkplek-Tray-$taskSid");$null=$task.Run($null);Log 'Onafhankelijke systeemvaktaak aangeroepen.'}catch{Log 'Systeemvaktaak niet beschikbaar. Directe start geprobeerd.' 'WAARSCHUWING';Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Tray')}};$w.Dispatcher.InvokeShutdown()
+if($c.TrayEnabled){
+ $launchDirect=$true
+ try{
+  $taskSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+  $service=New-Object -ComObject 'Schedule.Service'
+  $service.Connect()
+  $trayTask=$service.GetFolder('\').GetTask("PasfotoWerkplek-Tray-$taskSid")
+  if($trayTask.Enabled){
+   $null=$trayTask.Run($null)
+   $launchDirect=$false
+   Log 'Onafhankelijke systeemvaktaak aangeroepen.'
+  }
+ }catch{Log 'Systeemvaktaak niet beschikbaar. Directe start geprobeerd.' 'WAARSCHUWING'}
+ if($launchDirect){
+  Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Tray')
+ }
+}
+$w.Dispatcher.InvokeShutdown()
 }catch{Log 'FATAAL: Taak afgebroken. Controleer de instellingen en probeer opnieuw.' 'FOUT';if($Mode -eq 'Startup'){try{[void][System.Windows.MessageBox]::Show($_.Exception.Message,'Werkplek Manager')}catch{Log 'Foutvenster niet beschikbaar. Controleer Opstart.log.' 'FOUT'}}}finally{if($owned){if($script:startupReport){
  Save-StartupReport
  if($Mode -eq 'Startup'){

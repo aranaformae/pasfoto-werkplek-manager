@@ -1,4 +1,45 @@
-﻿function Get-ManagerVersion([switch]$Technical) {
+﻿# Task Scheduler is the source of truth. These settings are local to the Windows user.
+function Get-ManagerTasks {
+ $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+ $service=New-Object -ComObject 'Schedule.Service'
+ $service.Connect()
+ $folder=$service.GetFolder('\')
+ $bootstrap=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek\Bootstrap.vbs'
+ $exe=Join-Path $env:SystemRoot 'System32\wscript.exe'
+ foreach($mode in 'Startup','Unlock','Tray'){
+  $task=$folder.GetTask("PasfotoWerkplek-$mode-$sid")
+  $actions=$task.Definition.Actions
+  $expected='//B //NoLogo "'+$bootstrap+'" '+$mode
+  if($actions.Count -ne 1 -or $actions.Item(1).Path -ne $exe -or $actions.Item(1).Arguments -ne $expected){
+   throw 'Onverwachte taakopdracht. Controleer de installatie.'
+  }
+  $task
+ }
+}
+function Set-ManagerAutoStart([bool]$enabled,[scriptblock]$save){
+ $tasks=@(Get-ManagerTasks)
+ $changed=@()
+ try{
+  foreach($task in $tasks){
+   if($task.Enabled -eq $enabled){continue}
+   $changed+=$task
+   $task.Enabled=$enabled
+  }
+  foreach($check in Get-ManagerTasks){
+   if($check.Enabled -ne $enabled){throw 'Windows heeft de wijziging niet bevestigd.'}
+  }
+  & $save
+ }catch{
+  $failed=$false
+  foreach($task in $changed){
+   try{$task.Enabled=(!$enabled)}catch{$failed=$true}
+  }
+  if($failed){throw 'Herstel onvolledig. Controleer de drie Werkplek Manager-taken in Taakplanner.'}
+  throw
+ }
+}
+
+function Get-ManagerVersion([switch]$Technical) {
  $meta=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'version.json') -Raw|ConvertFrom-Json
  if(!$Technical -and $meta.displayVersion){return $meta.displayVersion}
  return $meta.version
