@@ -42,7 +42,14 @@ function Save-WorkConfig($file,$value,[switch]$ConfirmedRecovery){
     if(!$ConfirmedRecovery){throw 'Herstel de beschadigde configuratie eerst.'}
     $prefix='Beschadigd-'
    }
-   $backup=Join-Path $folder ($prefix+[datetime]::UtcNow.ToString('yyyyMMddHHmmssfffffff')+'-'+$id+'.json')
+   # Settings writers share the settings mutex. Windows can return identical timestamps.
+   $stamp=[datetime]::UtcNow
+   $latest=Get-ConfigArchive|Select-Object -First 1
+   if($latest){
+    $previous=[datetime]::ParseExact($latest.Name.Substring(4,21),'yyyyMMddHHmmssfffffff',[Globalization.CultureInfo]::InvariantCulture)
+    if($stamp.Ticks -le $previous.Ticks){$stamp=$previous.AddTicks(1)}
+   }
+   $backup=Join-Path $folder ($prefix+$stamp.ToString('yyyyMMddHHmmssfffffff',[Globalization.CultureInfo]::InvariantCulture)+'-'+$id+'.json')
    [IO.File]::Copy($file,$backup,$false)
    [IO.File]::Replace($tmp,$file,[System.Management.Automation.Language.NullString]::Value)
   }elseif($ConfirmedRecovery){[IO.File]::Move($tmp,$file)}
