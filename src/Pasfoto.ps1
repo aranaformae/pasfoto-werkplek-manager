@@ -315,27 +315,22 @@ if($networkChecks -match '^WAARSCHUWING'){Say 1 'Controleer de netwerkstations' 
 elseif($networkChecks -match 'overgeslagen' -or $r -eq 'Skipped'){Say 1 'Overgeslagen'}
 else{Say 1 'Gereed' '#21844A'}
 Progress 2
+. (Join-Path $PSScriptRoot 'Opstartprogramma.ps1')
 for($i=0;$i -lt $c.Apps.Count;$i++){
- $app=$c.Apps[$i];$row=$i+2
- $watch=[Diagnostics.Stopwatch]::StartNew()
- $attempts=0
- $r='Failed'
- $startIssue=$null
- try{if(!(DependenciesReady $app)){throw 'Afhankelijkheid niet beschikbaar; controleer instellingen'};if(@(Get-WorkProcess $app.Path).Count -eq 0){if(!(Test-Path -LiteralPath $app.Path -PathType Leaf)){throw 'Programmabestand ontbreekt'};if((Get-Maintenance)){return};if(Test-LaunchBlocked $app.Path){throw (Get-LaunchText (Read-LaunchCode $app.Path))};$attempts++;Start-WorkProgram $app.Path;Say $row 'Programma wordt gestart'}else{Say $row 'Al actief; niet opnieuw gestart'}
- $script:stable=$null;$script:popupResult='Deferred'
- $r=WaitFor $c.MaxAppWait {
- if($app.Name -eq $c.CameraApp){$script:popupResult=Popup}
- $ready=$false;foreach($pr in @(Get-WorkProcess $app.Path)){try{$pr.Refresh();if((!(Unlocked)) -or ($pr.MainWindowHandle -ne [IntPtr]::Zero -and $pr.Responding)){$ready=$true}}catch{}}
- if($app.Name -eq $c.CameraApp -and $script:popupResult -eq 'Unresolved'){$ready=$false}
- if($ready){if($null -eq $script:stable){$script:stable=Get-Date};return (((Get-Date)-$script:stable).TotalSeconds -ge $c.MinStable)};$script:stable=$null;return $false
+ $row=$i+2
+ $run=Invoke-ProgramStartup $c.Apps[$i] {param($message) Say $row $message}
+ if(!$run){return}
+ switch($run.Status){
+  'Ready' {
+   if(Unlocked){Say $row 'Reagerend venster gedetecteerd' '#21844A'}
+   else{Say $row 'Proces actief; venstercontrole bij ontgrendeling beperkt' '#555555'}
+  }
+  'ProcessOnly' {Warn $row 'Proces na herstart actief; venster nog niet bevestigd'}
+  'Skipped' {Warn $row 'Wachttijd overgeslagen; gereedheid niet bevestigd'}
+  'Failed' {Warn $row "Startprobleem: $($run.Issue)"}
+  default {Warn $row 'Gereedheid niet tijdig bevestigd'}
  }
- if($r -eq 'Timeout' -and @(Get-WorkProcess $app.Path).Count -eq 0){for($retry=0;$retry -lt $c.RetryCount;$retry++){Say $row ('Nieuwe startpoging '+($retry+1));if((Get-Maintenance)){return};if(Test-LaunchBlocked $app.Path){throw (Get-LaunchText (Read-LaunchCode $app.Path))};$attempts++;Start-WorkProgram $app.Path;$r=WaitFor $c.MaxAppWait {@(Get-WorkProcess $app.Path).Count -gt 0};if($r -ne 'Timeout'){break}};if($r -eq 'Ready'){$r='ProcessOnly'}}
- if($r -eq 'ProcessOnly'){Warn $row 'Proces na herstart actief; venster nog niet bevestigd'}elseif($r -eq 'Ready'){if(Unlocked){Say $row 'Reagerend venster gedetecteerd' '#21844A'}else{Say $row 'Proces actief; venstercontrole bij ontgrendeling beperkt' '#555555'}}elseif($r -eq 'Skipped'){Warn $row 'Wachttijd overgeslagen; gereedheid niet bevestigd'}else{Warn $row 'Gereedheid niet tijdig bevestigd'}
- }catch{$r='Failed';$startIssue=$_.Exception.Message;Warn $row "Startprobleem: $_"}
- $watch.Stop()
- $observed=@(Get-WorkProcess $app.Path).Count -gt 0
- $outcome=if(!$observed -and $startIssue){$startIssue}elseif(!$observed){'Niet actief'}elseif($r -eq 'Ready' -and (Unlocked)){'Venster reageert'}elseif($r -eq 'Skipped'){'Controle overgeslagen'}else{'Proces actief, venster niet bevestigd'}
- $script:startupReport.Programs+=[pscustomobject]@{Name=$app.Name;Attempts=$attempts;Seconds=[Math]::Round($watch.Elapsed.TotalSeconds,1);Result=$outcome;Running=$observed}
+ $script:startupReport.Programs+=$run.Report
  Save-StartupReport
  Progress ($row+1)
 }

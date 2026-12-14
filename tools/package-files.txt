@@ -14,6 +14,7 @@ ManagerUI.ps1
 Mapcontrole.ps1
 Mapregels.ps1
 Netwerk.ps1
+Opstartprogramma.ps1
 Pasfoto.ps1
 Pasfoto.xaml
 Planning.ps1

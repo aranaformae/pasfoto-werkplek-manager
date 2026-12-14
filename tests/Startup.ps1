@@ -64,6 +64,27 @@ try{
  if(Test-StableForeground ([IntPtr]11) {return}){throw 'Locked desktop accepted'}
  if(!(Test-StableForeground ([IntPtr]11) {return [IntPtr]11})){throw 'Stable foreground rejected'}
  Write-Host 'Foreground sample fixtures: late switch, lock and stable window OK'
+ & {
+  . "$app\Opstartprogramma.ps1"
+  $fake=@{Running=$false;Calls=0;Paused=$false;Allowed=$true}
+  function Get-Maintenance {if($fake.Paused){return 'Test'}}
+  function DependenciesReady {return $fake.Allowed}
+  function Test-LaunchBlocked {return $false}
+  function Get-WorkProcess {if($fake.Running){return 1}}
+  function Start-WorkProgram {$fake.Calls++}
+  function WaitFor {return 'Timeout'}
+  $trial=Invoke-ProgramStartup $c.Apps[0] {}
+  if($trial.Report.Attempts -ne (1+$c.RetryCount) -or $fake.Calls -ne $trial.Report.Attempts){throw 'Retry limit failed'}
+  $fake.Calls=0
+  $trial=Invoke-ProgramStartup $c.Apps[0] {param($message) if($message -like 'Nieuwe*'){$fake.Running=$true}}
+  if($fake.Calls -ne 1 -or $trial.Status -ne 'ProcessOnly'){throw 'Late process started twice'}
+  $fake.Paused=$true
+  if(Invoke-ProgramStartup $c.Apps[0] {}){throw 'Ignored maintenance'}
+  $fake.Paused=$false;$fake.Running=$false;$fake.Allowed=$false
+  $trial=Invoke-ProgramStartup $c.Apps[0] {}
+  if($trial.Status -ne 'Failed' -or $trial.Report.Attempts -or $fake.Calls -ne 1){throw 'Dependency ignored'}
+  Write-Host 'Startup fixtures: retries, late process, maintenance and dependency OK'
+ }
  $empty=Get-Content "$app\defaults.json" -Raw|ConvertFrom-Json
  $empty.TrayEnabled=$false
  $empty.InitialWait=0
