@@ -23,8 +23,8 @@ $merged=MergeConfig $legacy;Assert ($merged.InitialWait -eq 8 -and $merged.Netwo
 $ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $Source 'Updater.ps1'),[ref]$null,[ref]$null)
 foreach($n in 'ParseVersion','SaveJson','RestorePending','MaintenanceAllowed','GetRelease'){$fn=$ast.Find({param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq $n},$true);Assert ($null -ne $fn) "Helper ontbreekt: $n";. ([scriptblock]::Create($fn.Extent.Text))}
 $a=ParseVersion '3.2.0-beta.2';$b=ParseVersion '3.2.0';Assert ($a.Core -eq $b.Core -and $a.Rank -lt $b.Rank) 'Versievergelijking onjuist'
-$rc=ParseVersion '3.2.0-beta.10'
-Assert ($rc.Rank -gt (ParseVersion '3.2.0-beta.9').Rank -and $rc.Rank -lt $b.Rank) 'RC1 ordering failed'
+$rc=ParseVersion '3.2.0-beta.11'
+Assert ($rc.Rank -gt (ParseVersion '3.2.0-beta.10').Rank -and $rc.Rank -lt $b.Rank) 'RC2 ordering failed'
 $next=ParseVersion '3.2.0-beta.3'
 Assert ($next.Core -eq $a.Core -and $a.Rank -lt $next.Rank -and $next.Rank -lt $b.Rank) 'Beta ordering failed'
 # Exercise the installed selection logic without network access or publishing a tag.

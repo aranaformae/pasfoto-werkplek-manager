@@ -1,6 +1,12 @@
 # Changelog
 
-## 3.2.0 RC1 (3.2.0-beta.10, in ontwikkeling)
+## 3.2.0 RC2 (3.2.0-beta.11, in ontwikkeling)
+
+- Periodiek herstel van ontbrekende netwerkstations via Windows en een snelkoppeling naar Referentiebeheer.
+- Status per stationsletter, controle van de doelmap en bescherming tegen dubbele of bezette letters.
+- De netwerkstap bij het opstarten wacht maximaal vijf seconden. Bootstrapprotocol 1 blijft geldig.
+
+## 3.2.0 RC1 (3.2.0-beta.10)
 
 - Voortgang en tijdstip in het dashboard. Een trage NAS houdt lokale resultaten niet tegen. Vernieuwen start geen dubbele controle.
 - Tijdens het opstarten blijven netwerk- en apparaatcontroles bedienbaar. De keuzelijsten in Instellingen laden op de achtergrond.

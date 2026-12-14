@@ -1,4 +1,4 @@
-﻿PASFOTO WERKPLEK v3.2.0 RC1 - Windows 11 Pro
+﻿PASFOTO WERKPLEK v3.2.0 RC2 - Windows 11 Pro
 1. Pak de ZIP volledig uit. Voer Installeren.bat uit als de normale pasfoto-gebruiker (niet als ander administratoraccount). Er worden drie interactieve taken geregistreerd. Als rechten dit blokkeren, configureer de taken in Taakplanner als dezelfde gebruiker.
 2. Verwijder de oude PasfotoOpstarten snelkoppeling uit shell:startup en eventuele oude taken. Test Start.vbs of de kopie in %LOCALAPPDATA%\PasfotoWerkplek\App.
 3. Optioneel: importeer ARSO-Beveiligd.reg met administratorrechten. Dit wijzigt machinebeleid, geen wachtwoord wordt door dit pakket opgeslagen. BitLocker moet actief en niet onderbroken zijn. Controleer manage-bde -status als administrator. Groepsbeleid kan de instelling overschrijven. Zie https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-windowslogon
@@ -34,7 +34,7 @@ HOTFIX v3.1.3: typografische apostroffen in Tray.ps1 en Instellingen.ps1 vervang
 
 HOTFIX v3.2.0-beta.1: alle drie geplande taken en normale launchers gebruiken wscript.exe en TaskHost.vbs. De PowerShell-child start verborgen (Run style 0); de taak wacht op de child en krijgt diens exitcode terug. De fallback en het instellingenmenu gebruiken dezelfde launcher. TrayDiagnose.bat en Installeren.bat blijven bewust zichtbaar. Sluit een oude manager eerst via het systeemvak, installeer vanuit het eigen gebruikersaccount en herstart Windows om oude processen op te ruimen. Controleer het systeemvak, logboek en acties van alle drie geplande taken. Windows Script Host moet toegestaan zijn. Configuratie en ARSO-beleid ongewijzigd. Niet op Windows getest.
 
-v3.2.0 RC1 - Software-updates
+v3.2.0 RC2 - Software-updates
 =================================
 Updates via systeemvak > Software-updates.
 Geen automatische updates zonder lokaal vertrouwde UpdatePublicKey.xml in
@@ -43,7 +43,7 @@ Bestaande configuratie en ARSO blijven behouden. De updater wijzigt geen
 klantbestanden of pasfotoprogramma's. Zie README.md in het broncodepakket.
 
 EERSTE INSTALLATIE EN UPGRADE VANAF 3.1.4
-Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.0-beta.10-installatie.zip -Algorithm SHA256
+Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.0-beta.11-installatie.zip -Algorithm SHA256
 Vergelijk met het apart ontvangen controlegetal. Controleer na uitpakken ook
 Get-FileHash .\UpdatePublicKey.xml -Algorithm SHA256
 Vertrouwde SHA256 van de publieke XML (vergelijk onafhankelijk met de beheerder)
@@ -128,8 +128,36 @@ Na Nu hervatten of automatisch verlopen kunnen mapregels weer bestanden
 definitief verwijderen. Een overgeslagen aanmelding wordt niet herhaald.
 Gebruik zo nodig Ontbrekende starten. Oudere versies kennen de pauze niet.
 
-VAN BÈTA 9 NAAR RC1 NA PUBLICATIE
-RC1 heet in GitHub, de updater en het logboek 3.2.0-beta.10.
+NETWERKSTATIONS MET EEN APART NAS-ACCOUNT
+
+1. Open Instellingen > Hardware en NAS onder het Windows-account van de
+   werkplek. Kies Stations kiezen of typ één regel per station, bijvoorbeeld
+   U:|\\server\share. Kies een vrije letter. Gebruik steeds dezelfde servernaam.
+2. Open Referentiebeheer > Windows-referenties > Een Windows-referentie
+   toevoegen. Vul voor dit voorbeeld server in als netwerkadres, zonder
+   schuine strepen of mapnaam. Gebruik bij een IP-pad datzelfde IP-adres.
+   Vul gebruikersnaam en wachtwoord uitsluitend in het Windows-venster in.
+3. Laat periodiek opnieuw koppelen aangevinkt en sla de instellingen op.
+   Kies in het systeemvak NAS opnieuw verbinden. Controleer per letter de
+   status in het dashboard en open een testbestand in Verkenner.
+
+De netwerkstap bij de start duurt maximaal vijf seconden. De programma's
+starten ook als de NAS nog offline is. Bij aanmelding en hervatten probeert
+de manager bestaande instellingen te herstellen. Als periodiek koppelen aan
+staat probeert het systeemvak ontbrekende stations bij de volgende controle
+opnieuw te koppelen (standaard elke 60 seconden). Onderhoud pauzeert dit.
+De koppeling wordt in Windows onthouden. Een regel verwijderen ontkoppelt
+het station niet. Er worden geen bestaande stations vervangen.
+
+Bij een aanmeldfout kan de automatische poging voor die server pauzeren.
+Controleer de Windows-referentie en kies NAS opnieuw verbinden om direct
+opnieuw te proberen. Bij een ander actief account controleer je eerst de
+andere geopende netwerkverbindingen. De manager verbreekt deze niet.
+Verbonden betekent dat het doel klopt en de stationsmap bereikbaar is.
+Controleer afzonderlijk de benodigde lees- en schrijfrechten met testdata.
+
+VAN RC1 NAAR RC2 NA PUBLICATIE
+RC2 heet in GitHub, de updater en het logboek 3.2.0-beta.11.
 Het dashboard toont tijdens vernieuwen de vorige meting. Bij een trage NAS
 verschijnt de lokale meting eerst. Kies na een time-out opnieuw Vernieuwen.
 Sluit het zoekvenster om een apparaat handmatig toe te voegen. Annuleren
@@ -214,7 +242,7 @@ onder %LOCALAPPDATA%\PasfotoWerkplek en kunnen na een upgrade weer gelden.
 AUTOMATISCHE UPDATES EN HERSTEL
 Na een rollback blijft de modus manual actief. Kies voor normaal gebruik
 Software-updates > stable > idle > Opslaan. Na publicatie van 3.2.0 kan
-de geïnstalleerde bèta 9 direct bijwerken. Opnieuw installeren is overbodig.
+de geïnstalleerde RC1 direct bijwerken. Opnieuw installeren is overbodig.
 Gebruik Beschikbare update installeren voor direct bijwerken na publicatie.
 Controleer UpdateHistory.log, Backups, TrayReady.json, instellingen en de
 proces-ID's van de drie programma's. Beta is alleen bedoeld voor testversies.
