@@ -80,6 +80,11 @@ try{
  & cscript.exe //NoLogo "$app\TaskHost.vbs" Cleanup
  if($LASTEXITCODE -or ![IO.File]::Exists("$work\old.JPG")){throw 'Cleanup during maintenance'}
  Set-Maintenance Resume
+ Set-Content "$app\config.json" '{}' -Encoding UTF8
+ & cscript.exe //NoLogo "$app\TaskHost.vbs" Cleanup
+ if(!$LASTEXITCODE -or ![IO.File]::Exists("$work\old.JPG")){throw 'Cleanup with invalid settings'}
+ Copy-Item "$app\defaults.json" "$app\config.json" -Force
+ Write-Host 'Cleanup blocked with invalid configuration OK'
  $report=Run-Worker
  if($report.Removed -ne 1 -or $report.Errors -or [IO.File]::Exists("$work\old.JPG") -or ![IO.File]::Exists("$sub\a.png")){throw "Direct selection $report"}
  $rule.Recursive=$true

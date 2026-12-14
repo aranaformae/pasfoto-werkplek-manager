@@ -3,6 +3,9 @@ $ErrorActionPreference='Stop'
 $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
 . (Join-Path $PSScriptRoot 'Beheer.ps1')
 if($Automatic -and (Get-Maintenance)){return}
+. (Join-Path $PSScriptRoot 'Configuratie.ps1')
+# Recheck under the settings mutex, even when launched independently of the tray.
+$c=Read-WorkConfig (Join-Path $PSScriptRoot 'config.json')
 $ruleFile=Join-Path $base 'Mapcontrole.json'
 $reportFile=Join-Path $base 'Mapcontrole-status.json'
 . (Join-Path $PSScriptRoot 'Mapregels.ps1')
@@ -39,7 +42,6 @@ if($Automatic){
 
 Add-Type -AssemblyName System.Windows.Forms
 . (Join-Path $PSScriptRoot 'ManagerUI.ps1')
-$c=MergeConfig (Get-Content -LiteralPath (Join-Path $PSScriptRoot 'config.json') -Raw|ConvertFrom-Json)
 $body=@'
 <Border Style="{StaticResource Card}"><StackPanel>
  <DockPanel>

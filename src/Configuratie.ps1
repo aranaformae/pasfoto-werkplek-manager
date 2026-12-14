@@ -1,4 +1,13 @@
-﻿function Read-WorkConfig([string]$file){
+﻿function MergeConfig($old){
+ $defaults=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'defaults.json') -Raw | ConvertFrom-Json
+ # Retain the previous fallbacks for older photo installations with incomplete settings.
+ if('digiCamControl' -in @($old.Apps.Name)){$defaults.CameraApp='digiCamControl';$defaults.DonationEnabled=$true}
+ if('ID Photos Pro 8' -in @($old.Apps.Name)){$defaults.FocusApp='ID Photos Pro 8'}
+ foreach($prop in $defaults.PSObject.Properties){if(!$old.PSObject.Properties[$prop.Name]){$old | Add-Member NoteProperty $prop.Name $prop.Value}}
+ foreach($a in $old.Apps){if(!$a.PSObject.Properties['Enabled']){$a|Add-Member NoteProperty Enabled $true};if(!$a.PSObject.Properties['Dependencies']){$a|Add-Member NoteProperty Dependencies @()}}
+ return $old
+}
+function Read-WorkConfig([string]$file){
  $obj=Get-Content -LiteralPath $file -Encoding UTF8 -Raw -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop
  if($obj -isnot [pscustomobject] -or $obj.Apps -isnot [array]){throw 'Configuratie mist de programmalijst.'}
  $obj=MergeConfig $obj
@@ -8,7 +17,9 @@
   $seen+=$item.Name
  }
  foreach($key in 'InitialWait','MaxAppWait','RetryCount','CloseSeconds','UnlockWait','MinStable','LowGB','CriticalGB','LowPercent','MonitorSeconds','LogDays','UpdateIntervalHours','UpdateIdleMinutes','UpdateKeepBackups'){
-  if($obj.$key -notmatch '^\d{1,5}$' -or [int]$obj.$key -gt 10000){throw "Ongeldige waarde voor $key."}
+  if($obj.$key -is [array] -or $obj.$key -notmatch '^\d{1,5}$' -or [int]$obj.$key -gt 10000){throw "Ongeldige waarde voor $key."}
+  # Numeric strings in legacy JSON must not trigger lexicographical comparisons.
+  $obj.$key=[int]$obj.$key
  }
  if($obj.LowPercent -gt 100 -or $obj.CriticalGB -gt $obj.LowGB -or $obj.MaxAppWait -lt 1 -or $obj.MinStable -gt $obj.MaxAppWait){throw 'Ongeldige schijfgrenzen of wachttijden.'}
  foreach($key in 'RepairShares','DonationEnabled','AutoRecoverMissing','TrayEnabled','UpdateNotify'){
