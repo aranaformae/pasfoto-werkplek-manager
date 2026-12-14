@@ -9,9 +9,10 @@ Copy-Item (Join-Path (Split-Path $PSScriptRoot -Parent) 'src') $app -Recurse
 Add-Type -ReferencedAssemblies System.Windows.Forms -OutputAssembly "$base\PWMTrial1.exe" -OutputType WindowsApplication -TypeDefinition @'
 using System.Windows.Forms;
 public static class TestWindow {
+ [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool SetForegroundWindow(System.IntPtr window);
  [System.STAThread] public static void Main(){
   var form=new Form(); form.Text="PWM CI";
-  var timer=new Timer(); timer.Interval=90000;
+  var timer=new Timer(); timer.Interval=150000;
   timer.Tick+=delegate {form.Close();}; timer.Start();
   if (Application.ExecutablePath.EndsWith("PWMTrial1.exe") || Application.ExecutablePath.EndsWith("PWMTrial3.exe")){
    var prompt=new Form(); prompt.Text="digiCamControl by Duka Istvan";
@@ -19,6 +20,17 @@ public static class TestWindow {
    prompt.FormClosed+=delegate {System.IO.File.WriteAllText(Application.ExecutablePath+".closed","OK");};
    var delay=new Timer(); delay.Interval=1500;
    delay.Tick+=delegate {delay.Stop(); prompt.Show();}; delay.Start();
+  }
+  if (Application.ExecutablePath.EndsWith("PWMTrial2.exe")){
+   var signal=Application.ExecutablePath+".switch";
+   var check=new Timer(); check.Interval=50;
+   check.Tick+=delegate {
+    if (!System.IO.File.Exists(signal)) return;
+    check.Stop();
+    var other=System.Diagnostics.Process.GetProcessesByName("PWMTrial3")[0];
+    SetForegroundWindow(other.MainWindowHandle);
+   };
+   check.Start();
   }
   Application.Run(form);
  }
@@ -146,11 +158,22 @@ public static class TrialDesktop {
  $laterUnlock=Start-Trial Unlock
  if(!$laterUnlock.WaitForExit(15000) -or $laterUnlock.ExitCode -ne 0 -or ![TrialDesktop]::IsIconic($expectedWindow)){throw 'Second unlock stole focus'}
  Set-Content "$base\Foreground.txt" 'stale' -Encoding UTF8
+ # Force a real foreground change after the old two-second confirmation.
+ $c.UnlockWait=2
+ $c|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
  $firstUnlock=Start-Trial Unlock
+ $deadline=(Get-Date).AddSeconds(12)
+ while([TrialDesktop]::GetForegroundWindow() -ne $expectedWindow -and (Get-Date) -lt $deadline){Start-Sleep -Milliseconds 50}
+ if([TrialDesktop]::GetForegroundWindow() -ne $expectedWindow){throw 'Initial unlock handoff failed'}
+ Start-Sleep -Milliseconds 2500
+ if((Get-Content "$base\Foreground.txt" -Raw).Trim() -ne 'stale'){throw 'Premature foreground confirmation'}
+ Set-Content "$base\PWMTrial2.exe.switch" 'switch'
+ Wait-Log '[Unlock] Late vensterwissel naar Trial3.'
  if(!$firstUnlock.WaitForExit(40000) -or $firstUnlock.ExitCode -ne 0){throw 'Unlock focus timeout'}
  if([TrialDesktop]::IsIconic($expectedWindow) -or [TrialDesktop]::GetForegroundWindow() -ne $expectedWindow){throw 'Unlock did not restore requested foreground'}
  Wait-Log '[Unlock] Voorgrond Trial2'
  if((Get-Content "$base\Foreground.txt" -Raw).Trim() -ne ($diagnosis.Token+'|Trial2')){throw 'Wrong focus confirmation'}
+ Write-Host 'Late foreground switch after unlock deadline recovered OK'
  Write-Host 'Unlock task restored minimized foreground and respected prior confirmation OK'
  foreach($program in $diagnosis.Programs){
   if(!$program.Running -or $program.Attempts -ne 1 -or $null -eq $program.Seconds){throw 'Invalid startup measurements'}

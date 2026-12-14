@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.2.1-beta.5
+
+- Bij ontgrendeling bevestigt de manager het gekozen hoofdvenster na vier seconden op de voorgrond. Neemt een ander ingeschakeld programma uit de lijst aan het einde van de wachttijd de voorgrond over, dan volgt één extra poging.
+- Een Windows-test controleert de late wisseling en het herstel met echte testvensters. ARSO, startvolgorde en bootstrap blijven ongewijzigd.
+
 ## 3.2.1-beta.4
 
 - De systeemvaktimer plant en voert taken apart uit. Opstartvoorwaarden, wachttijden, pogingen en rapportage zijn losgemaakt van het scherm. Een laat verschenen proces wordt vóór een nieuwe poging opnieuw gecontroleerd.

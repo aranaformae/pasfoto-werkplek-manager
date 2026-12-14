@@ -162,9 +162,8 @@ function Get-FrontProgram {
  [uint32]$frontId=0
  [void][Desk]::GetWindowThreadProcessId([Desk]::GetForegroundWindow(),[ref]$frontId)
  foreach($program in $c.Apps){
-  if($frontId -in @(Get-WorkProcess -VerifiedOnly $program.Path | Select-Object -ExpandProperty Id)){return $program.Name}
+  if($frontId -in @(Get-WorkProcess -VerifiedOnly $program.Path | Select-Object -ExpandProperty Id)){return $program}
  }
- return 'ander venster'
 }
 function Set-FocusResult($message){
  if($script:startupReport){
@@ -212,14 +211,20 @@ function FocusPhotos {
      }
     }
    }
+   # A late window activation after unlock must invalidate the whole sample.
+   $intervals=if($Mode -eq 'Unlock'){20}else{10}
    $confirmed=Test-StableForeground $h {
     if(!(Unlocked) -or (Get-Maintenance)){return}
     $a.Refresh()
     if($a.HasExited -or $a.MainWindowHandle -ne $h -or [Desk]::IsIconic($h)){return}
     return [Desk]::GetForegroundWindow()
-   }
+   } -intervals $intervals
    if(!$confirmed){
-    if(Unlocked){Set-FocusResult ('Hoofdvenster niet stabiel vooraan. Voorgrond · '+(Get-FrontProgram))}
+    if(Unlocked){
+     $active=Get-FrontProgram
+     $label=if($active){$active.Name}else{'ander venster'}
+     Set-FocusResult ('Hoofdvenster niet stabiel vooraan. Voorgrond · '+$label)
+    }
     else{Set-FocusResult 'Uitgesteld tot ontgrendeling'}
     continue
    }
@@ -251,12 +256,28 @@ if($Mode -eq 'Unlock'){
  if(!$c.FocusApp -and !$c.DonationEnabled){return}
  if(DoneFocus){$null=Popup;return}
  $end=(Get-Date).AddSeconds($c.UnlockWait)
- do {
+ $lastChance=$false
+ while($true){
   # Startup performs the same popup and focus checks after launching the apps.
   try{$free=$startupGate.WaitOne(0)}catch [Threading.AbandonedMutexException]{$free=$true}
   if(!$free){Log 'Opstarttaak neemt de venstercontrole over.';return}
   $startupGate.ReleaseMutex()
-  if(Unlocked){$r=Popup;if($r -eq 'OK' -and (FocusPhotos)){return}};Start-Sleep -Milliseconds 500}while((Get-Date) -lt $end)
+  $ready=(Unlocked) -and (Popup) -eq 'OK'
+  if($lastChance){
+   # One extra attempt only while another configured application is in front.
+   if(!$ready -or (Get-Maintenance)){break}
+   $active=Get-FrontProgram
+   if(!$active -or !$active.Enabled -or $active.Name -eq $c.FocusApp){break}
+   Log "Late vensterwissel naar $($active.Name). Laatste poging voor $($c.FocusApp)."
+  }
+  if($ready -and (FocusPhotos)){return}
+  if($lastChance){break}
+  Start-Sleep -Milliseconds 500
+  if((Get-Date) -ge $end){
+   if(!$ready -or !$c.FocusApp -or !$c.UnlockWait){break}
+   $lastChance=$true
+  }
+ }
  Log 'Ontgrendeling: donatiecontrole of focus niet bevestigd; volgende ontgrendeling probeert opnieuw.';return
 }
  $c.Apps=@($c.Apps | Where-Object {$_.Enabled -ne $false})

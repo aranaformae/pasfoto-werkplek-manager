@@ -16,9 +16,9 @@ function Get-WorkProcess([string]$path,[switch]$VerifiedOnly,[switch]$RequireAcc
  }
 }
 # Require the same main window at every sample, including after a splash screen closes.
-function Test-StableForeground([IntPtr]$expected,[scriptblock]$sample){
+function Test-StableForeground([IntPtr]$expected,[scriptblock]$sample,[int]$intervals=10){
  if($expected -eq [IntPtr]::Zero){return $false}
- for($i=0;$i -le 10;$i++){
+ for($i=0;$i -le $intervals;$i++){
   if($i){Start-Sleep -Milliseconds 200}
   if((& $sample) -ne $expected){return $false}
  }
