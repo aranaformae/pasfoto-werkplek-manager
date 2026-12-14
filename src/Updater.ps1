@@ -10,7 +10,7 @@ Set-Location $base
 function Log([string]$message){Add-Content -LiteralPath $log -Value ('[{0}] {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'),$message) -Encoding UTF8}
 function SaveJson($path,$obj){$tmp=$path+'.'+[guid]::NewGuid().ToString('N')+'.tmp';$obj|ConvertTo-Json -Depth 20|Set-Content -LiteralPath $tmp -Encoding UTF8;if(Test-Path -LiteralPath $path){[IO.File]::Replace($tmp,$path,[System.Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($tmp,$path)}}
 function Status($kind,$message,$version='',$notes=''){SaveJson $state ([ordered]@{Status=$kind;Message=$message;Version=$version;Notes=$notes;Checked=(Get-Date).ToString('o')});Log $message}
-function Notify($message){if($Mode -in 'Check','Apply','Rollback','History'){Add-Type -AssemblyName System.Windows.Forms;[void][Windows.Forms.MessageBox]::Show($message,'Pasfoto Werkplek - Updates')}}
+function Notify($message){if($Mode -in 'Check','Apply','Rollback','History'){Add-Type -AssemblyName System.Windows.Forms;[void][Windows.Forms.MessageBox]::Show($message,'Werkplek Manager - Updates')}}
 function ParseVersion([string]$v){if($v -notmatch '^v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$'){throw "Ongeldig versienummer: $v"};$beta=$Matches[4];[pscustomobject]@{Core=[version]::new([int]$Matches[1],[int]$Matches[2],[int]$Matches[3]);Rank=if($beta){[int]$beta}else{[int]::MaxValue};Text=$v.TrimStart('v')}}
 function VersionOf($dir){$v=(Get-Content -LiteralPath (Join-Path $dir 'version.json') -Raw|ConvertFrom-Json).version;return (ParseVersion $v).Text}
 function TryMutex($name,$ms=0){$m=[Threading.Mutex]::new($false,$name);try{$ok=$m.WaitOne($ms)}catch [Threading.AbandonedMutexException]{$ok=$true};if(!$ok){$m.Dispose();return $null};return $m}
@@ -124,7 +124,7 @@ try{
  if($Mode -eq 'Rollback'){
   $previous=Get-ChildItem -LiteralPath $backups -Directory|Where-Object { $_.Name -match '^\d{8}-\d{6}-[a-f0-9]{8}$' -and (Test-Path (Join-Path $_.FullName 'version.json')) }|Sort-Object Name -Descending|Select-Object -First 1
   if(!$previous){Notify 'Geen vorige versie beschikbaar.';return}
-  $v=VersionOf $previous.FullName;Add-Type -AssemblyName System.Windows.Forms;if([Windows.Forms.MessageBox]::Show("Terug naar $v? Pasfotoprogramma's blijven open.",'Rollback','YesNo','Warning') -ne 'Yes'){return}
+  $v=VersionOf $previous.FullName;Add-Type -AssemblyName System.Windows.Forms;if([Windows.Forms.MessageBox]::Show("Terug naar $v? Programma's blijven open.",'Rollback','YesNo','Warning') -ne 'Yes'){return}
   $work=Join-Path $base ('Update-'+[guid]::NewGuid().ToString('N'));$null=New-Item -ItemType Directory $work;$stage=Join-Path $work 'NewApp';Copy-Item -LiteralPath $previous.FullName -Destination $stage -Recurse;TestPackage $stage $v;ApplyStage $stage $v $c;Notify "Hersteld naar $v.";return
  }
  if(!(Test-Path -LiteralPath $keyfile)){Status 'Unconfigured' 'Updates niet geactiveerd: vertrouwde publieke releasesleutel ontbreekt.';Notify 'Installeer eerst de vertrouwde publieke releasesleutel. Er wordt niets gedownload of uitgevoerd.';return}
@@ -138,7 +138,7 @@ try{
   if($c.UpdateMode -eq 'notify'){return}
   if($c.UpdateMode -eq 'idle' -and ((IdleSeconds) -lt ([int]$c.UpdateIdleMinutes*60) -or !(MaintenanceAllowed $c))){return}
   if($c.UpdateMode -notin 'idle','startup' -or ($c.UpdateMode -eq 'startup' -and $Mode -ne 'AutoStartup')){return}
- }else{Add-Type -AssemblyName System.Windows.Forms;if([Windows.Forms.MessageBox]::Show("Update $($release.Version) installeren? Pasfotoprogramma's blijven open.",'Update','YesNo','Question') -ne 'Yes'){return}}
+ }else{Add-Type -AssemblyName System.Windows.Forms;if([Windows.Forms.MessageBox]::Show("Update $($release.Version) installeren? Programma's blijven open.",'Update','YesNo','Question') -ne 'Yes'){return}}
  $work=Join-Path $base ('Update-'+[guid]::NewGuid().ToString('N'));$null=New-Item -ItemType Directory $work
  $stage=StageRelease $c $release $work;ApplyStage $stage $release.Version $c;Notify 'Update geïnstalleerd.'
 }catch{$msg=$_.Exception.Message;try{Status 'Error' $msg}catch{};Notify $msg;$code=1}finally{if($work -and (Test-Path -LiteralPath $work)){Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue};ReleaseMutex $lock}

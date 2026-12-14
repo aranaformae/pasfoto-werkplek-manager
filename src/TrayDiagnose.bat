@@ -1,5 +1,5 @@
 @echo off
-title Pasfoto Werkplek - systeemvakdiagnose
+title Werkplek Manager - systeemvakdiagnose
 echo Start test. Sluit een reeds actieve Werkplek Manager eerst via het systeemvak.
 echo Als de test slaagt blijft dit venster open tot u de manager afsluit.
 powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File "%~dp0TrayHost.ps1"

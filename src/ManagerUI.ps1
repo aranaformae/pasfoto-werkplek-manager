@@ -85,10 +85,10 @@ function New-ManagerWindow($settings,$title,$body,$actions,[int]$width=800,[int]
     if($work.Width -lt 640){$win.MinWidth=$work.Width;$win.FindName('Scroller').HorizontalScrollBarVisibility='Auto'}
     $win.Width=[Math]::Min([double]$width,$work.Width)
     $win.Height=[Math]::Min([double]$height,$work.Height)
-    $win.Title="Pasfoto Werkplek | $title"
+    $win.Title="Werkplek Manager | $title"
     $win.FindName('Headline').Text=$title
-    $win.FindName('Trail').Text="Pasfoto Werkplek  /  $title"
-    $win.FindName('CompanyName').Text=if($settings.CompanyName){$settings.CompanyName}else{'Pasfoto Werkplek'}
+    $win.FindName('Trail').Text="Werkplek Manager  /  $title"
+    $win.FindName('CompanyName').Text=if($settings.CompanyName){$settings.CompanyName}else{'Werkplek Manager'}
     if($settings.LogoPath){
         try{
             $image=[Windows.Media.Imaging.BitmapImage]::new()
@@ -179,7 +179,7 @@ public sealed class ManagerMenuRenderer : ToolStripSystemRenderer {
    using(var large=new Font("Segoe UI",13f,FontStyle.Bold)){
     TextRenderer.DrawText(e.Graphics,"WERKPLEKBEHEER",small,new Rectangle(13,5,w-26,19),Color.White,flags);
     TextRenderer.DrawText(e.Graphics,Company,large,new Rectangle(12,21,w-24,28),Color.White,flags);
-    TextRenderer.DrawText(e.Graphics,"Pasfoto Werkplek  /  v"+Version,small,new Rectangle(13,48,w-26,18),Color.Silver,flags);
+    TextRenderer.DrawText(e.Graphics,"Werkplek Manager  /  v"+Version,small,new Rectangle(13,48,w-26,18),Color.Silver,flags);
    }
   }else if(e.Item.Selected){
    using(var b=new SolidBrush(Color.FromArgb(248,242,242)))e.Graphics.FillRectangle(b,0,0,w,h);

@@ -31,6 +31,6 @@ try{
  $message='{0} | {1}' -f $_.Exception.Message,$_.ScriptStackTrace
  HostLog "FATAAL: $message"
  [Console]::Error.WriteLine($message)
- if($Mode -ne 'Tray'){try{Add-Type -AssemblyName System.Windows.Forms;[void][System.Windows.Forms.MessageBox]::Show($message,'Pasfoto Werkplek - Instellingen')}catch{}}
+ if($Mode -ne 'Tray'){try{Add-Type -AssemblyName System.Windows.Forms;[void][System.Windows.Forms.MessageBox]::Show($message,'Werkplek Manager - Instellingen')}catch{}}
  exit 1
 }

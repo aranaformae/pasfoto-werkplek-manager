@@ -114,6 +114,7 @@ function Invoke-DonationCheck {
  }catch{Log "Donatiecontrole: $_";return 'Unresolved'}
 }
 function FocusPhotos {
+ if(!$c.FocusApp){return $true}
  if((Get-Maintenance)){return $false}
  if(-not (Unlocked)){return $false}
  foreach($a in @(Proc ($c.Apps | Where-Object Name -eq $c.FocusApp | Select-Object -First 1).Path)){
@@ -142,6 +143,7 @@ if($Mode -eq 'Donation'){
  return
 }
 if($Mode -eq 'Unlock'){
+ if(!$c.FocusApp -and !$c.DonationEnabled){return}
  if(DoneFocus){$null=Popup;return}
  $end=(Get-Date).AddSeconds($c.UnlockWait)
  do {
@@ -160,6 +162,7 @@ $w=[Windows.Markup.XamlReader]::Load($reader)
 $ui=@{};foreach($n in 'Headline','Status','Progress','Percent','Rows','Countdown','Details','Skip'){$ui[$n]=$w.FindName($n)}
 if(-not [string]::IsNullOrWhiteSpace([string]$c.CompanyName)){$w.FindName('CompanyName').Text=[string]$c.CompanyName}
 if($c.LogoPath -and (Test-Path -LiteralPath $c.LogoPath)){try{$w.FindName('Logo').Source=[Windows.Media.Imaging.BitmapImage]::new([uri]$c.LogoPath);$w.FindName('Logo').Visibility='Visible'}catch{Log 'Logo niet leesbaar'}}
+if(!$c.Apps.Count){$ui.Status.Text='De werkplek wordt gecontroleerd.'}
 $rows=@();$labels=@('Schijfruimte controleren','Windows voorbereiden')+@($c.Apps|ForEach-Object {$_.Name})+@('Werkplek afronden')
 foreach($label in $labels){$b=New-Object Windows.Controls.Border;$b.Background='White';$b.CornerRadius=6;$b.Padding=10;$b.Margin='0,0,0,6';$s=New-Object Windows.Controls.StackPanel;$t=New-Object Windows.Controls.TextBlock;$t.Text=$label;$t.FontWeight='SemiBold';$d=New-Object Windows.Controls.TextBlock;$d.Text='Wachten';$d.Foreground='#777777';$d.TextWrapping=[System.Windows.TextWrapping]::Wrap;[void]$s.Children.Add($t);[void]$s.Children.Add($d);$b.Child=$s;[void]$ui.Rows.Children.Add($b);$rows+=,$d}
 $script:skip=$false;$script:finished=$false;$script:warn=0
@@ -235,7 +238,7 @@ Say ($labels.Count-1) 'Apparaten en opslag controleren…'
 try{$checks=@(Wait-StartupProbe Basic 25)+$networkChecks;foreach($check in $checks){Log $check;if($check -match '^WAARSCHUWING'){$script:warn++}}}catch{Log "Controle: $_"};Progress $labels.Count;$ui.Countdown.Text='';$script:finished=$true
 if($script:warn){$ui.Headline.Text='Aandacht vereist';$ui.Status.Text='Controleer de meldingen. Details blijven beschikbaar via het systeemvak.';Say ($labels.Count-1) "$script:warn waarschuwing(en)" '#B45D00';$ui.Skip.Content='Sluiten en verdergaan';if(Unlocked){$null=WaitFor 30 {!(Unlocked) -or !$w.IsVisible}}}else{$ui.Headline.Text='Werkplek gereed';$ui.Status.Text='De opstartcontroles zijn afgerond.';Say ($labels.Count-1) 'Gereed' '#21844A';$null=WaitFor $c.CloseSeconds {$false}}
 $w.Topmost=$false;$w.Hide();if(Unlocked){if((Popup) -eq 'OK' -and !(DoneFocus)){if(!(FocusPhotos)){Log 'Voorgrond niet bevestigd; opnieuw bij ontgrendeling.'}}};$script:startupReport.Complete=$true;if($c.TrayEnabled){try{$taskSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$service=New-Object -ComObject 'Schedule.Service';$service.Connect();$task=$service.GetFolder('\').GetTask("PasfotoWerkplek-Tray-$taskSid");$null=$task.Run($null);Log 'Onafhankelijke systeemvaktaak aangeroepen.'}catch{Log "Systeemvaktaak niet beschikbaar; directe start: $_";Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Tray')}};$w.Dispatcher.InvokeShutdown()
-}catch{Log "FATAAL: $_";if($Mode -eq 'Startup'){try{[void][System.Windows.MessageBox]::Show($_.Exception.Message,'Pasfoto Werkplek')}catch{}}}finally{if($owned){if($script:startupReport){
+}catch{Log "FATAAL: $_";if($Mode -eq 'Startup'){try{[void][System.Windows.MessageBox]::Show($_.Exception.Message,'Werkplek Manager')}catch{}}}finally{if($owned){if($script:startupReport){
  Save-StartupReport
  if($Mode -eq 'Startup'){
   if($script:startupReport.Complete -and !$script:warn){Write-WorkEvent Startup Started 0}

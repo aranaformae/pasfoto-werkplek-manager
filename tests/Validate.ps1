@@ -11,7 +11,7 @@ $t=New-Object Windows.Controls.TextBlock;$t.TextWrapping=[System.Windows.TextWra
 $line=(Get-Content (Join-Path $Source 'Pasfoto.ps1')|Where-Object {$_ -like 'foreach($label in $labels)*'}) -join "`n"
 Assert ($line.Length -gt 0) 'WPF row code ontbreekt';$labels=@('Test');$rows=@();$ui=@{Rows=$window.FindName('Rows')};. ([scriptblock]::Create($line));Assert ($ui.Rows.Children.Count -eq 1) 'WPF row test mislukt'
 $icon=New-Object Windows.Forms.NotifyIcon;try{$icon.Text='Pasfoto Werkplek test';$icon.Icon=[Drawing.SystemIcons]::Information;Assert ($null -ne $icon.Icon) 'NotifyIcon test mislukt'}finally{$icon.Dispose()}
-$default=Get-Content (Join-Path $Source 'defaults.json') -Raw|ConvertFrom-Json;Assert ($default.Apps.Count -eq 3) 'Standaard-apps ontbreken'
+$default=Get-Content (Join-Path $Source 'defaults.json') -Raw|ConvertFrom-Json;Assert ($default.Apps -is [array] -and !$default.Apps.Count -and !$default.DonationEnabled -and !$default.FocusApp -and !$default.CameraApp) 'General workstation expected'
 # Use the actual migration function with the source directory explicitly supplied.
 $mergeAst=[Management.Automation.Language.Parser]::ParseFile((Join-Path $Source 'Beheer.ps1'),[ref]$null,[ref]$null)
 $mergeFn=$mergeAst.Find({param($a) $a -is [Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'MergeConfig'},$true)

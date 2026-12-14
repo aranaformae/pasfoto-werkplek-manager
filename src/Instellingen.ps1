@@ -78,7 +78,7 @@ $body=@"
   <TextBlock Name="RequiresHint" TextWrapping="Wrap"/>
   <WrapPanel Name="Requirements" Margin="0,6,0,0"/>
  </StackPanel></Border></StackPanel></TabItem>
- <TabItem Header="Hardware en NAS"><StackPanel>
+ <TabItem Header="Hardware en netwerk"><StackPanel>
   <Border Style="{StaticResource Card}" Padding="16,10" Margin="0,0,0,8"><StackPanel>
    <DockPanel><Button Name="USB" Content="Apparaten kiezen…" DockPanel.Dock="Right"/><StackPanel><TextBlock Text="Camera en USB" Style="{StaticResource Section}" Margin="0,0,0,2"/><TextBlock Text="Kies uit de lijst of typ een apparaatnaam of zoekpatroon met * per regel."/></StackPanel></DockPanel>
    <TextBox Name="Camera" AcceptsReturn="True" Margin="0,6,0,0" Height="53" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
@@ -90,7 +90,7 @@ $body=@"
   <Border Style="{StaticResource Card}" Padding="16,10" Margin="0,0,0,8"><StackPanel>
    <DockPanel><Button Name="DriveList" Content="Stations kiezen…" DockPanel.Dock="Right"/><Button Name="Credentials" Content="Referentiebeheer" DockPanel.Dock="Right" ToolTip="Open Windows-referenties voor je NAS-account"/><StackPanel><TextBlock Text="Netwerkstations" Style="{StaticResource Section}" Margin="0,0,0,2"/><TextBlock Text="Eén station per regel, bijvoorbeeld U:|\\server\share"/></StackPanel></DockPanel>
    <CheckBox Name="RepairShares" Content="Ontbrekende stations bij elke periodieke controle opnieuw koppelen"/>
-   <TextBlock Text="Apart NAS-account? Voeg in Windows een Windows-referentie toe voor de servernaam. Vul hier geen wachtwoord in." Style="{StaticResource Hint}"/>
+   <TextBlock Text="Apart netwerkaccount? Voeg in Windows een Windows-referentie toe voor de servernaam. Vul hier geen wachtwoord in." Style="{StaticResource Hint}"/>
    <TextBox Name="Shares" AcceptsReturn="True" Margin="0,6,0,0" Height="53" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
   </StackPanel></Border>
  </StackPanel></TabItem>
@@ -106,6 +106,7 @@ $actions='<Button Name="Archive" Content="Back-ups en herstel"/><Button Content=
 $f=New-ManagerWindow $c 'Instellingen' $body $actions 888 790
 foreach($name in $numbers.Keys){$f.FindName($name).Text=[string]$c.$name}
 foreach($name in $checks.Keys){$f.FindName($name).Content=$checks[$name];$f.FindName($name).IsChecked=[bool]$c.$name}
+if(!$c.CameraApp -and !$c.DonationEnabled){$f.FindName('DonationEnabled').Visibility='Collapsed'}
 foreach($field in 'QuietStart','QuietEnd'){$f.FindName($field).Text=[string]$c.$field}
 $f.FindName('Company').Text=$c.CompanyName
 $f.FindName('LogoPath').Text=$c.LogoPath
@@ -373,7 +374,7 @@ $f.FindName('Save').Add_Click({
    $deps=@(([string]$row['Dependencies'] -split '\r?\n')|ForEach-Object {$_.Trim()}|Where-Object {$_})
    [pscustomobject]@{Name=$name;Path=$exe;Enabled=[bool]$row['Enabled'];Dependencies=$deps}
   })
-  if(!$apps.Count -or @($apps.Name|Sort-Object -Unique).Count -ne $apps.Count){throw 'Gebruik unieke namen en minimaal één programma.'}
+  if($apps.Count -and @($apps.Name|Sort-Object -Unique).Count -ne $apps.Count){throw 'Gebruik voor elk programma een unieke naam.'}
   $seen=@()
   foreach($app in $apps){
    if(!$app.Enabled){continue}
@@ -388,8 +389,12 @@ $f.FindName('Save').Add_Click({
   foreach($name in $checks.Keys){$c.$name=[bool]$f.FindName($name).IsChecked}
   if($c.MaxAppWait -lt 1 -or $c.MinStable -gt $c.MaxAppWait -or $c.CriticalGB -gt $c.LowGB -or $c.LowPercent -gt 100){throw 'Controleer de wachttijden en schijfgrenzen.'}
   $c.Apps=$apps
+  if(!$c.CameraApp){
+   $camera=$apps|Where-Object {[IO.Path]::GetFileName($_.Path) -ieq 'CameraControl.exe'}|Select-Object -First 1
+   if($camera){$c.CameraApp=$camera.Name}
+  }
   $c.CompanyName=$f.FindName('Company').Text.Trim()
-  if(!$c.CompanyName){$c.CompanyName='Pasfoto Werkplek'}
+  if(!$c.CompanyName){$c.CompanyName='Werkplek Manager'}
   $c.LogoPath=$f.FindName('LogoPath').Text
   $c.CameraPatterns=@(Read-Lines 'Camera')
   $c.Printers=@(Read-Lines 'Printers')

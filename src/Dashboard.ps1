@@ -126,7 +126,7 @@ function Show-Dashboard($settings,$rows,$paused,[scriptblock]$Inspect,[switch]$L
  $buttons=@'
 <Button Name="Details" Content="Diagnose"/>
 <Button Name="Missing" Content="Ontbrekende apps starten"/>
-<Button Name="Connect" Content="NAS verbinden"/>
+<Button Name="Connect" Content="Stations koppelen"/>
 <Button Name="Maintenance" Content="Onderhoud"/>
 <Button Name="Refresh" MinWidth="117" Content="Vernieuwen" Style="{StaticResource Primary}"/>
 '@
@@ -169,7 +169,7 @@ function Show-Maintenance([scriptblock]$Inspect){
  $body=@'
 <Border Style="{StaticResource Card}"><StackPanel>
  <TextBlock Name="Current" Style="{StaticResource Section}"/>
- <TextBlock Text="Pauzeert automatische controles, meldingen, programmaherstel, opstarten, vensteracties, NAS-herverbinding, mapcontrole en nieuwe automatische updates."/>
+ <TextBlock Text="Pauzeert automatische controles, meldingen, programmaherstel, opstarten, vensteracties, netwerkherstel, mapcontrole en nieuwe automatische updates."/>
  <TextBlock Style="{StaticResource Hint}" Text="Handmatige acties blijven mogelijk. Lopende bewerkingen kunnen nog afronden. Na hervatten kunnen oude bestanden weer definitief verwijderd worden."/>
  <WrapPanel Margin="0,16,0,0"><Button Name="Short" Tag="15" Content="15 minuten"/><Button Name="Hour" Tag="60" Content="1 uur"/><Button Name="Boot" Tag="Boot" Content="Tot Windows opnieuw start"/></WrapPanel>
 </StackPanel></Border>

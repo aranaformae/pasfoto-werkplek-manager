@@ -30,7 +30,7 @@ try{LoadConfig}catch{
 if(-not $c.TrayEnabled){Log 'Systeemvak uitgeschakeld in config.json.';return}
 . (Join-Path $PSScriptRoot 'ManagerUI.ps1')
 $context=New-Object Windows.Forms.ApplicationContext
-$tray=New-Object Windows.Forms.NotifyIcon;$tray.Text='Pasfoto Werkplek · Eerste controle volgt';$tray.Icon=[Drawing.SystemIcons]::Information;$tray.Visible=$false
+$tray=New-Object Windows.Forms.NotifyIcon;$tray.Text='Werkplek Manager · Eerste controle volgt';$tray.Icon=[Drawing.SystemIcons]::Information;$tray.Visible=$false
 if($script:invalidConfig){$tray.Text='Configuratie beschadigd · Open Instellingen';$tray.Icon=[Drawing.SystemIcons]::Warning}
 $menu=New-Object Windows.Forms.ContextMenuStrip;$tray.ContextMenuStrip=$menu
 $script:last=@();$script:alerts=@{};$script:dashboard=@();$script:busy=$false;$script:lastCheck=Get-Date
@@ -56,7 +56,7 @@ function AddTrayItem([int]$icon,[string]$text,[scriptblock]$action){
  if($icon -in 0xe713,0xe8b7,0xe895,0xe721,0xe896,0xe74e,0xe768,0xe7a7){
   $it.Add_Click({
    $label=$this.Text.TrimEnd('.')
-   if(!$Preview){$tray.ShowBalloonTip(1500,'Pasfoto Werkplek',"$label…",[Windows.Forms.ToolTipIcon]::Info)}
+   if(!$Preview){$tray.ShowBalloonTip(1500,'Werkplek Manager',"$label…",[Windows.Forms.ToolTipIcon]::Info)}
   })
  }
  $it.Add_Click($action)
@@ -195,7 +195,7 @@ function Receive-Scan {
     $message=$changes.Message -join [Environment]::NewLine
     Log $message
     if($message.Length -gt 230){$message=$message.Substring(0,225)+'…'}
-    $tray.ShowBalloonTip(5000,('Pasfoto Werkplek · '+$title),$message,[Windows.Forms.ToolTipIcon]$icon)
+    $tray.ShowBalloonTip(5000,('Werkplek Manager · '+$title),$message,[Windows.Forms.ToolTipIcon]$icon)
    }
   }
   $script:lastCheck=$now
@@ -242,12 +242,13 @@ function StartMissing([switch]$Manual) {
 }
 function RestartApp {
  try{LoadConfig}catch{return}
+ if(!$c.Apps.Count){[void][Windows.MessageBox]::Show("Voeg eerst een programma toe via Instellingen > Programma's.");return}
  $form=New-ManagerWindow $c 'Programma herstellen' '<Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="Kies een programma en sla openstaande bestanden op."/><ComboBox Name="Program"/></StackPanel></Border>' '<Button Content="Annuleren" IsCancel="True"/><Button Name="Restart" Content="Herstarten" Style="{StaticResource Primary}"/>' 680 400
  $list=$form.FindName('Program')
  foreach($a in $c.Apps){[void]$list.Items.Add($a.Name)}
  if($list.Items.Count){$list.SelectedIndex=0}
  $b=$form.FindName('Restart')
- $b.Add_Click({if($list.SelectedIndex -lt 0){return};$a=$c.Apps[$list.SelectedIndex];if([Windows.Forms.MessageBox]::Show('Sla eerst alle klantfoto''s op. Programma afsluiten en opnieuw starten?','Bevestigen','YesNo','Warning') -ne 'Yes'){return};try{$procs=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($a.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId);foreach($p in $procs){[void]$p.CloseMainWindow()};foreach($p in $procs){if(!$p.WaitForExit(5000)){throw 'Programma nog open. Sluit het handmatig; er wordt niets geforceerd.'}};if(!(DependenciesReady $a)){throw 'Afhankelijkheid ontbreekt'};Start-WorkProgram $a.Path -Manual;if($a.Name -eq $c.CameraApp){CheckDonation};$form.Close()}catch{Show-ManagerError $form $_.Exception.Message}});[void]$form.ShowDialog()}
+ $b.Add_Click({if($list.SelectedIndex -lt 0){return};$a=$c.Apps[$list.SelectedIndex];if([Windows.Forms.MessageBox]::Show('Sla eerst alle openstaande bestanden op. Programma afsluiten en opnieuw starten?','Bevestigen','YesNo','Warning') -ne 'Yes'){return};try{$procs=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($a.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId);foreach($p in $procs){[void]$p.CloseMainWindow()};foreach($p in $procs){if(!$p.WaitForExit(5000)){throw 'Programma nog open. Sluit het handmatig; er wordt niets geforceerd.'}};if(!(DependenciesReady $a)){throw 'Afhankelijkheid ontbreekt'};Start-WorkProgram $a.Path -Manual;if($a.Name -eq $c.CameraApp){CheckDonation};$form.Close()}catch{Show-ManagerError $form $_.Exception.Message}});[void]$form.ShowDialog()}
 AddTrayItem 0xe9d9 'Werkplekdashboard / diagnose' {ShowStatus}
 function Show-StartupReport($report,[scriptblock]$Inspect){
  $lines=@('Nog geen opstartcontrole beschikbaar.')
@@ -259,8 +260,9 @@ function Show-StartupReport($report,[scriptblock]$Inspect){
    $attemptText=if($program.Attempts){"Startpogingen · $($program.Attempts)"}else{'Geen startopdracht'}
    $lines+="$prefix  $($program.Name) · $($program.Result) · $($program.Seconds) s · $attemptText"
   }
-  $lines+="Donatiemelding · $($report.Donation)"
-  $lines+="$($report.Target) · $($report.Focus)"
+  if($report.Donation -and $report.Donation -ne 'Uitgeschakeld'){$lines+="Donatiemelding · $($report.Donation)"}
+  if($report.Target){$lines+="$($report.Target) · $($report.Focus)"}
+  if(!$report.Programs.Count){$lines+='Geen actieve opstartprogramma''s.'}
  }
  Show-ManagerReport $c 'Laatste opstartcontrole' $lines $Inspect
 }
@@ -270,7 +272,7 @@ AddTrayItem 0xe90f 'Onderhoudsmodus...' {Show-Maintenance}
 $maintenanceItem=$menu.Items[$menu.Items.Count-1]
 AddTrayItem 0xe768 'Ontbrekende programma''s starten' {StartMissing -Manual;Scan}
 AddTrayItem 0xe72c 'Programma veilig herstarten...' {RestartApp;Scan}
-AddTrayItem 0xe968 'NAS opnieuw verbinden' {ShowStatus -Connect}
+AddTrayItem 0xe968 'Netwerkstations opnieuw verbinden' {ShowStatus -Connect}
 AddTrayItem 0xe722 'Camera, printer en USB controleren' {ShowStatus}
 [void]$menu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
 AddTrayItem 0xe713 'Instellingen...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Settings')}
@@ -287,7 +289,7 @@ AddTrayItem 0xe74e 'Diagnostisch ZIP exporteren' {
  Scan
 }
 function Export-Report {
- try{$save=New-Object Windows.Forms.SaveFileDialog;$save.Filter='ZIP (*.zip)|*.zip';$save.FileName='Pasfoto-diagnose.zip';if($save.ShowDialog() -eq 'OK'){$tmp=Join-Path $env:TEMP ([guid]::NewGuid().ToString());New-Item -ItemType Directory $tmp|Out-Null;try{$script:last|Set-Content (Join-Path $tmp 'Status.txt') -Encoding UTF8;if(Test-Path $log){Copy-Item $log $tmp};Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $save.FileName -Force}finally{Remove-Item $tmp -Recurse -Force}}}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}
+ try{$save=New-Object Windows.Forms.SaveFileDialog;$save.Filter='ZIP (*.zip)|*.zip';$save.FileName='Werkplek-diagnose.zip';if($save.ShowDialog() -eq 'OK'){$tmp=Join-Path $env:TEMP ([guid]::NewGuid().ToString());New-Item -ItemType Directory $tmp|Out-Null;try{$script:last|Set-Content (Join-Path $tmp 'Status.txt') -Encoding UTF8;if(Test-Path $log){Copy-Item $log $tmp};Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $save.FileName -Force}finally{Remove-Item $tmp -Recurse -Force}}}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}
 }
 function RunUpdate($mode){Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $base 'UpdateHost.vbs')+'" '+$mode)}
 [void]$menu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
@@ -343,7 +345,7 @@ $timer.Add_Tick({
    }
   }
   $u=Join-Path $base 'UpdateStatus.json';$status=$null;if(Test-Path $u){try{$status=Get-Content $u -Raw|ConvertFrom-Json}catch{}}
-  if(!(Test-QuietTime $c $now) -and $c.UpdateNotify -and $status -and $status.Status -eq 'Available' -and $status.Version -ne $script:updateNotice){$tray.ShowBalloonTip(5000,'Pasfoto Werkplek - Update',$status.Message,[Windows.Forms.ToolTipIcon]::Info);$script:updateNotice=$status.Version}
+  if(!(Test-QuietTime $c $now) -and $c.UpdateNotify -and $status -and $status.Status -eq 'Available' -and $status.Version -ne $script:updateNotice){$tray.ShowBalloonTip(5000,'Werkplek Manager - Update',$status.Message,[Windows.Forms.ToolTipIcon]::Info);$script:updateNotice=$status.Version}
   $interval=[Math]::Max(1,[int]$c.UpdateIntervalHours)*3600;if($c.UpdateMode -eq 'idle' -and $status -and $status.Status -eq 'Available'){$interval=300}
   if($c.UpdateMode -ne 'manual' -and (Test-Path (Join-Path $base 'UpdatePublicKey.xml')) -and ($now-$script:lastUpdate).TotalSeconds -ge $interval){$mode=if($script:firstUpdate){'AutoStartup'}else{'Auto'};$script:firstUpdate=$false;$script:lastUpdate=$now;RunUpdate $mode}
   if($gap -gt 20){Log 'Hervatting of lange timerpauze gedetecteerd';Scan -Connect -Auto;if($c.AutoRecoverMissing -and !(Get-Maintenance)){StartMissing}}

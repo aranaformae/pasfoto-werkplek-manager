@@ -11,7 +11,9 @@ Copy-Item "$root\release-public-key.xml" "$base\UpdatePublicKey.xml"
 $targetDir=Join-Path $env:RUNNER_TEMP 'UiPreview'
 $null=New-Item -ItemType Directory $targetDir
 $fixture=Get-Content "$app\defaults.json" -Raw|ConvertFrom-Json
-$fixture.CompanyName='Pasfoto Werkplek'
+$legacyPhoto=Get-Content "$PSScriptRoot\PhotoFixture.json" -Raw|ConvertFrom-Json
+foreach($field in 'Apps','FocusApp','CameraApp','DonationEnabled'){$fixture.$field=$legacyPhoto.$field}
+$fixture.CompanyName='Werkplek Manager'
 $fixture.UpdateMode='idle'
 $fixture.UpdateChannel='stable'
 $fixture|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
@@ -30,6 +32,20 @@ function Press-Button($dialog,$name){
  $dialog.FindName($name).RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
 }
 & "$PSScriptRoot\Responsiveness.ps1"
+Copy-Item "$app\defaults.json" "$app\config.json" -Force
+& "$app\Instellingen.ps1" -Preview {
+ param($editor)
+ $editor.Show()
+ if($editor.FindName('DonationEnabled').IsVisible){throw 'Photo option visible by default'}
+ $editor.FindName('Tabs').SelectedIndex=1
+ Render-Page $editor 'general'
+ Press-Button $editor 'Save'
+ if($editor.IsVisible){throw $editor.FindName('Feedback').Text}
+}
+$general=Get-Content "$app\config.json" -Raw|ConvertFrom-Json
+if($general.Apps -isnot [array] -or $general.Apps.Count -or $general.FocusApp -or $general.DonationEnabled){throw 'Unexpected programs after saving empty settings'}
+Write-Host 'General workstation without startup programs OK'
+$fixture|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
 & "$app\Instellingen.ps1" -Preview {
  param($dialog)
  foreach($category in 'Camera','Printers','Shares'){

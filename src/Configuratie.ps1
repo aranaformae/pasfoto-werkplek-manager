@@ -1,6 +1,6 @@
 ﻿function Read-WorkConfig([string]$file){
  $obj=Get-Content -LiteralPath $file -Encoding UTF8 -Raw -ErrorAction Stop|ConvertFrom-Json -ErrorAction Stop
- if($obj -isnot [pscustomobject] -or $obj.Apps -isnot [array] -or !$obj.Apps.Count){throw 'Configuratie mist de programmalijst.'}
+ if($obj -isnot [pscustomobject] -or $obj.Apps -isnot [array]){throw 'Configuratie mist de programmalijst.'}
  $obj=MergeConfig $obj
  $seen=@()
  foreach($item in $obj.Apps){

@@ -26,7 +26,7 @@ $wscript=Join-Path $env:SystemRoot 'System32\wscript.exe'
 $sid=[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $service=New-Object -ComObject 'Schedule.Service';$service.Connect();$folder=$service.GetFolder('\')
 foreach($mode in 'Startup','Unlock','Tray'){
- $task=$service.NewTask(0);$task.RegistrationInfo.Description="Pasfoto Werkplek - $mode"
+ $task=$service.NewTask(0);$task.RegistrationInfo.Description="Werkplek Manager - $mode"
  $task.Principal.UserId=$sid;$task.Principal.LogonType=3;$task.Principal.RunLevel=0
  $task.Settings.Enabled=$true;$task.Settings.StartWhenAvailable=$true;$task.Settings.DisallowStartIfOnBatteries=$false;$task.Settings.StopIfGoingOnBatteries=$false;$task.Settings.ExecutionTimeLimit='PT0S';$task.Settings.MultipleInstances=2
  if($mode -in 'Startup','Tray'){$tr=$task.Triggers.Create(9);$tr.UserId=$sid;if($mode -eq 'Tray'){$tr.Delay='PT10S'}}
