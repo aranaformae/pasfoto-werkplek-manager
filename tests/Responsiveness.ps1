@@ -31,6 +31,19 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary,[switch]$WithoutNetwork)
  $trial=@{Ticks=0;Children=@()}
  & "$app\Tray.ps1" -Preview {
   param($popup)
+  $held=[IO.File]::Open($log,'Open','ReadWrite','None')
+  try{
+   Log 'Missing fixture message'
+   $healthyRows=@(New-StatusRow 'Disk' 'Disk' 'Test' 0)
+   if((Get-TrayIcon $healthyRows $false $false).Handle -eq $healthyIcon.Handle){throw 'Green with locked log'}
+   if(!($popup.Items|Where-Object Text -eq 'Instellingen...')){throw 'Menu unavailable'}
+  }finally{$held.Dispose()}
+  Log 'Probe \\example.invalid\private\test'
+  Log 'password=secretfixture'
+  Log 'Logtest' 'WAARSCHUWING'
+  $text=Get-Content -LiteralPath $log -Raw -Encoding UTF8
+  if($text -match 'private|secretfixture|Missing fixture message' -or $text -notmatch 'Gemiste regels: 1' -or $text -notmatch '\[WAARSCHUWING\] \[Tray\] Logtest'){throw 'Log recovery, privacy or format failed'}
+  Write-Host 'Locked log, warning icon, redaction and recovery OK'
   $bitmap=$healthyIcon.ToBitmap()
   try{
    $green=$bitmap.GetPixel(16,6)
@@ -116,6 +129,16 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary,[switch]$WithoutNetwork)
    try{[void]$panel.ShowDialog()}finally{$beat.Stop()}
    if(!$trial.Done){throw "Live dashboard failed $($trial.Error)"}
   }
+  Scan
+  $localSlot.Process.Kill()
+  $deadline=(Get-Date).AddSeconds(15)
+  while($busy -and (Get-Date) -lt $deadline){Receive-Scan;Start-Sleep -Milliseconds 100}
+  if($busy -or !$failed -or $tray.Icon.Handle -eq $healthyIcon.Handle){throw 'Aborted scan did not warn'}
+  Scan
+  $deadline=(Get-Date).AddSeconds(15)
+  while($busy -and (Get-Date) -lt $deadline){Receive-Scan;Start-Sleep -Milliseconds 100}
+  if($busy -or $failed -or $tray.Icon.Handle -ne $healthyIcon.Handle){throw 'Interrupted probe did not recover'}
+  Write-Host 'Interrupted probe and subsequent healthy retry OK'
  }
  Start-Sleep -Milliseconds 500
  foreach($child in $trial.Children){if(Get-Process -Id $child -ErrorAction SilentlyContinue){throw 'Orphaned helper'}}

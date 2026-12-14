@@ -1,5 +1,5 @@
 Option Explicit
-Dim sh, fs, root, mode, target, args, ps, cmd, rc, launchError, logFile, folder
+Dim sh, fs, root, mode, target, args, ps, cmd, rc, logFile, folder
 Set sh = CreateObject("WScript.Shell")
 Set fs = CreateObject("Scripting.FileSystemObject")
 root = fs.GetParentFolderName(WScript.ScriptFullName)
@@ -40,12 +40,11 @@ sh.CurrentDirectory = fs.GetParentFolderName(root)
 On Error Resume Next
 rc = sh.Run(cmd, 0, True)
 If Err.Number <> 0 Then
-    launchError = Err.Description
     Err.Clear
     folder = sh.ExpandEnvironmentStrings("%LOCALAPPDATA%") & "\PasfotoWerkplek"
     If Not fs.FolderExists(folder) Then fs.CreateFolder(folder)
     Set logFile = fs.OpenTextFile(fs.BuildPath(folder, "Opstart.log"), 8, True)
-    logFile.WriteLine "[" & Now & "] [TaskHost] FATAAL " & mode & ": " & launchError
+    logFile.WriteLine "[" & Now & "] [FOUT] [TaskHost] " & mode & " kon niet starten. Controleer Windows PowerShell."
     logFile.Close
     WScript.Quit 1
 End If

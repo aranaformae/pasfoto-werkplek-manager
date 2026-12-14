@@ -399,7 +399,7 @@ Write-Host 'All manager views rendered, action count, validation and settings ro
  $damaged=(Get-FileHash $file).Hash
  & "$app\Tray.ps1" -Preview {
   param($popup)
-  if($tray.Text -notmatch 'beschadigd' -or !($popup.Items|Where-Object Text -eq 'Instellingen...')){throw 'No recovery access from tray'}
+  if($tray.Icon.Handle -eq $healthyIcon.Handle -or $tray.Text -notmatch 'beschadigd' -or !($popup.Items|Where-Object Text -eq 'Instellingen...')){throw 'No recovery access from tray'}
  }
 
  & "$app\Instellingen.ps1" -Preview {

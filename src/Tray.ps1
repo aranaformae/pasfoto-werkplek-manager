@@ -4,7 +4,8 @@ $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
 New-Item -ItemType Directory -Path $base -Force | Out-Null
 $log=Join-Path $base 'Opstart.log'
 $config=Join-Path $PSScriptRoot 'config.json'
-function Log($s){try{Add-Content -LiteralPath $log -Value ('[{0}] [Tray] {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'),$s)}catch{}}
+. (Join-Path $PSScriptRoot 'Logboek.ps1')
+function Log($s,$severity='INFO'){Write-WorkLog 'Tray' $s $severity}
 $mutex=$null;$owned=$false;$tray=$null;$menu=$null;$context=$null;$timer=$null
 try{
  Log "Systeemvak start; PID=$PID; sessie=$((Get-Process -Id $PID).SessionId)"
@@ -17,7 +18,7 @@ try{
 function LoadConfig{
  try{$script:c=Read-WorkConfig $config;$script:invalidConfig=$false}
  catch{
-  if(!$script:invalidConfig){Log 'Configuratie beschadigd. Kies Instellingen voor herstel.'}
+  if(!$script:invalidConfig){Log 'Configuratie beschadigd. Kies Instellingen voor herstel.' 'FOUT'}
   $script:invalidConfig=$true
   throw 'Configuratie beschadigd. Kies Instellingen voor herstel.'
  }
@@ -39,7 +40,7 @@ Set-ManagerMenu $menu $c
 $healthyIcon=[ManagerMenuRenderer]::CreateHealthyIcon()
 function Get-TrayIcon($rows,$failed,$paused){
  $rows=@($rows|Where-Object {!$_.InformationOnly})
- if($failed -or ($rows|Where-Object {$_.Level -gt 0})){return [Drawing.SystemIcons]::Warning}
+ if($script:missedLogEntries -or $failed -or ($rows|Where-Object {$_.Level -gt 0})){return [Drawing.SystemIcons]::Warning}
  if($paused -or !$rows.Count){return [Drawing.SystemIcons]::Information}
  foreach($row in $rows){
   if($row.Level -lt 0 -and $row.Key -notin 'Updates','Folders' -and $row.Value -ne 'Niet ingesteld'){
@@ -103,7 +104,7 @@ function Fail-Scan {
   $script:pendingExport=$false
   [void][Windows.Forms.MessageBox]::Show($script:notice)
  }
- Log 'Diagnose mislukt.'
+ Log $script:notice 'FOUT'
 }
 function Scan([switch]$Connect,[switch]$Auto) {
  if($script:busy){
@@ -178,7 +179,7 @@ function Receive-Scan {
    $script:last+=@($script:networkResult.Lines)
   }
   $script:failed=[bool]$problems.Count
-  foreach($issue in $problems){$script:last+="WAARSCHUWING: $issue";Log $issue}
+  foreach($issue in $problems){$script:last+="WAARSCHUWING: $issue";Log $issue 'WAARSCHUWING'}
   $script:notice=if($script:failed){($problems -join '   ·   ')+'. Probeer opnieuw.'}else{'Controle afgerond.'}
   if(!$script:failed -and $summary.NAS -eq 'Fout'){
    $script:notice='Controle afgerond. Controleer de melding bij Netwerkstations.'
@@ -186,8 +187,11 @@ function Receive-Scan {
   $folderState=Read-LocalStatus 'Mapcontrole-status.json'
   $updateState=Read-LocalStatus 'UpdateStatus.json'
   $script:dashboard=@(Get-DashboardRows $c $summary $folderState $updateState)
+  if($script:missedLogEntries){
+   Log 'Schrijfcontrole van het logboek.'
+   if($script:missedLogEntries){$script:dashboard+=New-StatusRow 'Log' 'Logboek' 'Sluit de loglezer en controleer de schrijfrechten' 1}
+  }
   $tray.Text=if($paused){"Onderhoud · $paused"}else{Get-HealthTip $summary}
-  $tray.Icon=Get-TrayIcon $script:dashboard $script:failed $paused
   $now=Get-Date
   if(!$paused){
    try{Save-ObservedChanges $script:dashboard $updateState $now}catch{Log 'Werkplekhistorie niet beschikbaar.'}
@@ -197,11 +201,13 @@ function Receive-Scan {
     $title=@('Hersteld','Waarschuwing','Kritiek')[$changes[0].Level]
     $icon=@('Info','Warning','Error')[$changes[0].Level]
     $message=$changes.Message -join [Environment]::NewLine
-    Log $message
+    $severity=if($changes[0].Level){'WAARSCHUWING'}else{'INFO'}
+    Log $message $severity
     if($message.Length -gt 230){$message=$message.Substring(0,225)+'…'}
     $tray.ShowBalloonTip(5000,('Werkplek Manager · '+$title),$message,[Windows.Forms.ToolTipIcon]$icon)
    }
   }
+  $tray.Icon=Get-TrayIcon $script:dashboard $script:failed $paused
   $script:lastCheck=$now
   $script:lastResult=$now
   $script:busy=$false
@@ -240,7 +246,7 @@ function StartMissing([switch]$Manual) {
     Start-WorkProgram $app.Path -Manual:$Manual
     if($app.Name -eq $c.CameraApp){$cameraStarted=$true}
     Log "Herstel: $($app.Name)"
-   }catch{Log "Herstel $($app.Name) mislukt: $_"}
+   }catch{Log "Herstel $($app.Name) mislukt. Controleer de startdiagnose." 'WAARSCHUWING'}
   }
  }
  if($Manual -or $cameraStarted){CheckDonation}
@@ -330,7 +336,7 @@ AddTrayItem 0xe7a7 'Vorige versie herstellen...' {RunUpdate 'Rollback'}
 [void]$menu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
 AddTrayItem 0xe7e8 'Werkplek Manager afsluiten' {$context.ExitThread()}
 if($Preview){& $Preview $menu;return}
-$menu.Add_Opening({try{LoadConfig;$missingItem.Enabled=[bool]@($c.Apps|Where-Object Enabled).Count;$restartItem.Enabled=[bool]$c.Apps.Count;$menu.Renderer.Company=$c.CompanyName;$paused=Get-Maintenance;$maintenanceItem.Text=if($paused){"Onderhoud $paused..."}else{'Onderhoudsmodus...'}}catch{Log "Menu: $_"}})
+$menu.Add_Opening({try{LoadConfig;$missingItem.Enabled=[bool]@($c.Apps|Where-Object Enabled).Count;$restartItem.Enabled=[bool]$c.Apps.Count;$menu.Renderer.Company=$c.CompanyName;$paused=Get-Maintenance;$maintenanceItem.Text=if($paused){"Onderhoud $paused..."}else{'Onderhoudsmodus...'}}catch{Log 'Menu niet bijgewerkt. Controleer de instellingen.' 'WAARSCHUWING'}})
 $tray.Add_DoubleClick({ShowStatus})
 $timer=New-Object Windows.Forms.Timer
 $timer.Interval=5000
@@ -414,13 +420,13 @@ $timer.Add_Tick({
  }
 })
 $tray.Visible=$true
-try{$v=Get-ManagerVersion -Technical;$tmp=Join-Path $base ('TrayReady-'+$PID+'.tmp');@{Version=$v;Pid=$PID;Time=(Get-Date).ToString('o')}|ConvertTo-Json|Set-Content $tmp -Encoding UTF8;$rp=Join-Path $base 'TrayReady.json';if(Test-Path $rp){[IO.File]::Replace($tmp,$rp,[System.Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($tmp,$rp)}}catch{Log "Heartbeat: $_"}
+try{$v=Get-ManagerVersion -Technical;$tmp=Join-Path $base ('TrayReady-'+$PID+'.tmp');@{Version=$v;Pid=$PID;Time=(Get-Date).ToString('o')}|ConvertTo-Json|Set-Content $tmp -Encoding UTF8;$rp=Join-Path $base 'TrayReady.json';if(Test-Path $rp){[IO.File]::Replace($tmp,$rp,[System.Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($tmp,$rp)}}catch{Log 'Startbevestiging mislukt. Controleer de lokale schrijfrechten.' 'FOUT'}
 Log 'NotifyIcon geregistreerd; controleer ook verborgen pictogrammen (^).'
 $timer.Start()
 Log 'Systeemvak message loop gestart.'
 [Windows.Forms.Application]::Run($context)
 Log 'Systeemvak normaal afgesloten.'
-}catch{Log ("FATAAL systeemvak: {0} | {1}" -f $_.Exception.Message,$_.ScriptStackTrace);throw}
+}catch{Log 'FATAAL systeemvak. Start TrayDiagnose.bat.' 'FOUT';throw}
 finally{
  if($script:scanTimer){$script:scanTimer.Stop();$script:scanTimer.Dispose()}
  if($script:localSlot){Close-Probe $script:localSlot}

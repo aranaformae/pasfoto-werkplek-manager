@@ -3,7 +3,8 @@ $ErrorActionPreference='Stop'
 $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
 New-Item -ItemType Directory -Path $base -Force | Out-Null
 $log=Join-Path $base 'Opstart.log'
-function Log($s){try {Add-Content -LiteralPath $log -Value ('[{0}] [{1}] {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'),$Mode,$s)}catch{} }
+. (Join-Path $PSScriptRoot 'Logboek.ps1')
+function Log($s,$severity='INFO'){Write-WorkLog $Mode $s $severity}
 $mutex=New-Object System.Threading.Mutex($false,'Local\PasfotoWerkplek-v31-startup')
 # A second Startup should exit, but an earlier Unlock must not suppress Startup.
 $startupGate=[Threading.Mutex]::new($false,'Local\PasfotoWerkplek-startup-instance')
@@ -24,7 +25,7 @@ try {
  if(!$owned){Log 'Time-out na 120 seconden. Start zo nodig App\Start.vbs.';exit 1}
 . (Join-Path $PSScriptRoot 'Beheer.ps1')
 try{$c=Read-WorkConfig (Join-Path $PSScriptRoot 'config.json')}catch{
- Log 'Configuratie ongeldig. Open Instellingen voor herstel.'
+ Log 'Configuratie ongeldig. Open Instellingen voor herstel.' 'FOUT'
  if($Mode -eq 'Startup'){Add-Type -AssemblyName PresentationFramework;[void][Windows.MessageBox]::Show('Configuratie ongeldig. Kies Instellingen via het systeemvak voor herstel.')}
  return
 }
@@ -155,7 +156,7 @@ function Invoke-DonationCheck {
   if($left.Count){$unresolved=$true}else{$script:dialogClosed=$true;$script:closedVerified=$true}}else{$unresolved=$true}
  }
  if($unresolved){return 'Unresolved'};return 'OK'
- }catch{Log "Donatiecontrole: $_";return 'Unresolved'}
+ }catch{Log 'Donatiecontrole mislukt. Controleer de melding handmatig.' 'WAARSCHUWING';return 'Unresolved'}
 }
 function Get-FrontProgram {
  [uint32]$frontId=0
@@ -275,7 +276,7 @@ $ui.Skip.Add_Click({$script:skip=$true})
 $w.Add_PreviewKeyDown({param($sender,$e) if($e.Key -eq 'Space'){$script:skip=$true;$e.Handled=$true}})
 $w.Add_Closing({param($sender,$e)$e.Cancel=$true;if($script:finished){$script:skip=$true}})
 function Pump { $frame=New-Object Windows.Threading.DispatcherFrame;$cb=[Windows.Threading.DispatcherOperationCallback]{param($f)$f.Continue=$false;return $null};[void]$w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Background,$cb,$frame);[Windows.Threading.Dispatcher]::PushFrame($frame) }
-function Say($i,$s,$color='#555555'){ $rows[$i].Text=$s;$rows[$i].Foreground=$color;$ui.Details.AppendText("$s`r`n");$ui.Details.ScrollToEnd();Log "$($labels[$i]): $s";Pump }
+function Say($i,$s,$color='#555555'){ $rows[$i].Text=$s;$rows[$i].Foreground=$color;$ui.Details.AppendText("$s`r`n");$ui.Details.ScrollToEnd();$level=if($color -in '#B45D00','#B91C1C'){'WAARSCHUWING'}else{'INFO'};Log "$($labels[$i]): $s" $level;Pump }
 function Warn($i,$s){$script:warn++;Say $i $s '#B45D00'}
 function Progress($n){$ui.Progress.Maximum=$labels.Count;$ui.Progress.Value=$n;$ui.Percent.Text=('{0:0}%' -f (100*$n/$labels.Count));Pump}
 function WaitFor([int]$seconds,[scriptblock]$test){$script:skip=$false;$sw=[Diagnostics.Stopwatch]::StartNew();do{Pump;if($script:skip){return 'Skipped'};if(& $test){return 'Ready'};$ui.Countdown.Text=('Maximaal {0} sec. wachten - SPATIE om over te slaan' -f [Math]::Max(0,[Math]::Ceiling($seconds-$sw.Elapsed.TotalSeconds)));Start-Sleep -Milliseconds 250}while($sw.Elapsed.TotalSeconds -lt $seconds);return 'Timeout'}
@@ -304,7 +305,7 @@ try{
  $critical=2 -in $disks.Level
  $bad=1 -in $disks.Level
  if($critical){$script:warn++;Say 0 ($msgs -join ' | ') '#B91C1C'}elseif($bad -or !$msgs.Count){Warn 0 ($msgs -join ' | ')}else{Say 0 ($msgs -join ' | ') '#21844A'}
-}catch{Warn 0 "Schijfcontrole mislukt: $_"};Progress 1
+}catch{Warn 0 'Schijfcontrole mislukt. Controleer de lokale opslag.'};Progress 1
 Say 1 'Windows voorbereiden';$r=WaitFor $c.InitialWait {$false};if((Get-Maintenance)){return};
 $networkChecks=@()
 if(@($c.NetworkShares).Count){
@@ -337,7 +338,7 @@ for($i=0;$i -lt $c.Apps.Count;$i++){
 if(Unlocked){$pr=Popup;if($pr -eq 'Unresolved'){Warn ($labels.Count-1) 'Donatiemelding niet veilig gesloten'}}
 foreach($a in $c.Apps){if(@(Get-WorkProcess $a.Path).Count -eq 0){$script:warn++;Log "Niet actief: $($a.Name)"}}
 Say ($labels.Count-1) 'Apparaten en opslag controleren…'
-try{$checks=@(Wait-StartupProbe Basic 25)+$networkChecks;foreach($check in $checks){Log $check;if($check -match '^WAARSCHUWING'){$script:warn++}}}catch{Log "Controle: $_"};Progress $labels.Count;$ui.Countdown.Text='';$script:finished=$true
+try{$checks=@(Wait-StartupProbe Basic 25)+$networkChecks;foreach($check in $checks){if($check -match '^WAARSCHUWING'){$script:warn++;Log $check 'WAARSCHUWING'}else{Log $check}}}catch{$script:warn++;Log 'Controle afgebroken. Vernieuw het dashboard.' 'WAARSCHUWING'};Progress $labels.Count;$ui.Countdown.Text='';$script:finished=$true
 if($script:warn){$ui.Headline.Text='Aandacht vereist';$ui.Status.Text='Controleer de meldingen. Details blijven beschikbaar via het systeemvak.';Say ($labels.Count-1) "$script:warn waarschuwing(en)" '#B45D00';$ui.Skip.Content='Sluiten en verdergaan';if(Unlocked){$null=WaitFor 30 {!(Unlocked) -or !$w.IsVisible}}}else{$ui.Headline.Text='Werkplek gereed';$ui.Status.Text='De opstartcontroles zijn afgerond.';Say ($labels.Count-1) 'Gereed' '#21844A';$null=WaitFor $c.CloseSeconds {$false}}
 $w.Topmost=$false
 if(Unlocked){
@@ -354,8 +355,8 @@ if(Unlocked){
 }elseif($c.FocusApp){Set-FocusResult 'Uitgesteld tot ontgrendeling'}
 if($w.IsVisible){$w.Hide()}
 $script:startupReport.Complete=$true
-if($c.TrayEnabled){try{$taskSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$service=New-Object -ComObject 'Schedule.Service';$service.Connect();$task=$service.GetFolder('\').GetTask("PasfotoWerkplek-Tray-$taskSid");$null=$task.Run($null);Log 'Onafhankelijke systeemvaktaak aangeroepen.'}catch{Log "Systeemvaktaak niet beschikbaar; directe start: $_";Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Tray')}};$w.Dispatcher.InvokeShutdown()
-}catch{Log "FATAAL: $_";if($Mode -eq 'Startup'){try{[void][System.Windows.MessageBox]::Show($_.Exception.Message,'Werkplek Manager')}catch{}}}finally{if($owned){if($script:startupReport){
+if($c.TrayEnabled){try{$taskSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$service=New-Object -ComObject 'Schedule.Service';$service.Connect();$task=$service.GetFolder('\').GetTask("PasfotoWerkplek-Tray-$taskSid");$null=$task.Run($null);Log 'Onafhankelijke systeemvaktaak aangeroepen.'}catch{Log 'Systeemvaktaak niet beschikbaar. Directe start geprobeerd.' 'WAARSCHUWING';Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Tray')}};$w.Dispatcher.InvokeShutdown()
+}catch{Log 'FATAAL: Taak afgebroken. Controleer de instellingen en probeer opnieuw.' 'FOUT';if($Mode -eq 'Startup'){try{[void][System.Windows.MessageBox]::Show($_.Exception.Message,'Werkplek Manager')}catch{Log 'Foutvenster niet beschikbaar. Controleer Opstart.log.' 'FOUT'}}}finally{if($owned){if($script:startupReport){
  Save-StartupReport
  if($Mode -eq 'Startup'){
   if($script:startupReport.Complete -and !$script:warn){Write-WorkEvent Startup Started 0}

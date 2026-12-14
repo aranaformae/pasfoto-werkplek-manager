@@ -1,5 +1,4 @@
 ﻿. (Join-Path $PSScriptRoot 'Configuratie.ps1')
-function RotateLogs {try {if((Test-Path $log) -and (Get-Item $log).Length -gt 2MB){Move-Item $log (Join-Path $base ('Opstart-'+(Get-Date -Format yyyyMMdd-HHmmss)+'.log')) -Force};Get-ChildItem $base -Filter 'Opstart-*.log' | Where-Object LastWriteTime -lt (Get-Date).AddDays(-$c.LogDays) | Remove-Item -Force}catch{}}
 function DependenciesReady($app){
  foreach($dep in @($app.Dependencies)){
   if(!$dep){continue}
@@ -73,7 +72,7 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary=@{},[switch]$WithoutNetw
   "${prefix}: $($row.Label) · $($row.Value)"
  }
  try{$os=Get-CimInstance Win32_OperatingSystem;$cpu=(Get-CimInstance Win32_Processor|Measure-Object LoadPercentage -Average).Average;$ram=100*(1-$os.FreePhysicalMemory/$os.TotalVisibleMemorySize);$Summary.Load=($cpu -ge 95 -or $ram -ge 90);$prefix=if($Summary.Load){'WAARSCHUWING'}else{'INFO'};'{0}: CPU {1:N0}% / RAM {2:N0}%' -f $prefix,$cpu,$ram}catch{'INFO: CPU/RAM onbekend'}
- try{foreach($disk in Get-PhysicalDisk -ErrorAction Stop){$prefix=if($disk.HealthStatus -ne 'Healthy'){$Summary.Disk='Fout';'WAARSCHUWING'}else{'INFO'};"${prefix}: SSD/schijf $($disk.FriendlyName) $($disk.HealthStatus)";try{$r=Get-StorageReliabilityCounter -PhysicalDisk $disk -ErrorAction Stop;if($null -ne $r.Temperature){"INFO: schijftemperatuur $($r.Temperature) C"}}catch{}}}catch{'INFO: SSD-gezondheid niet uitleesbaar'}
+ try{foreach($disk in Get-PhysicalDisk -ErrorAction Stop){$prefix=if($disk.HealthStatus -ne 'Healthy'){$Summary.Disk='Fout';'WAARSCHUWING'}else{'INFO'};"${prefix}: SSD/schijf $($disk.FriendlyName) $($disk.HealthStatus)";try{$r=Get-StorageReliabilityCounter -PhysicalDisk $disk -ErrorAction Stop;if($null -ne $r.Temperature){"INFO: schijftemperatuur $($r.Temperature) C"}}catch{Write-Verbose 'Schijftemperatuur niet beschikbaar.'}}}catch{'INFO: SSD-gezondheid niet uitleesbaar'}
  $pending=(Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') -or (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired');$Summary.Restart=[bool]$pending;if($pending){'WAARSCHUWING: Windows-herstart vereist'}else{'INFO: geen bekende update-herstart vereist'}
  try{$bl=Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop;"INFO: BitLocker $($bl.ProtectionStatus)";$Summary.Encryption=($bl.ProtectionStatus -ne 'On');if($Summary.Encryption){'WAARSCHUWING: BitLocker niet actief'}}catch{'INFO: BitLocker-status onbekend (mogelijk administrator nodig)'}
  try{$ar=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System';"INFO: ARSO beleid Disable=$($ar.DisableAutomaticRestartSignOn) Config=$($ar.AutomaticRestartSignOnConfig)"}catch{'INFO: ARSO beleid onbekend'}

@@ -2,10 +2,10 @@
 $ErrorActionPreference='Stop'
 $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
 $log=Join-Path $base 'Opstart.log'
-function HostLog([string]$Message){
- try{New-Item -ItemType Directory -Path $base -Force|Out-Null;Add-Content -LiteralPath $log -Value ('[{0}] [{1}Host] {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'),$Mode,$Message)}catch{Write-Warning $_.Exception.Message}
-}
+. (Join-Path $PSScriptRoot 'Logboek.ps1')
+function HostLog($message,$severity='INFO'){Write-WorkLog ($Mode+'Host') $message $severity}
 try{
+ [void][IO.Directory]::CreateDirectory($base)
  . (Join-Path $PSScriptRoot 'Configuratie.ps1')
  if($Mode -ne 'Cleanup'){HostLog "Start v$(Get-ManagerVersion -Technical); PID=$PID; sessie=$((Get-Process -Id $PID).SessionId)"}
  $target=if($Mode -eq 'Tray'){'Tray.ps1'}elseif($Mode -eq 'Updates'){'UpdateMenu.ps1'}elseif($Mode -in 'Folders','Cleanup'){'Mapcontrole.ps1'}else{'Instellingen.ps1'}
@@ -25,13 +25,16 @@ try{
  exit 0
 }catch{
  if($Mode -in 'Cleanup','Folders'){
-  HostLog 'Mapcontrole mislukt. Controleer de lokale mapregels.'
+  HostLog 'Mapcontrole mislukt. Controleer de instellingen en mapregels.' 'FOUT'
   if($Mode -eq 'Folders'){Add-Type -AssemblyName System.Windows.Forms;[void][Windows.Forms.MessageBox]::Show('Controleer de lokale mapregels.','Mapcontrole')}
   exit 1
  }
- $message='{0} | {1}' -f $_.Exception.Message,$_.ScriptStackTrace
- HostLog "FATAAL: $message"
+ $location=$_.InvocationInfo
+ $scriptFile=[IO.Path]::GetFileName([string]$location.ScriptName)
+ $message='Onderdeel kon niet starten. Controleer de instellingen of voer TrayDiagnose.bat uit.'
+ if($scriptFile -match '^[A-Za-z]+[.]ps1$'){$message+=" ($scriptFile, regel $($location.ScriptLineNumber))"}
+ HostLog "FATAAL: $message" 'FOUT'
  [Console]::Error.WriteLine($message)
- if($Mode -ne 'Tray'){try{Add-Type -AssemblyName System.Windows.Forms;[void][System.Windows.Forms.MessageBox]::Show($message,'Werkplek Manager - Instellingen')}catch{}}
+ if($Mode -ne 'Tray'){try{Add-Type -AssemblyName System.Windows.Forms;[void][System.Windows.Forms.MessageBox]::Show($message,'Werkplek Manager - Instellingen')}catch{HostLog 'Foutvenster niet beschikbaar. Controleer Opstart.log.' 'FOUT'}}
  exit 1
 }
