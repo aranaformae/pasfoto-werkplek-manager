@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.2.1-beta.3 (in ontwikkeling)
+
+- Kies onder Programma’s welk hoofdvenster na aanmelding of ontgrendeling vooraan moet staan. De keuze blijft bij verplaatsen en hernoemen behouden.
+- De manager controleert twee seconden of het hoofdvenster vooraan blijft en probeert het kort opnieuw. Bij focusverlies toont de diagnose waar mogelijk de andere programmanaam.
+
 ## 3.2.1-beta.2
 
 - Onder Algemeen kan Smart App Control alleen als informatie worden getoond. Andere waarschuwingen blijven meetellen.

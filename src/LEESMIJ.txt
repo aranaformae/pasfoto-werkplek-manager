@@ -1,4 +1,4 @@
-﻿WERKPLEK MANAGER v3.2.1-beta.2 - Windows 11 Pro
+﻿WERKPLEK MANAGER v3.2.1-beta.3 - Windows 11 Pro
 
 Nieuwe werkplekken beginnen zonder opstartprogramma's. Je kunt deze later
 toevoegen via Instellingen > Programma's > Programma toevoegen. De lijst
@@ -41,7 +41,12 @@ Met Omhoog en Omlaag bepaal je de volgorde. Startvoorwaarden zijn optioneel.
 Vink alleen aan welke eerdere programma's al moeten draaien. Ontbreekt een
 aangevinkt proces, dan slaat de manager dit programma over. Laat alles leeg
 als alleen de volgorde telt. De vinkjes regelen geen vensterfocus.
-CameraApp en FocusApp zijn namen in config.json; houd de oorspronkelijke namen aan of pas die velden handmatig aan. Herstartpogingen uitsluitend als proces ontbreekt, geen geforceerde beëindiging. Periodiek automatisch starten van ontbrekende processen staat standaard uit (ook na hervatten); inschakelen via AutoRecoverMissing. Een timerpauze kan wijzen op hervatten, maar is geen gegarandeerd Windows-resume-event. Handmatig herstarten vraagt bevestiging en probeert normale venstersluiting.
+Selecteer het gewenste programma, kies Op voorgrond na aanmelden en klik
+op Opslaan. Met Geen voorkeur maak je de keuze ongedaan. Controleer na
+aanmelding of ontgrendeling de Laatste opstartcontrole in het systeemvak.
+De manager bevestigt de keuze na twee seconden met hetzelfde hoofdvenster
+vooraan. Windows kan focus weigeren of een programma kan later vooraan komen.
+CameraApp verwijst naar de naam van het cameraprogramma in config.json. Herstartpogingen uitsluitend als proces ontbreekt, geen geforceerde beëindiging. Periodiek automatisch starten van ontbrekende processen staat standaard uit (ook na hervatten); inschakelen via AutoRecoverMissing. Een timerpauze kan wijzen op hervatten, maar is geen gegarandeerd Windows-resume-event. Handmatig herstarten vraagt bevestiging en probeert normale venstersluiting.
 Huisstijl: stel onder Huisstijl een bedrijfsnaam en het absolute pad van een eigen PNG/JPG in. De standaardheader is generiek. Bedrijfsgegevens blijven lokaal.
 Diagnostiek: systeemvak > Werkplekstatus of ZIP exporteren. ZIP bevat status en actueel log, geen foto’s; controleer voor extern delen op lokale namen en paden. CPU/RAM momentopname, SSD-status/temperatuur afhankelijk van hardware en rechten, printerstatus afhankelijk van driver. USB-detectie bewijst geen cameraverbinding in digiCamControl. Windows Update controleert bekende herstartflags, zoekt of installeert geen updates. BitLocker en ARSO tonen beschikbare status/beleid, geen bewijs van succesvolle automatische aanmelding. Logrotatie bij 2 MiB en oude geroteerde logs standaard 30 dagen.
 TESTVOLGORDE: normale start, twee gelijktijdige starts, instellingen opslaan, ontbrekend testprogramma, USB los/vast, NAS niet bereikbaar, printer offline, systeemvakmelding, ZIP export, slaap/hervat, ARSO herstart en koude start, eerste en tweede ontgrendeling. Controleer focus en donatiemelding.
@@ -64,7 +69,7 @@ stopt automatische mapopruiming. Kies Instellingen voor herstel.
 Overlappen actieve mapregels elkaar, dan worden beide overgeslagen.
 Pauzeer de dubbele regel en controleer de andere met Proefcontrole.
 
-v3.2.1-beta.2 - Software-updates
+v3.2.1-beta.3 - Software-updates
 =================================
 Updates via systeemvak > Software-updates.
 Geen automatische updates zonder lokaal vertrouwde UpdatePublicKey.xml in
@@ -73,7 +78,7 @@ Bestaande configuratie en ARSO blijven behouden. De updater wijzigt geen
 klantbestanden of programma's. Zie README.md in het broncodepakket.
 
 EERSTE INSTALLATIE EN UPGRADE VANAF 3.1.4
-Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.1-beta.2-installatie.zip -Algorithm SHA256
+Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.1-beta.3-installatie.zip -Algorithm SHA256
 Vergelijk met het apart ontvangen controlegetal. Controleer na uitpakken ook
 Get-FileHash .\UpdatePublicKey.xml -Algorithm SHA256
 Vertrouwde SHA256 van de publieke XML (vergelijk onafhankelijk met de beheerder)
@@ -186,7 +191,7 @@ andere geopende netwerkverbindingen. De manager verbreekt deze niet.
 Verbonden betekent dat het doel klopt en de stationsmap bereikbaar is.
 Controleer afzonderlijk de benodigde lees- en schrijfrechten met testdata.
 
-VAN 3.2.0 NAAR 3.2.1-BETA.2
+VAN 3.2.0 NAAR 3.2.1-BETA.3
 Sluit het logboek voor de overstap. Een groen rondje met een wit vinkje
 betekent dat de werkplekcontrole geen problemen meldt. Bij een waarschuwing
 of mislukte controle verschijnt het waarschuwingspictogram. Tijdens onderhoud
