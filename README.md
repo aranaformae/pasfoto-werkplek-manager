@@ -1,6 +1,6 @@
 # Werkplek Manager
 
-Werkplekbeheer voor Windows 11 Pro met Windows PowerShell 5.1. De stabiele versie is [3.2.0](https://github.com/aranaformae/pasfoto-werkplek-manager/releases/tag/v3.2.0). De gepubliceerde testversie is 3.2.1-beta.2. Op main wordt 3.2.1-beta.3 voorbereid.
+Werkplekbeheer voor Windows 11 Pro met Windows PowerShell 5.1. De stabiele versie is [3.2.0](https://github.com/aranaformae/pasfoto-werkplek-manager/releases/tag/v3.2.0). De testversie is 3.2.1-beta.4.
 
 ## Eerste gebruik
 
@@ -52,16 +52,24 @@ De drie taken voor Startup, Unlock en Tray starten Bootstrap.vbs. Die laat bij e
 
 Installeren.ps1 kopieert Bootstrap.vbs, UpdateHost.vbs en Updater.ps1 (als UpdateWorker.ps1) naar de bovenliggende map. Automatische updates vervangen uitsluitend App. Nieuwe workerlogica, andere taakdefinities, een ander vertrouwensanker of ander bootstrapgedrag vereisen handmatig onderhoud. Verhoog bootstrapProtocol bij incompatibele wijzigingen zodat bestaande workers het pakket weigeren. Een afwijkende sleutel vereist apart geautoriseerd sleutelbeheer.
 
+### Onderhoud van opstarten en systeemvak
+
+Planning.ps1 bepaalt de tijdstippen voor metingen, opruimen en updates. Tray.ps1 houdt de timers bij, controleert onderhoud en de opstarttaak en voert het plan uit. Een handmatig verzoek om stations te koppelen blijft onderscheiden van automatisch herstel. Opstartprogramma.ps1 beheert startvoorwaarden, pogingen, wachttijd en het resultaat per programma. Pasfoto.ps1 verzorgt de taakcoördinatie, de schermweergave en de bestaande venstercontrole.
+
+Logboek.ps1 schrijft lokaal tijdstip, ernst, onderdeel en melding. Bij een geblokkeerd bestand onthoudt het proces alleen het aantal gemiste regels. Een volgende succesvolle schrijfactie meldt dat aantal. Een proces dat verdwijnt tijdens een controle of een niet beschikbare temperatuursensor kan bij de volgende meting opnieuw worden gecontroleerd. Bij beschadigde instellingen is bevestigd herstel nodig. Na een onderbroken controle toont het systeemvak een waarschuwing tot de volgende geslaagde meting. Ruwe uitzonderingen en stacktraces worden niet in het gezamenlijke log overgenomen. Controleer diagnostiek voor delen op apparaatnamen, lokale labels en historische gegevens.
+
+PSScriptAnalyzer blijft fouten blokkeren. Beoordeel waarschuwingen per soort. Meervoudige functienamen voor lijsten en ShouldProcess-adviezen voor interne schermfuncties wegen anders dan fouten in bestandsbeheer. De installatieconsole gebruikt Write-Host voor gebruikersfeedback. Enkele parameters en configuratievariabelen worden via PowerShell-scriptblokken gebruikt. De externe worker heeft eigen foutafhandeling voor het wachten op de heartbeat, het overslaan van ongeldige versies en het melden van een mislukte statusopslag. Wijzigingen daaraan vereisen een afzonderlijke handmatige workerupgrade.
+
 ## Releaseprocedure
 
 1. Gebruik X.Y.Z-beta.N met oplopende numerieke N. X.Y.Z komt daarna. Werk src/version.json, tests/Published.ps1 met de vorige versie en de SHA256 van de update-ZIP, en de documentatie bij. Controleer alle staged bestanden op lokale data en pas tools/package-files.txt bewust aan bij nieuwe bestanden.
 2. Push main zonder force. Controleer [Actions](https://github.com/aranaformae/pasfoto-werkplek-manager/actions) op dezelfde commit en controleer tags en releases inclusief concepten. Push alleen een nieuwe overeenkomende v-tag op de tip van main. De releaseworkflow gebruikt dezelfde validate.yml als main en accepteert alleen nieuwe bèta's. Bestaande releases blijven staan.
 3. De build tekent de exacte bytes van manifest.json (inclusief BOM) met RSA PKCS#1 v1.5 en SHA256. Het manifest bindt repository, versie, bestandsnaam, grootte en SHA256 van de update-ZIP. manifest.sig is binair. De scripts hebben geen Authenticode-handtekening.
-4. Controleer de [gepubliceerde release](https://github.com/aranaformae/pasfoto-werkplek-manager/releases) en voer in de gecontroleerde clone van die versie op de Mac uit met Python 3, cryptography en gh. Gebruik een nieuwe lege doelmap. Het voorbeeld hieronder geldt voor de tag v3.2.1-beta.2 na publicatie. Gebruik de bijbehorende checkout om de bronbestanden te vergelijken.
+4. Controleer de [gepubliceerde release](https://github.com/aranaformae/pasfoto-werkplek-manager/releases) en voer in de gecontroleerde clone van die versie op de Mac uit met Python 3, cryptography en gh. Gebruik een nieuwe lege doelmap. Het voorbeeld hieronder geldt voor de tag v3.2.1-beta.4 na publicatie. Gebruik de bijbehorende checkout om de bronbestanden te vergelijken.
 
 ```sh
-gh release download v3.2.1-beta.2 --dir dist/321-beta2
-python3 -I tools/verify_release.py dist/321-beta2
+gh release download v3.2.1-beta.4 --dir dist/321-beta4
+python3 -I tools/verify_release.py dist/321-beta4
 ```
 
 De beheerder controleert ook de publieke XML tegen de onafhankelijke vingerafdruk. Het script vergelijkt de bestanden met src (afgezien van regeleinden), voegt alleen UpdatePublicKey.xml toe en vergelijkt alle oorspronkelijke bestanden byte voor byte. De aparte .sha256 hoort bij de installatie-ZIP. Deel deze waarde via een vertrouwd kanaal. Het manifest geldt voor de ongewijzigde update-ZIP.
@@ -241,7 +249,7 @@ Na een rollback staat de modus op manual. Kies voor normaal gebruik stable en id
 
 ## Testgrenzen
 
-Diagnostics.ps1 simuleert startblokkades en beveiligingsstatussen. Responsiveness.ps1 test de echte WPF-berichtverwerking en achtergrondprocessen met kunstmatig vertraagde meetgegevens. Monitoring.ps1 gebruikt fictieve PnP-apparaten, printerstatussen en afdruktaken om de detectie, historie, filters en bewaartermijn te testen. Validate.ps1 controleert PowerShell 5.1, WPF/XAML, NotifyIcon, migratie, versies, RSA en herstel. Folders.ps1 controleert proefweergave, filters, bewaartermijn, beveiligde bestanden en definitief verwijderen op tijdelijke bestanden. Integration.ps1 gebruikt een wegwerprunner met een tijdelijke testsleutel, een lokale downloadvervanger, echte taakregistratie, mapwissels, systeemvak en herstel. Published.ps1 installeert na publicatie de echte, via SHA256 gecontroleerde 3.2.1-beta.2. Het systeemvak start zelf de update via GitHub. Voor deze testversie gebruikt de proef het kanaal beta en draait hij pas na publicatie. De test controleert versie, back-up, instellingen, updategeschiedenis en nieuwe systeemvak-PID. Startup.ps1 test de taakvolgorde met drie tijdelijke programma’s en twee gelijknamige testmeldingen. De test vergelijkt het echte voorgrondvenster na opstarten en na de afzonderlijk aangeroepen ontgrendeltaak. Windows zelf wordt op de runner niet vergrendeld. Views.ps1 bedient de Windows-bestandskiezer met tijdelijke testbestanden en vraagt de lokale apparaatlijsten van de runner op. Voor het kiezen en opslaan van apparaten en de schermafbeeldingen gebruikt de test fictieve gegevens. Deze integratietests zijn uitsluitend voor GitHub-hosted Windows-runners.
+Diagnostics.ps1 simuleert startblokkades en beveiligingsstatussen. Responsiveness.ps1 test de echte WPF-berichtverwerking en achtergrondprocessen met kunstmatig vertraagde meetgegevens. Monitoring.ps1 gebruikt fictieve PnP-apparaten, printerstatussen en afdruktaken om de detectie, historie, filters en bewaartermijn te testen. Validate.ps1 controleert PowerShell 5.1, WPF/XAML, NotifyIcon, migratie, versies, RSA en herstel. Folders.ps1 controleert proefweergave, filters, bewaartermijn, beveiligde bestanden en definitief verwijderen op tijdelijke bestanden. Integration.ps1 gebruikt een wegwerprunner met een tijdelijke testsleutel, een lokale downloadvervanger, echte taakregistratie, mapwissels, systeemvak en herstel. Published.ps1 installeert na publicatie de echte, via SHA256 gecontroleerde 3.2.1-beta.3. Het systeemvak start zelf de update via GitHub. Voor deze testversie gebruikt de proef het kanaal beta en draait hij pas na publicatie. De test controleert versie, back-up, instellingen, updategeschiedenis en nieuwe systeemvak-PID. Startup.ps1 test de taakvolgorde met drie tijdelijke programma’s en twee gelijknamige testmeldingen. De test vergelijkt het echte voorgrondvenster na opstarten en na de afzonderlijk aangeroepen ontgrendeltaak. Windows zelf wordt op de runner niet vergrendeld. Views.ps1 bedient de Windows-bestandskiezer met tijdelijke testbestanden en vraagt de lokale apparaatlijsten van de runner op. Voor het kiezen en opslaan van apparaten en de schermafbeeldingen gebruikt de test fictieve gegevens. Deze integratietests zijn uitsluitend voor GitHub-hosted Windows-runners.
 
 ### Lokale publicatiehulp
 

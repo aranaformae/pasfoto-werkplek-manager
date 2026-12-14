@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.1-beta.4
+
+- De systeemvaktimer plant en voert taken apart uit. Opstartvoorwaarden, wachttijden, pogingen en rapportage zijn losgemaakt van het scherm. Een laat verschenen proces wordt vóór een nieuwe poging opnieuw gecontroleerd.
+- Opstarten, systeemvak en hosts gebruiken een gedeelde logindeling. Bij een schrijfblokkade blijft het systeemvak bereikbaar en meldt het proces na herstel hoeveel regels zijn gemist.
+- Extra tests voor intervallen, gemiste logregels, een afgebroken controle en herstel. Geen wijziging aan bootstrap, updateworker, ARSO of voorgrondkeuze.
+
 ## 3.2.1-beta.3 (in ontwikkeling)
 
 - Kies onder Programma’s welk hoofdvenster na aanmelding of ontgrendeling vooraan moet staan. De keuze blijft bij verplaatsen en hernoemen behouden.
