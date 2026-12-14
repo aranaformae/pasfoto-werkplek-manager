@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.2.0-beta.9 (in ontwikkeling)
+## 3.2.0-beta.9
 
 - Afzonderlijke status per ingestelde camera, USB-apparaat, printer en wachtrij. Herstel wordt zichtbaar bij een volgende geslaagde meting.
 - Meldingen voor papier, inkt of toner en mogelijke afdrukproblemen op basis van beschikbare Windows-gegevens.
