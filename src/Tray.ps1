@@ -108,6 +108,22 @@ function RestartApp {
  $b=$form.FindName('Restart')
  $b.Add_Click({if($list.SelectedIndex -lt 0){return};$a=$c.Apps[$list.SelectedIndex];if([Windows.Forms.MessageBox]::Show('Sla eerst alle klantfoto''s op. Programma afsluiten en opnieuw starten?','Bevestigen','YesNo','Warning') -ne 'Yes'){return};try{$procs=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($a.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId);foreach($p in $procs){[void]$p.CloseMainWindow()};foreach($p in $procs){if(!$p.WaitForExit(5000)){throw 'Programma nog open. Sluit het handmatig; er wordt niets geforceerd.'}};if(!(DependenciesReady $a)){throw 'Afhankelijkheid ontbreekt'};Start-Process -FilePath $a.Path -WorkingDirectory (Split-Path $a.Path);if($a.Name -eq $c.CameraApp){CheckDonation};$form.Close()}catch{Show-ManagerError $form $_.Exception.Message}});[void]$form.ShowDialog()}
 AddTrayItem 0xe9d9 'Werkplekdashboard / diagnose' {ShowStatus}
+AddTrayItem 0xe823 'Laatste opstartcontrole...' {
+ $report=Read-LocalStatus 'Opstartstatus.json'
+ $lines=@('Nog geen opstartcontrole beschikbaar.')
+ if($report){
+  $lines=@("Opgestart op $($report.Time)")
+  if(!$report.Complete){$lines+='WAARSCHUWING  Opstartprocedure nog niet afgerond.'}
+  foreach($program in $report.Programs){
+   $prefix=if($program.Running){'OK'}else{'WAARSCHUWING'}
+   $attemptText=if($program.Attempts){"Startpogingen: $($program.Attempts)"}else{'Geen startopdracht'}
+   $lines+="$prefix  $($program.Name) · $($program.Result) · $($program.Seconds) s · $attemptText"
+  }
+  $lines+="Donatiemelding · $($report.Donation)"
+  $lines+="$($report.Target) · $($report.Focus)"
+ }
+ Show-ManagerReport $c 'Laatste opstartcontrole' $lines
+}
 AddTrayItem 0xe90f 'Onderhoudsmodus...' {Show-Maintenance}
 $maintenanceItem=$menu.Items[$menu.Items.Count-1]
 AddTrayItem 0xe768 'Ontbrekende programma''s starten' {StartMissing -Manual;Scan}

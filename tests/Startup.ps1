@@ -77,6 +77,12 @@ try{
   if(@(Get-Process -Name "PWMTrial$i").Count -ne 1){throw "Missing or duplicate app $i"}
  }
  if(Select-String -Path "$base\Opstart.log" -Pattern 'FATAAL|Startprobleem|Time-out na'){throw 'Startup error'}
+ $diagnosis=Get-Content "$base\Opstartstatus.json" -Raw|ConvertFrom-Json
+ if(!$diagnosis.Complete -or $diagnosis.Programs.Count -ne 3 -or $diagnosis.Donation -ne 'Uitgeschakeld' -or !$diagnosis.Focus){throw 'Incomplete startup report'}
+ foreach($program in $diagnosis.Programs){
+  if(!$program.Running -or $program.Attempts -ne 1 -or $null -eq $program.Seconds){throw 'Invalid startup measurements'}
+ }
+ Write-Host 'Startup status, process checks and timing OK'
  Write-Host 'Unlock first, concurrent Startup and duplicate Startup: three live test windows OK'
  $c.TrayEnabled=$true
  $c.DonationEnabled=$true
@@ -92,6 +98,12 @@ try{
   Write-Host 'Tray hover checked against three running test programs'
  }
  Wait-Log '[Donation] Sluitopdracht donatiemelding uitgevoerd.'
+ $until=(Get-Date).AddSeconds(12)
+ do{
+  Start-Sleep -Milliseconds 300
+  $donation=(Get-Content "$base\Opstartstatus.json" -Raw|ConvertFrom-Json).Donation
+ }while($donation -ne 'Sluiting bevestigd' -and (Get-Date) -lt $until)
+ if($donation -ne 'Sluiting bevestigd'){throw 'Donation closure not verified'}
  $idsAfter=@(Get-Process PWMTrial1,PWMTrial2,PWMTrial3|Sort-Object Id|ForEach-Object Id)
  if(($idsBefore -join ',') -ne ($idsAfter -join ',')){throw 'Tray recovery changed a running process'}
  if(!(Test-Path "$base\PWMTrial1.exe.closed") -or (Test-Path "$base\PWMTrial3.exe.closed")){throw 'Wrong donation dialog handling'}

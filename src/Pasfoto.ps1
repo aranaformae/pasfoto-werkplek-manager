@@ -55,7 +55,42 @@ function Unlocked {
  try{$b=New-Object Text.StringBuilder 256; $n=0; if([Desk]::GetUserObjectInformation($h,2,$b,512,[ref]$n)){return ($b.ToString() -eq 'Default')};return $false}finally{[void][Desk]::CloseDesktop($h)}
 }
 function Proc($path){if(!$path){return};Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($path)) -ErrorAction SilentlyContinue | Where-Object {$_.SessionId -eq $sid}}
+$statusPath=Join-Path $base 'Opstartstatus.json'
+$script:startupReport=$null
+if($Mode -eq 'Startup'){
+ $script:startupReport=[pscustomobject]@{
+  Token=$token;Time=(Get-Date).ToString('dd-MM-yyyy HH:mm:ss');Complete=$false
+  Programs=@();Donation='Niet gecontroleerd';Focus='Niet bevestigd';Target=$c.FocusApp
+ }
+}elseif(Test-Path -LiteralPath $statusPath){
+ try{
+  $oldReport=Get-Content -LiteralPath $statusPath -Raw|ConvertFrom-Json
+  if($oldReport.Token -eq $token){$script:startupReport=$oldReport}
+ }catch{Log 'Vorige opstartstatus onleesbaar.'}
+}
+function Save-StartupReport {
+ if(!$script:startupReport){return}
+ try{
+  $tmp=$statusPath+'.'+$PID+'.tmp'
+  $script:startupReport|ConvertTo-Json -Depth 6|Set-Content -LiteralPath $tmp -Encoding UTF8
+  if([IO.File]::Exists($statusPath)){[IO.File]::Replace($tmp,$statusPath,[System.Management.Automation.Language.NullString]::Value)}
+  else{[IO.File]::Move($tmp,$statusPath)}
+ }catch{Log 'Opstartstatus kon niet worden opgeslagen.'}
+}
+if($Mode -eq 'Startup'){Save-StartupReport}
 function Popup {
+ $outcome=Invoke-DonationCheck
+ if($script:startupReport){
+  $script:startupReport.Donation=if(!$c.DonationEnabled){'Uitgeschakeld'}
+   elseif($outcome -eq 'Deferred'){'Uitgesteld tot ontgrendeling'}
+   elseif($outcome -ne 'OK'){'Niet bevestigd'}
+   elseif($script:closedVerified){'Sluiting bevestigd'}
+   elseif($script:startupReport.Donation -eq 'Sluiting bevestigd'){'Sluiting bevestigd'}
+   else{'Geen melding aangetroffen'}
+ }
+ return $outcome
+}
+function Invoke-DonationCheck {
  if((Get-Maintenance)){return 'Paused'}
  $script:dialogClosed=$false
  if(-not $c.DonationEnabled){return 'OK'}
@@ -69,7 +104,11 @@ function Popup {
  if($w.Current.ProcessId -notin $ids){continue}
  $names=@($w.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)|ForEach-Object {$_.Current.Name}) -join ' '
  $pat=$null
- if($names -match 'Open\s+Source' -and $names -match 'donat(e|ion)|PayPal' -and $w.TryGetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern,[ref]$pat)){$pat.Close();$script:dialogClosed=$true;Log 'Sluitopdracht donatiemelding uitgevoerd.'}else{$unresolved=$true}
+ if($names -match 'Open\s+Source' -and $names -match 'donat(e|ion)|PayPal' -and $w.TryGetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern,[ref]$pat)){$pat.Close()
+  Log 'Sluitopdracht donatiemelding uitgevoerd.'
+  Start-Sleep -Milliseconds 200
+  $left=@($root.FindAll([System.Windows.Automation.TreeScope]::Children,$condition)|Where-Object {$_.Current.ProcessId -in $ids})
+  if($left.Count){$unresolved=$true}else{$script:dialogClosed=$true;$script:closedVerified=$true}}else{$unresolved=$true}
  }
  if($unresolved){return 'Unresolved'};return 'OK'
  }catch{Log "Donatiecontrole: $_";return 'Unresolved'}
@@ -81,7 +120,9 @@ function FocusPhotos {
  try{$a.Refresh();$h=$a.MainWindowHandle;if($h -eq [IntPtr]::Zero){continue};if([Desk]::IsIconic($h)){[void][Desk]::ShowWindowAsync($h,9)};[void][Desk]::SetForegroundWindow($h);Start-Sleep -Milliseconds 200
  [uint32]$id=0;[void][Desk]::GetWindowThreadProcessId([Desk]::GetForegroundWindow(),[ref]$id)
  if($id -ne $a.Id){$sh=New-Object -ComObject WScript.Shell;[void]$sh.AppActivate($a.Id);Start-Sleep -Milliseconds 200;[void][Desk]::GetWindowThreadProcessId([Desk]::GetForegroundWindow(),[ref]$id)}
- if($id -eq $a.Id){Set-Content -LiteralPath $marker -Value $token;Log ("$($c.FocusApp) op voorgrond.");return $true}}catch{Log "Focus: $_"}
+ if($id -eq $a.Id){
+  if($script:startupReport){$script:startupReport.Focus='Voorgrond bevestigd';$script:startupReport.Target=$c.FocusApp}
+  Set-Content -LiteralPath $marker -Value $token;Log ("$($c.FocusApp) op voorgrond.");return $true}}catch{Log "Focus: $_"}
  };return $false
 }
 if($Mode -eq 'Donation'){
@@ -139,7 +180,10 @@ try{
 Say 1 'Windows voorbereiden';$r=WaitFor $c.InitialWait {$false};if((Get-Maintenance)){return};try{ReconnectShares}catch{Log 'NAS-herverbinding niet gelukt'};Say 1 $(if($r -eq 'Skipped'){'Overgeslagen'}else{'Gereed'}) '#21844A';Progress 2
 for($i=0;$i -lt $c.Apps.Count;$i++){
  $app=$c.Apps[$i];$row=$i+2
- try{if(!(DependenciesReady $app)){throw 'Afhankelijkheid niet beschikbaar; controleer instellingen'};if(@(Proc $app.Path).Count -eq 0){if(!(Test-Path -LiteralPath $app.Path -PathType Leaf)){throw 'Programmabestand ontbreekt'};if((Get-Maintenance)){return};Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path -Parent $app.Path);Say $row 'Programma wordt gestart'}else{Say $row 'Al actief; niet opnieuw gestart'}
+ $watch=[Diagnostics.Stopwatch]::StartNew()
+ $attempts=0
+ $r='Failed'
+ try{if(!(DependenciesReady $app)){throw 'Afhankelijkheid niet beschikbaar; controleer instellingen'};if(@(Proc $app.Path).Count -eq 0){if(!(Test-Path -LiteralPath $app.Path -PathType Leaf)){throw 'Programmabestand ontbreekt'};if((Get-Maintenance)){return};$attempts++;Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path -Parent $app.Path);Say $row 'Programma wordt gestart'}else{Say $row 'Al actief; niet opnieuw gestart'}
  $script:stable=$null;$script:popupResult='Deferred'
  $r=WaitFor $c.MaxAppWait {
  if($app.Name -eq $c.CameraApp){$script:popupResult=Popup}
@@ -147,13 +191,19 @@ for($i=0;$i -lt $c.Apps.Count;$i++){
  if($app.Name -eq $c.CameraApp -and $script:popupResult -eq 'Unresolved'){$ready=$false}
  if($ready){if($null -eq $script:stable){$script:stable=Get-Date};return (((Get-Date)-$script:stable).TotalSeconds -ge $c.MinStable)};$script:stable=$null;return $false
  }
- if($r -eq 'Timeout' -and @(Proc $app.Path).Count -eq 0){for($retry=0;$retry -lt $c.RetryCount;$retry++){Say $row ('Nieuwe startpoging '+($retry+1));if((Get-Maintenance)){return};Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path -Parent $app.Path);$r=WaitFor $c.MaxAppWait {@(Proc $app.Path).Count -gt 0};if($r -ne 'Timeout'){break}};if($r -eq 'Ready'){$r='ProcessOnly'}}
+ if($r -eq 'Timeout' -and @(Proc $app.Path).Count -eq 0){for($retry=0;$retry -lt $c.RetryCount;$retry++){Say $row ('Nieuwe startpoging '+($retry+1));if((Get-Maintenance)){return};$attempts++;Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path -Parent $app.Path);$r=WaitFor $c.MaxAppWait {@(Proc $app.Path).Count -gt 0};if($r -ne 'Timeout'){break}};if($r -eq 'Ready'){$r='ProcessOnly'}}
  if($r -eq 'ProcessOnly'){Warn $row 'Proces na herstart actief; venster nog niet bevestigd'}elseif($r -eq 'Ready'){if(Unlocked){Say $row 'Reagerend venster gedetecteerd' '#21844A'}else{Say $row 'Proces actief; venstercontrole bij ontgrendeling beperkt' '#555555'}}elseif($r -eq 'Skipped'){Warn $row 'Wachttijd overgeslagen; gereedheid niet bevestigd'}else{Warn $row 'Gereedheid niet tijdig bevestigd'}
- }catch{Warn $row "Startprobleem: $_"};Progress ($row+1)
+ }catch{$r='Failed';Warn $row "Startprobleem: $_"}
+ $watch.Stop()
+ $observed=@(Proc $app.Path).Count -gt 0
+ $outcome=if(!$observed){'Niet actief'}elseif($r -eq 'Ready' -and (Unlocked)){'Venster reageert'}elseif($r -eq 'Skipped'){'Controle overgeslagen'}else{'Proces actief, venster niet bevestigd'}
+ $script:startupReport.Programs+=[pscustomobject]@{Name=$app.Name;Attempts=$attempts;Seconds=[Math]::Round($watch.Elapsed.TotalSeconds,1);Result=$outcome;Running=$observed}
+ Save-StartupReport
+ Progress ($row+1)
 }
 if(Unlocked){$pr=Popup;if($pr -eq 'Unresolved'){Warn ($labels.Count-1) 'Donatiemelding niet veilig gesloten'}}
 foreach($a in $c.Apps){if(@(Proc $a.Path).Count -eq 0){$script:warn++;Log "Niet actief: $($a.Name)"}}
 try{$checks=@(CheckHealth -Basic);foreach($check in $checks){Log $check;if($check -match '^WAARSCHUWING'){$script:warn++}}}catch{Log "Controle: $_"};Progress $labels.Count;$ui.Countdown.Text='';$script:finished=$true
 if($script:warn){$ui.Headline.Text='Aandacht vereist';$ui.Status.Text='Controleer de meldingen. Details blijven beschikbaar via het systeemvak.';Say ($labels.Count-1) "$script:warn waarschuwing(en)" '#B45D00';$ui.Skip.Content='Sluiten en verdergaan';if(Unlocked){$null=WaitFor 30 {!(Unlocked) -or !$w.IsVisible}}}else{$ui.Headline.Text='Werkplek gereed';$ui.Status.Text='De opstartcontroles zijn afgerond.';Say ($labels.Count-1) 'Gereed' '#21844A';$null=WaitFor $c.CloseSeconds {$false}}
-$w.Topmost=$false;$w.Hide();if(Unlocked){if((Popup) -eq 'OK' -and !(DoneFocus)){if(!(FocusPhotos)){Log 'Voorgrond niet bevestigd; opnieuw bij ontgrendeling.'}}};if($c.TrayEnabled){try{$taskSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$service=New-Object -ComObject 'Schedule.Service';$service.Connect();$task=$service.GetFolder('\').GetTask("PasfotoWerkplek-Tray-$taskSid");$null=$task.Run($null);Log 'Onafhankelijke systeemvaktaak aangeroepen.'}catch{Log "Systeemvaktaak niet beschikbaar; directe start: $_";Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Tray')}};$w.Dispatcher.InvokeShutdown()
-}catch{Log "FATAAL: $_";if($Mode -eq 'Startup'){try{[void][System.Windows.MessageBox]::Show($_.Exception.Message,'Pasfoto Werkplek')}catch{}}}finally{if($owned){$mutex.ReleaseMutex()};$mutex.Dispose();if($ownsGate){$startupGate.ReleaseMutex()};$startupGate.Dispose()}
+$w.Topmost=$false;$w.Hide();if(Unlocked){if((Popup) -eq 'OK' -and !(DoneFocus)){if(!(FocusPhotos)){Log 'Voorgrond niet bevestigd; opnieuw bij ontgrendeling.'}}};$script:startupReport.Complete=$true;if($c.TrayEnabled){try{$taskSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$service=New-Object -ComObject 'Schedule.Service';$service.Connect();$task=$service.GetFolder('\').GetTask("PasfotoWerkplek-Tray-$taskSid");$null=$task.Run($null);Log 'Onafhankelijke systeemvaktaak aangeroepen.'}catch{Log "Systeemvaktaak niet beschikbaar; directe start: $_";Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Tray')}};$w.Dispatcher.InvokeShutdown()
+}catch{Log "FATAAL: $_";if($Mode -eq 'Startup'){try{[void][System.Windows.MessageBox]::Show($_.Exception.Message,'Pasfoto Werkplek')}catch{}}}finally{if($owned){if($script:startupReport){Save-StartupReport};$mutex.ReleaseMutex()};$mutex.Dispose();if($ownsGate){$startupGate.ReleaseMutex()};$startupGate.Dispose()}

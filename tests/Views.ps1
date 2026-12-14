@@ -188,7 +188,7 @@ Show-ManagerReport $fixture 'Werkplekstatus' @('OK  digiCamControl','OK  ID Phot
 }
 & "$app\Tray.ps1" -Preview {
  param($popup)
- if($popup.Items.Count -ne 20){throw 'Missing menu actions'}
+ if($popup.Items.Count -ne 21){throw 'Missing menu actions'}
  $health=@{Programs=@{};USB='OK';Print='Fout';NAS='OK';Disk='OK';Space=@('C:\ 184 GB vrij')}
  foreach($program in $fixture.Apps){$health.Programs[$program.Name]='Actief'}
  $rows=@(Get-DashboardRows $fixture $health @{Active=1;Removed=12;Time='10:00'} @{Status='Current';Version='3.2.0-beta.7'})
