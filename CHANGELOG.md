@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.1-beta.7
+
+- De manager stelt de voorgrondactie uit zolang het vergrendelscherm vooraan staat.
+- Na een geweigerd activeringsverzoek kan de manager ook vanuit Windows Verkenner naar het voorkeursprogramma wisselen. Hij controleert het pad van Verkenner en de Windows-sessie. Opstart.log vermeldt vanuit welk programma de wisseling is geprobeerd.
+- De Windows-test simuleert de overgang van LockApp naar Explorer en controleert het resultaat met een echt dialoogvenster. ARSO en de wachttijden blijven ongewijzigd.
+
 ## 3.2.1-beta.6
 
 - Onder Algemeen kun je automatisch starten bij aanmelden en ontgrendelen uitzetten. De drie Windows-taken behouden hun status bij herinstallatie. Handmatig starten blijft mogelijk.

@@ -1,4 +1,4 @@
-﻿WERKPLEK MANAGER v3.2.1-beta.6 - Windows 11 Pro
+﻿WERKPLEK MANAGER v3.2.1-beta.7 - Windows 11 Pro
 
 Nieuwe werkplekken beginnen zonder opstartprogramma's. Je kunt deze later
 toevoegen via Instellingen > Programma's > Programma toevoegen. De lijst
@@ -49,8 +49,11 @@ herstart opnieuw te proberen. Het programma moet al draaien. Een actieve
 dialoog bij een geblokkeerd hoofdvenster krijgt voorrang en blijft open.
 Opstart.log vermeldt onder Focus de keuze en de uitkomst zonder venstertitels.
 Bij opstarten moet hetzelfde venster twee seconden vooraan blijven,
-bij ontgrendelen vier seconden. Staat na de wachttijd een ander ingeschakeld
-programma uit de lijst vooraan, dan volgt één extra poging bij ontgrendeling.
+bij ontgrendelen vier seconden. De manager wacht bij het vergrendelscherm.
+Na ontgrendeling kan de manager ook vanuit Windows Verkenner wisselen
+na controle van het programmapad en de Windows-sessie. Staat Verkenner
+of een ander ingeschakeld programma uit de lijst na de wachttijd vooraan,
+dan volgt één extra poging bij ontgrendeling.
 Na bevestiging blijft je eigen vensterkeuze bij volgende ontgrendelingen behouden. Windows kan focus weigeren of een programma kan later vooraan komen.
 CameraApp verwijst naar de naam van het cameraprogramma in config.json. Herstartpogingen uitsluitend als proces ontbreekt, geen geforceerde beëindiging. Periodiek automatisch starten van ontbrekende processen staat standaard uit (ook na hervatten); inschakelen via AutoRecoverMissing. Een timerpauze kan wijzen op hervatten, maar is geen gegarandeerd Windows-resume-event. Handmatig herstarten vraagt bevestiging en probeert normale venstersluiting.
 Huisstijl: stel onder Huisstijl een bedrijfsnaam en het absolute pad van een eigen PNG/JPG in. De standaardheader is generiek. Bedrijfsgegevens blijven lokaal.
@@ -94,7 +97,7 @@ stopt automatische mapopruiming. Kies Instellingen voor herstel.
 Overlappen actieve mapregels elkaar, dan worden beide overgeslagen.
 Pauzeer de dubbele regel en controleer de andere met Proefcontrole.
 
-v3.2.1-beta.6 - Software-updates
+v3.2.1-beta.7 - Software-updates
 =================================
 Updates via systeemvak > Software-updates.
 Geen automatische updates zonder lokaal vertrouwde UpdatePublicKey.xml in
@@ -103,7 +106,7 @@ Bestaande configuratie en ARSO blijven behouden. De updater wijzigt geen
 klantbestanden of programma's. Zie README.md in het broncodepakket.
 
 EERSTE INSTALLATIE EN UPGRADE VANAF 3.1.4
-Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.1-beta.6-installatie.zip -Algorithm SHA256
+Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.1-beta.7-installatie.zip -Algorithm SHA256
 Vergelijk met het apart ontvangen controlegetal. Controleer na uitpakken ook
 Get-FileHash .\UpdatePublicKey.xml -Algorithm SHA256
 Vertrouwde SHA256 van de publieke XML (vergelijk onafhankelijk met de beheerder)
@@ -216,7 +219,7 @@ andere geopende netwerkverbindingen. De manager verbreekt deze niet.
 Verbonden betekent dat het doel klopt en de stationsmap bereikbaar is.
 Controleer afzonderlijk de benodigde lees- en schrijfrechten met testdata.
 
-VAN 3.2.0 NAAR 3.2.1-BETA.6
+VAN 3.2.0 NAAR 3.2.1-BETA.7
 Sluit het logboek voor de overstap. Een groen rondje met een wit vinkje
 betekent dat de werkplekcontrole geen problemen meldt. Bij een waarschuwing
 of mislukte controle verschijnt het waarschuwingspictogram. Tijdens onderhoud
