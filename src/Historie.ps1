@@ -78,7 +78,7 @@ function Save-ObservedChanges($rows,$update,[datetime]$now){
   if(!$group){
    if($row.Key -like 'App/*'){$index++;$group='App';$number=$index}
    elseif($row.Key -in 'NAS','Disk'){$group=$row.Key}
-   elseif($row.Key -in 'Load','Restart','Encryption'){$group='System';$number=1+@('Load','Restart','Encryption').IndexOf($row.Key)}
+   elseif($row.Key -in 'Load','Restart','Encryption','Defender','SmartAppControl'){$group='System';$number=1+@('Load','Restart','Encryption','Defender','SmartAppControl').IndexOf($row.Key)}
    else{continue}
   }
   $lookup[$row.Key]=@{Group=$group;Number=$number;Code=$row.Code}

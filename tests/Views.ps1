@@ -32,6 +32,7 @@ function Press-Button($dialog,$name){
  $dialog.FindName($name).RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
 }
 & "$PSScriptRoot\Responsiveness.ps1"
+& "$PSScriptRoot\Diagnostics.ps1"
 Copy-Item "$app\defaults.json" "$app\config.json" -Force
 & "$app\Instellingen.ps1" -Preview {
  param($editor)

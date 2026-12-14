@@ -72,11 +72,21 @@ public static class PwmDrive {
 function Get-DriveMessage([int]$code){
  switch($code){
   0 {'Verbonden'}
-  2250 {'Niet gekoppeld'}
+  2250 {'Niet gekoppeld. Kies Stations koppelen'}
+  53 {'Netwerkpad niet gevonden. Controleer de servernaam en verbinding'}
+  67 {'Gedeelde map niet gevonden. Controleer de mapnaam'}
+  64 {'Netwerkverbinding verbroken'}
+  1201 {'Verbinding met het opgeslagen station niet beschikbaar'}
+  1222 {'Geen netwerkverbinding beschikbaar'}
+  1231 {'Netwerk niet bereikbaar'}
+  1232 {'Server niet bereikbaar'}
+  1909 {'Account vergrendeld. Neem contact op met de beheerder'}
+  1330 {'Netwerkwachtwoord verlopen'}
+  1331 {'Netwerkaccount uitgeschakeld'}
   {$_ -in 85,1202} {'Stationsletter bezet of ander doel'}
   1219 {'Ander account actief voor deze server'}
   5 {'Geen toegang. Controleer rechten en referenties'}
-  {$_ -in 86,1326,1330,1331,1909} {'Controleer Windows-referenties en account'}
+  {$_ -in 86,1326} {'Controleer Windows-referenties en account'}
   1460 {'Tijdslimiet bereikt'}
   default {"Niet bereikbaar (Windows $code)"}
  }
@@ -108,6 +118,7 @@ function Get-ShareHealth($Summary,[switch]$Repair,[switch]$Manual,[int]$Budget=7
    $message=Get-DriveMessage $code
   }
   $Summary.Stations+="$letter $message"
+  if($code -gt 0){"INFO: Station $letter · Windows-fout $code"}
   if($code -eq 0){
    if($Summary.NAS -eq 'Uit'){$Summary.NAS='OK'}
    "OK: NAS $letter $message"

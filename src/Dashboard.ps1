@@ -52,6 +52,7 @@ function Get-DashboardRows($settings,$health,$folder,$update){
   default {'Nog niet gecontroleerd'}
  }
  New-StatusRow 'Updates' 'Software-updates' $value $level
+ foreach($security in $health.Protection){$security}
  foreach($key in 'Load','Restart','Encryption'){
   $label=@{Load='CPU of geheugen';Restart='Windows';Encryption='BitLocker'}[$key]
   $issue=@{Load='Hoge belasting';Restart='Herstart vereist';Encryption='Niet actief'}[$key]

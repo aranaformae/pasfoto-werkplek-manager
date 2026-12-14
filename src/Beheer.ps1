@@ -47,6 +47,11 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary=@{},[switch]$WithoutNetw
  }
  if(!$WithoutNetwork){Get-ShareHealth $Summary}
  if($Basic){return}
+ $Summary.Protection=@(Get-ProtectionRows)
+ foreach($row in $Summary.Protection){
+  $prefix=if($row.Level -gt 0){'WAARSCHUWING'}else{'INFO'}
+  "${prefix}: $($row.Label) · $($row.Value)"
+ }
  try{$os=Get-CimInstance Win32_OperatingSystem;$cpu=(Get-CimInstance Win32_Processor|Measure-Object LoadPercentage -Average).Average;$ram=100*(1-$os.FreePhysicalMemory/$os.TotalVisibleMemorySize);$Summary.Load=($cpu -ge 95 -or $ram -ge 90);$prefix=if($Summary.Load){'WAARSCHUWING'}else{'INFO'};'{0}: CPU {1:N0}% / RAM {2:N0}%' -f $prefix,$cpu,$ram}catch{'INFO: CPU/RAM onbekend'}
  try{foreach($disk in Get-PhysicalDisk -ErrorAction Stop){$prefix=if($disk.HealthStatus -ne 'Healthy'){$Summary.Disk='Fout';'WAARSCHUWING'}else{'INFO'};"${prefix}: SSD/schijf $($disk.FriendlyName) $($disk.HealthStatus)";try{$r=Get-StorageReliabilityCounter -PhysicalDisk $disk -ErrorAction Stop;if($null -ne $r.Temperature){"INFO: schijftemperatuur $($r.Temperature) C"}}catch{}}}catch{'INFO: SSD-gezondheid niet uitleesbaar'}
  $pending=(Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') -or (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired');$Summary.Restart=[bool]$pending;if($pending){'WAARSCHUWING: Windows-herstart vereist'}else{'INFO: geen bekende update-herstart vereist'}
@@ -61,7 +66,7 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary=@{},[switch]$WithoutNetw
   $state='Actief'
   if(!$procs.Count){
    $reason=Read-LaunchCode $app.Path
-   $state=if(!$file){Get-LaunchText Missing}elseif($reason){Get-LaunchText $reason}elseif(!(DependenciesReady $app)){'Wacht op een ander programma'}else{'Niet actief'}
+   $state=if(!$file){Get-LaunchText Missing}elseif($reason -and $reason -ne 'Missing'){Get-LaunchText $reason}elseif(!(DependenciesReady $app)){'Wacht op een ander programma'}else{'Niet actief'}
   }else{
    if(Read-LaunchCode $app.Path){Set-LaunchCode $app.Path $null}
    if($procs|Where-Object {$_.MainWindowHandle -ne 0 -and !$_.Responding}){$state='Reageert niet'}

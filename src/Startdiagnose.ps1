@@ -52,3 +52,30 @@ function Start-WorkProgram($path,[switch]$Manual){
  }
  Set-LaunchCode $path $null
 }
+
+# Only read local status. No policy changes, file submissions or Defender settings.
+function Get-ProtectionRows {
+ try{$status=Get-MpComputerStatus -ErrorAction Stop -WarningAction SilentlyContinue}
+ catch{$status=$null}
+ $level=-1
+ $text='Status niet beschikbaar'
+ if($status.AMRunningMode -match 'Passive'){
+  $text='Passieve modus'
+ }elseif($status.AntivirusEnabled -eq $false){
+  $level=1;$text='Antivirus uitgeschakeld'
+ }elseif($status.RealTimeProtectionEnabled -eq $false){
+  $level=1;$text='Realtimebeveiliging uitgeschakeld'
+ }elseif($status.AntivirusEnabled -and $status.RealTimeProtectionEnabled){
+  $level=0;$text='Realtimebeveiliging actief'
+ }
+ [pscustomobject]@{Key='Defender';Label='Microsoft Defender';Value=$text;Level=$level}
+ $level=-1
+ $text=switch([string]$status.SmartAppControlState){
+  'On' {$level=0;'Ingeschakeld'}
+  'Off' {$level=1;'Uitgeschakeld'}
+  'Eval' {'Evaluatiemodus'}
+  'Evaluation' {'Evaluatiemodus'}
+  default {'Status niet beschikbaar'}
+ }
+ [pscustomobject]@{Key='SmartAppControl';Label='Smart App Control';Value=$text;Level=$level}
+}
