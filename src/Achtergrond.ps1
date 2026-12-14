@@ -36,8 +36,10 @@ function Start-Probe($slot,[ValidateSet('Health','Basic','Network','Connect','Ca
    $json=ConvertTo-Json -InputObject $request -Compress
    $frame+=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))+"`n"
   }
-  $bytes=[Text.Encoding]::ASCII.GetBytes($frame)
-  $slot.WriteTask=$slot.Process.StandardInput.BaseStream.WriteAsync($bytes,0,$bytes.Length)
+  # WriteAsync on the underlying pipe can buffer the final newline indefinitely.
+  $writer=$slot.Process.StandardInput
+  $writer.AutoFlush=$true
+  $slot.WriteTask=$writer.WriteAsync([string]$frame)
  }catch{Close-Probe $slot;throw 'Controle kon niet starten.'}
 }
 function Receive-Probe($slot){

@@ -59,7 +59,7 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary,[switch]$WithoutNetwork)
       if($message.Text -match 'Wachten op netwerkstations'){$partialSeen=$true}
       Start-Sleep -Milliseconds 25
      }
-     if(!$refresh.IsEnabled -or $activity.IsIndeterminate -or $trial.Ticks -lt 3){throw "No UI response during pass $pass"}
+     if(!$refresh.IsEnabled -or $activity.IsIndeterminate -or $trial.Ticks -lt 3){throw "Incomplete pass $pass, ticks $($trial.Ticks), state $($message.Text)"}
      if($pass -eq 2){
       if($message.Text -notmatch 'Tijdslimiet' -or $tray.Text -notmatch 'NAS \?'){throw 'Missing timeout feedback'}
      }elseif(!$partialSeen -or $message.Text -notmatch 'afgerond' -or $tray.Text -notmatch 'NAS OK'){throw "No recovery or partial progress $($message.Text)"}
