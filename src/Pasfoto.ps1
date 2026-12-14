@@ -226,8 +226,9 @@ function Get-FocusSource {
  [pscustomobject]@{Window=$window;Id=$frontId;Role=$role}
 }
 function Get-FrontProgram($source){
- if($source.Role -eq 'Explorer'){
-  return [pscustomobject]@{Name='Windows Verkenner';Enabled=$true}
+ if($source.Role -in 'Explorer','ShellExperienceHost'){
+  $label=if($source.Role -eq 'Explorer'){'Windows Verkenner (explorer.exe)'}else{'ShellExperienceHost'}
+  return [pscustomobject]@{Name=$label;Enabled=$true}
  }
  if($source.Role -ne 'Other'){return}
  foreach($program in $c.Apps){
@@ -249,8 +250,7 @@ function Test-FocusDesktop {
   $script:lockLogged=$true
  }
  if($before.Role -in 'Locked','Unavailable'){return $false}
- if($Mode -eq 'Unlock' -and $before.Role -eq 'Explorer'){Start-Sleep -Milliseconds 50}
- else{Start-Sleep -Milliseconds 200}
+ Start-Sleep -Milliseconds 200
  return ((Unlocked) -and [Desk]::GetForegroundWindow() -eq $before.Window)
 }
 function FocusPhotos {
@@ -278,30 +278,27 @@ function FocusPhotos {
    $found=$true
    if(!(Unlocked) -or [Desk]::GetForegroundWindow() -ne $initial.Window){return $false}
    if([Desk]::IsIconic($h)){[void][Desk]::ShowWindowAsync($h,9)}
-   # On unlock go straight from a verified shell to the selected window.
-   $shellFirst=$Mode -eq 'Unlock' -and $initial.Role -eq 'Explorer'
-   $requested=$false
-   if(!$shellFirst -and [Desk]::GetForegroundWindow() -ne $h){
+   # Request the target first, then sample the actual owner again before any handoff.
+   if([Desk]::GetForegroundWindow() -ne $h){
     if(![Desk]::Usable($h,$a.Id)){continue}
-    $requested=[Desk]::SetForegroundWindow($h)
-    if($requested){Start-Sleep -Milliseconds 200}
+    $accepted=[Desk]::SetForegroundWindow($h)
+    if($script:lastRequest -ne $accepted){
+     $state=if($accepted){'Geaccepteerd'}else{'Geen directe activering. Controleer voorgrond.'}
+     Log "Activeringsverzoek · $state"
+     $script:lastRequest=$accepted
+    }
+    Start-Sleep -Milliseconds 200
    }
    if($Mode -eq 'Startup' -and $w.IsVisible){$w.Hide();Pump}
    if([Desk]::GetForegroundWindow() -ne $h -and (Unlocked) -and !(Get-Maintenance)){
     $source=Get-FocusSource
-    if($shellFirst -and ($source.Role -ne 'Explorer' -or $source.Window -ne $initial.Window)){return $false}
     $other=Get-FrontProgram $source
     if($other -and $other.Enabled -and $source.Id -ne $a.Id -and (Unlocked) -and !(Get-Maintenance)){
      $transfer=[Desk]::Transfer($source.Window,$source.Id,$h,$a.Id)
      Log "Vensterwissel vanuit $($other.Name) · $transfer"
-     if($shellFirst -and $transfer -in 'Geweigerd','Bron niet beschikbaar','Doel niet beschikbaar' -and
-        (Unlocked) -and !(Get-Maintenance) -and [Desk]::GetForegroundWindow() -eq $source.Window -and [Desk]::Usable($h,$a.Id)){
-      [void][Desk]::SetForegroundWindow($h)
-     }
+     Start-Sleep -Milliseconds 200
     }
    }
-   # Stop waiting as soon as the foreground actually changes.
-   for($tick=0;$tick -lt 10 -and [Desk]::GetForegroundWindow() -ne $h;$tick++){Start-Sleep -Milliseconds 20}
    if($Mode -eq 'Unlock' -and [Desk]::GetForegroundWindow() -eq $h -and ![Desk]::IsIconic($h)){
     Log "Venster vooraan na $($taskClock.ElapsedMilliseconds) ms vanaf taakstart. Stabiliteitscontrole gestart."
    }
@@ -370,7 +367,7 @@ if($Mode -eq 'Unlock'){
    Set-FocusResult 'Bureaublad of actief venster nog niet stabiel'
   }
   if($lastChance){
-   # One extra attempt only from a verified workstation application or Explorer.
+   # One extra attempt only from a verified workstation application or Windows shell.
    if(!$ready -or (Get-Maintenance)){break}
    $active=Get-FrontProgram (Get-FocusSource)
    if(!$active -or !$active.Enabled -or $active.Name -eq $c.FocusApp){break}

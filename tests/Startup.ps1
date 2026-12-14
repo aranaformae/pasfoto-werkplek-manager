@@ -47,7 +47,7 @@ public static class TestWindow {
    var shell=new Timer(); shell.Interval=50;
    shell.Tick+=delegate {
     if(!System.IO.File.Exists(signal+".shell")) return;
-    shell.Stop();
+    System.IO.File.Delete(signal+".shell");
     SetForegroundWindow(System.Diagnostics.Process.GetProcessesByName("PWMTrial3")[0].MainWindowHandle);
    };
    shell.Start();
@@ -92,6 +92,14 @@ try{
  if((Get-DesktopRole $sample 3) -ne 'Unavailable'){throw 'Foreign session accepted'}
  $sample.MainModule.FileName=Join-Path $base 'explorer.exe'
  if((Get-DesktopRole $sample 4) -ne 'Unavailable'){throw 'Wrong Explorer path accepted'}
+ $sample.ProcessName='ShellExperienceHost'
+ $sample.MainModule.FileName=Join-Path $env:SystemRoot 'SystemApps\ShellExperienceHost_cw5n1h2txyewy\ShellExperienceHost.exe'
+ if((Get-DesktopRole $sample 4) -ne 'ShellExperienceHost'){throw 'Expected ShellExperienceHost'}
+ if((Get-DesktopRole $sample 3) -ne 'Unavailable'){throw 'Foreign shell session accepted'}
+ $sample.MainModule.FileName=Join-Path $base 'ShellExperienceHost.exe'
+ if((Get-DesktopRole $sample 4) -ne 'Unavailable'){throw 'Wrong shell path accepted'}
+ $sample.MainModule.FileName=$null
+ if((Get-DesktopRole $sample 4) -ne 'Unavailable'){throw 'Missing shell path accepted'}
  $sample.ProcessName='LockApp'
  if((Get-DesktopRole $sample 4) -ne 'Locked'){throw 'Lock screen accepted'}
  $sample.ProcessName='editor'
@@ -274,43 +282,55 @@ public static class TrialDesktop {
  if([TrialDesktop]::GetForegroundWindow() -ne $dialog){throw 'Wrong dialog selected'}
  if(Select-String -Path "$base\Opstart.log" -SimpleMatch 'Private fixture title' -Quiet){throw 'Window title logged'}
  Write-Host 'Tray focus command selected interactive dialog over disabled owner OK'
- # Only the disposable copy simulates the shell identity. Count direct activation attempts.
+ # Only the disposable copy simulates shell identity and a denied initial request.
  # All HWNDs, PID checks, the handoff and stability measurements remain real.
  $trialFile=Join-Path $app 'Pasfoto.ps1'
  $code=[IO.File]::ReadAllText($trialFile)
  $model=@'
 if($process.ProcessName -eq 'PWMTrial3'){
- $name=if(Test-Path "$base\locked.fixture"){'LockApp'}else{'explorer'}
- $role=Get-DesktopRole ([pscustomobject]@{SessionId=$process.SessionId;ProcessName=$name;MainModule=@{FileName="$env:SystemRoot\explorer.exe"}}) $sid
+ $name=if(Test-Path "$base\locked.fixture"){'LockApp'}else{(Get-Content "$base\shell.fixture" -Raw).Trim()}
+ $image=if($name -eq 'ShellExperienceHost'){"$env:SystemRoot\SystemApps\ShellExperienceHost_cw5n1h2txyewy\ShellExperienceHost.exe"}else{"$env:SystemRoot\explorer.exe"}
+ $role=Get-DesktopRole ([pscustomobject]@{SessionId=$process.SessionId;ProcessName=$name;MainModule=@{FileName=$image}}) $sid
 }else{$role=Get-DesktopRole $process $sid}
 '@
- $code=$code.Replace('$role=Get-DesktopRole $process $sid',$model).Replace('[Desk]::SetForegroundWindow($h)','$(Add-Content "$base\direct.fixture" "direct";[Desk]::SetForegroundWindow($h))')
+ $code=$code.Replace('$role=Get-DesktopRole $process $sid',$model).Replace('[Desk]::SetForegroundWindow($h)','$(Log "Fixture direct request";$false)')
  Set-Content $trialFile $code -Encoding UTF8
  $c.Apps=@($c.Apps|Where-Object Name -ne 'Trial3')
  $c.DonationEnabled=$false
  $c.UnlockWait=15
  $c|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
- Set-Content "$base\Foreground.txt" 'stale'
- Set-Content "$base\locked.fixture" 'locked'
- Set-Content "$base\PWMTrial2.exe.switch.shell" 'switch'
- Start-Sleep -Milliseconds 500
- $shellWindow=[TrialDesktop]::GetForegroundWindow()
- if($shellWindow -eq $dialog){throw 'Shell fixture could not take foreground'}
- $trial=Start-Process wscript.exe -ArgumentList ('//B //NoLogo "'+$app+'\TaskHost.vbs" Unlock') -PassThru
- Wait-Log 'Vergrendelscherm actief bij ontgrendeling'
- if([TrialDesktop]::GetForegroundWindow() -ne $shellWindow -or (Get-Content "$base\Foreground.txt" -Raw).Trim() -ne 'stale'){throw 'Lock deferral failed'}
- $watch=[Diagnostics.Stopwatch]::StartNew()
- Remove-Item "$base\locked.fixture"
- while([TrialDesktop]::GetForegroundWindow() -ne $dialog -and $watch.ElapsedMilliseconds -lt 10000){Start-Sleep -Milliseconds 20}
- $firstSeen=$watch.ElapsedMilliseconds
- if($trial.HasExited -or (Get-Content "$base\Foreground.txt" -Raw).Trim() -ne 'stale'){throw 'Foreground confirmed prematurely'}
- Write-Host "Fixture shell available to live dialog foreground: $firstSeen ms"
- if(!$trial.WaitForExit(25000) -or $trial.ExitCode -ne 0){throw 'Shell handoff timeout'}
- Wait-Log '[Unlock] Vensterwissel vanuit Windows Verkenner'
- if([TrialDesktop]::GetForegroundWindow() -ne $dialog -or (Get-Content "$base\Foreground.txt" -Raw).Trim() -ne ($diagnosis.Token+'|Trial2')){throw 'Wrong foreground after simulated unlock'}
- if($watch.ElapsedMilliseconds-$firstSeen -lt 3700){throw 'Stability check too short'}
- if(Test-Path "$base\direct.fixture"){throw 'Redundant direct activation from shell'}
- $part=((Get-Content "$base\Opstart.log" -Raw) -split 'Vergrendelscherm actief bij ontgrendeling')[-1]
- if(([regex]::Matches($part,'Vensterwissel vanuit Windows Verkenner')).Count -ne 1 -or $part -notmatch 'Venster vooraan na \d+ ms'){throw 'Unexpected activation or timing'}
- Write-Host 'Simulated LockApp to Explorer: one transfer, four seconds stable, no direct request OK'
+ foreach($identity in 'explorer','ShellExperienceHost'){
+  $previousLocks=@(Select-String -Path "$base\Opstart.log" -SimpleMatch 'Vergrendelscherm actief bij ontgrendeling').Count
+  Set-Content "$base\shell.fixture" $identity
+  Set-Content "$base\Foreground.txt" 'stale'
+  Set-Content "$base\locked.fixture" 'locked'
+  Set-Content "$base\PWMTrial2.exe.switch.shell" 'switch'
+  Start-Sleep -Milliseconds 500
+  $shellWindow=[TrialDesktop]::GetForegroundWindow()
+  if($shellWindow -eq $dialog){throw 'Shell fixture could not take foreground'}
+  $trial=Start-Process wscript.exe -ArgumentList ('//B //NoLogo "'+$app+'\TaskHost.vbs" Unlock') -PassThru
+  $deadline=(Get-Date).AddSeconds(20)
+  do{
+   Start-Sleep -Milliseconds 100
+   $locks=@(Select-String -Path "$base\Opstart.log" -SimpleMatch 'Vergrendelscherm actief bij ontgrendeling')
+  }while($locks.Count -le $previousLocks -and (Get-Date) -lt $deadline)
+  if($locks.Count -le $previousLocks){throw 'Missed simulated lock'}
+  if([TrialDesktop]::GetForegroundWindow() -ne $shellWindow -or (Get-Content "$base\Foreground.txt" -Raw).Trim() -ne 'stale'){throw 'Lock deferral failed'}
+  $watch=[Diagnostics.Stopwatch]::StartNew()
+  Remove-Item "$base\locked.fixture"
+  while([TrialDesktop]::GetForegroundWindow() -ne $dialog -and $watch.ElapsedMilliseconds -lt 10000){Start-Sleep -Milliseconds 20}
+  $firstSeen=$watch.ElapsedMilliseconds
+  if($trial.HasExited -or (Get-Content "$base\Foreground.txt" -Raw).Trim() -ne 'stale'){throw 'Foreground confirmed prematurely'}
+  Write-Host "Fixture $identity available to live dialog foreground: $firstSeen ms"
+  if(!$trial.WaitForExit(25000) -or $trial.ExitCode -ne 0){throw 'Shell handoff timeout'}
+  if([TrialDesktop]::GetForegroundWindow() -ne $dialog -or (Get-Content "$base\Foreground.txt" -Raw).Trim() -ne ($diagnosis.Token+'|Trial2')){throw 'Wrong foreground after simulated unlock'}
+  if($watch.ElapsedMilliseconds-$firstSeen -lt 3700){throw 'Stability check too short'}
+  $part=((Get-Content "$base\Opstart.log" -Raw) -split 'Vergrendelscherm actief bij ontgrendeling')[-1]
+  $label=if($identity -eq 'explorer'){'Windows Verkenner (explorer.exe)'}else{$identity}
+  $handoff="Vensterwissel vanuit $label"
+  if($part.IndexOf('Fixture direct request') -lt 0 -or $part.IndexOf($handoff) -le $part.IndexOf('Fixture direct request')){throw 'Wrong activation order'}
+  if(([regex]::Matches($part,'Fixture direct request')).Count -ne 1 -or ([regex]::Matches($part,'Vensterwissel vanuit')).Count -ne 1 -or $part -notmatch 'Venster vooraan na \d+ ms'){throw 'Unexpected activation or timing'}
+  Write-Host "Simulated LockApp to $identity after denied request: live dialog stable for four seconds OK"
+  $trial.Dispose()
+ }
 }finally{Get-Content "$base\Opstart.log" -ErrorAction SilentlyContinue}

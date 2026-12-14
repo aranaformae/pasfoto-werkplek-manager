@@ -19,9 +19,13 @@ function Get-WorkProcess([string]$path,[switch]$VerifiedOnly,[switch]$RequireAcc
 function Get-DesktopRole($process,[int]$session){
  if(!$process -or $process.SessionId -ne $session){return 'Unavailable'}
  if($process.ProcessName -in 'LockApp','LogonUI'){return 'Locked'}
- if($process.ProcessName -ne 'explorer'){return 'Other'}
- $expected=Join-Path ([Environment]::GetFolderPath('Windows')) 'explorer.exe'
- if([string]::Equals($process.MainModule.FileName,$expected,[StringComparison]::OrdinalIgnoreCase)){return 'Explorer'}
+ switch($process.ProcessName){
+  'explorer' {$role='Explorer';$relative='explorer.exe'}
+  'ShellExperienceHost' {$role='ShellExperienceHost';$relative='SystemApps\ShellExperienceHost_cw5n1h2txyewy\ShellExperienceHost.exe'}
+  default {return 'Other'}
+ }
+ $expected=Join-Path ([Environment]::GetFolderPath('Windows')) $relative
+ if([string]::Equals($process.MainModule.FileName,$expected,[StringComparison]::OrdinalIgnoreCase)){return $role}
  return 'Unavailable'
 }
 # Require the same main window at every sample, including after a splash screen closes.
