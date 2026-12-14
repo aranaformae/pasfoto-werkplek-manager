@@ -138,7 +138,7 @@ $unmatched=@{Name=''}
 if($c.FocusApp -and $c.FocusApp -notin @($c.Apps.Name)){$unmatched.Name=$c.FocusApp}
 foreach($app in $c.Apps){[void]$table.Rows.Add($app.Name,$app.Path,($app.Dependencies -join [Environment]::NewLine),[bool]$app.Enabled,($app.Name -eq $c.FocusApp))}
 $grid.ItemsSource=$table.DefaultView
-function Commit-Program {
+function Confirm-ProgramEdit {
  if(!$grid.CommitEdit([Windows.Controls.DataGridEditingUnit]::Cell,$true) -or !$grid.CommitEdit([Windows.Controls.DataGridEditingUnit]::Row,$true)){throw 'Controleer de gewijzigde rij.'}
 }
 function Get-FocusChoice {
@@ -196,9 +196,9 @@ function Update-Requirements {
   [void]$panel.Children.Add($check)
  }
 }
-function Choose-Program([bool]$add){
+function Select-ProgramFile([bool]$add){
  try{
-  Commit-Program
+  Confirm-ProgramEdit
   $current=$grid.SelectedItem
   if(!$add -and $current -isnot [Data.DataRowView]){return}
   $picker=[Microsoft.Win32.OpenFileDialog]::new()
@@ -236,11 +236,11 @@ function Choose-Program([bool]$add){
   Update-Requirements
  }catch{Show-ManagerError $f $_.Exception.Message}
 }
-$f.FindName('AddExe').Add_Click({Choose-Program $true})
-$f.FindName('ChangeExe').Add_Click({Choose-Program $false})
+$f.FindName('AddExe').Add_Click({Select-ProgramFile $true})
+$f.FindName('ChangeExe').Add_Click({Select-ProgramFile $false})
 function Set-FocusChoice([int]$index){
  try{
-  Commit-Program
+  Confirm-ProgramEdit
   if($index -ge 0 -and !$table.DefaultView[$index]['Enabled']){throw 'Kies een actief programma.'}
   $unmatched.Name=''
   for($i=0;$i -lt $table.DefaultView.Count;$i++){$table.DefaultView[$i]['IsFocus']=($i -eq $index)}
@@ -257,7 +257,7 @@ $grid.SelectedIndex=0
 Update-Requirements
 function Move-Program($delta){
  try{
-  Commit-Program
+  Confirm-ProgramEdit
   $i=$grid.SelectedIndex
   $j=$i+$delta
   if($i -lt 0 -or $i -ge $table.Rows.Count -or $j -lt 0 -or $j -ge $table.Rows.Count){return}
@@ -297,7 +297,7 @@ function Show-DeviceChoices($kind,$title){
   $existing=@(Read-Lines $kind)
   $empty=$dialog.FindName('Empty')
   $finding=$dialog.FindName('Finding')
-  function Fill-Choices($choices){
+  function Show-ChoiceList($choices){
   $finding.Visibility='Collapsed'
   $search.IsEnabled=$true
   foreach($choice in $choices){
@@ -350,7 +350,7 @@ function Show-DeviceChoices($kind,$title){
    $dialog.Close()
   })
   if($Preview){
-   Fill-Choices @(Get-DeviceChoices $kind|Sort-Object Label,Value -Unique)
+   Show-ChoiceList @(Get-DeviceChoices $kind|Sort-Object Label,Value -Unique)
    if($TestDevices){& $TestDevices $dialog $kind}
    return
   }
@@ -367,7 +367,7 @@ function Show-DeviceChoices($kind,$title){
    $empty.Visibility='Collapsed'
    try{
     if($answer.Failure){throw $answer.Failure}
-    Fill-Choices $answer.Choices
+    Show-ChoiceList $answer.Choices
     [void]$search.Focus()
    }catch{
     $finding.Visibility='Collapsed'
@@ -392,7 +392,7 @@ $f.FindName('Archive').Add_Click({
 })
 $f.FindName('Save').Add_Click({
  try{
-  Commit-Program
+  Confirm-ProgramEdit
   $qs=$f.FindName('QuietStart').Text.Trim()
   $qe=$f.FindName('QuietEnd').Text.Trim()
   $clock='^([01][0-9]|2[0-3]):[0-5][0-9]$'

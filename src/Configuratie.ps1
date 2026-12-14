@@ -32,8 +32,8 @@ function Read-WorkConfig([string]$file){
   if($obj.$key -isnot [bool]){throw "Ongeldige waarde voor $key."}
  }
  foreach($pair in 'Quiet','UpdateWindow'){
-  $s=$obj.($pair+'Start')
-  $e=$obj.($pair+'End')
+  $s=$obj.PSObject.Properties[$pair+'Start'].Value
+  $e=$obj.PSObject.Properties[$pair+'End'].Value
   $valid='^([01]\d|2[0-3]):[0-5]\d$'
   if(($s -or $e) -and ($s -notmatch $valid -or $e -notmatch $valid -or $s -eq $e)){throw 'Ongeldige tijden.'}
  }

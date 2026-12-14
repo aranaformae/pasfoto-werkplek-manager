@@ -71,7 +71,7 @@ $script:notice=''
 $script:scanTimer=[Windows.Forms.Timer]::new()
 $script:scanTimer.Interval=150
 $script:scanTimer.Add_Tick({Receive-Scan})
-function Paint-Dashboard {
+function Update-Dashboard {
  if(!$script:livePanel){return}
  $panel=$script:livePanel
  $panel.FindName('Refresh').IsEnabled=!$script:busy
@@ -87,7 +87,7 @@ function Paint-Dashboard {
  if($script:busy){$panel.FindName('Overview').Text=if($script:partial){'Lokale meting beschikbaar'}elseif($script:lastResult){'Vorige meting'}else{'Status ophalen…'}}
  elseif($script:failed){$panel.FindName('Overview').Text='Controle onvolledig'}
 }
-function Fail-Scan {
+function Show-ScanFailure {
  $script:pendingConnect=$null
  $script:scanTimer.Stop()
  Close-Probe $script:localSlot
@@ -99,7 +99,7 @@ function Fail-Scan {
  $tray.Text='Controle mislukt · Open het dashboard'
  $tray.Icon=[Drawing.SystemIcons]::Warning
  if(!$script:dashboard.Count){$script:dashboard=@(New-StatusRow 'Scan' 'Controle' 'Geen resultaat' (-1))}
- Paint-Dashboard
+ Update-Dashboard
  if($script:pendingExport){
   $script:pendingExport=$false
   [void][Windows.Forms.MessageBox]::Show($script:notice)
@@ -120,7 +120,7 @@ function Scan([switch]$Connect,[switch]$Auto) {
  $script:failed=$false
  $script:notice=if($Connect){'Netwerkstations verbinden en controleren…'}else{'Programma''s, apparaten en opslag controleren…'}
  try{
-  Paint-Dashboard
+  Update-Dashboard
   LoadConfig
   $script:scanStamp=[IO.File]::GetLastWriteTimeUtc($config)
   $script:localResult=$null
@@ -131,7 +131,7 @@ function Scan([switch]$Connect,[switch]$Auto) {
    Start-Probe $script:networkSlot $op 10
   }else{$script:networkResult=@{Summary=@{NAS='Uit'};Lines=@()}}
   $script:scanTimer.Start()
- }catch{Fail-Scan}
+ }catch{Show-ScanFailure}
 }
 function Receive-Scan {
  if(!$script:busy -or $script:receiving){return}
@@ -150,7 +150,7 @@ function Receive-Scan {
      $partialRows=@(Get-DashboardRows $c $partialHealth (Read-LocalStatus 'Mapcontrole-status.json') (Read-LocalStatus 'UpdateStatus.json'))
      Set-DashboardRows $script:livePanel $partialRows
     }
-    Paint-Dashboard
+    Update-Dashboard
    }
    return
   }
@@ -212,7 +212,7 @@ function Receive-Scan {
   $script:lastResult=$now
   $script:busy=$false
   if($script:livePanel){Set-DashboardRows $script:livePanel $script:dashboard}
-  Paint-Dashboard
+  Update-Dashboard
   if($script:pendingExport){
    $script:pendingExport=$false
    Export-Report
@@ -222,7 +222,7 @@ function Receive-Scan {
    $script:pendingConnect=$null
    if(!$automatic -or !(Get-Maintenance)){Scan -Connect -Auto:$automatic}
   }
- }catch{Fail-Scan}finally{$script:receiving=$false}
+ }catch{Show-ScanFailure}finally{$script:receiving=$false}
 }
 function ShowStatus([switch]$Connect) {
  if($script:livePanel){[void]$script:livePanel.Activate();return}
@@ -356,7 +356,7 @@ function Suspend-TrayWork($paused){
   $script:notice='Automatische controle gepauzeerd.'
   Close-Probe $script:localSlot
   Close-Probe $script:networkSlot
-  Paint-Dashboard
+  Update-Dashboard
  }
  if(!$script:busy){Close-Probe $script:localSlot;Close-Probe $script:networkSlot}
  $tray.Icon=[Drawing.SystemIcons]::Information

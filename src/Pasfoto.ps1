@@ -240,7 +240,7 @@ if($Mode -eq 'Donation'){
   if(!$free){return}
   $startupGate.ReleaseMutex()
   if(!(Unlocked)){Log 'Donatiecontrole uitgesteld tot ontgrendeling.';return}
-  $result=Popup
+  $null=Popup
   if($script:dialogClosed){return}
   Start-Sleep -Milliseconds 500
  }while((Get-Date) -lt $until)
@@ -273,8 +273,8 @@ $rows=@();$labels=@('Schijfruimte controleren','Windows voorbereiden')+@($c.Apps
 foreach($label in $labels){$b=New-Object Windows.Controls.Border;$b.Background='White';$b.CornerRadius=6;$b.Padding=10;$b.Margin='0,0,0,6';$s=New-Object Windows.Controls.StackPanel;$t=New-Object Windows.Controls.TextBlock;$t.Text=$label;$t.FontWeight='SemiBold';$d=New-Object Windows.Controls.TextBlock;$d.Text='Wachten';$d.Foreground='#777777';$d.TextWrapping=[System.Windows.TextWrapping]::Wrap;[void]$s.Children.Add($t);[void]$s.Children.Add($d);$b.Child=$s;[void]$ui.Rows.Children.Add($b);$rows+=,$d}
 $script:skip=$false;$script:finished=$false;$script:warn=0
 $ui.Skip.Add_Click({$script:skip=$true})
-$w.Add_PreviewKeyDown({param($sender,$e) if($e.Key -eq 'Space'){$script:skip=$true;$e.Handled=$true}})
-$w.Add_Closing({param($sender,$e)$e.Cancel=$true;if($script:finished){$script:skip=$true}})
+$w.Add_PreviewKeyDown({ $e=$args[1];if($e.Key -eq 'Space'){$script:skip=$true;$e.Handled=$true}})
+$w.Add_Closing({ $e=$args[1];$e.Cancel=$true;if($script:finished){$script:skip=$true}})
 function Pump { $frame=New-Object Windows.Threading.DispatcherFrame;$cb=[Windows.Threading.DispatcherOperationCallback]{param($f)$f.Continue=$false;return $null};[void]$w.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Background,$cb,$frame);[Windows.Threading.Dispatcher]::PushFrame($frame) }
 function Say($i,$s,$color='#555555'){ $rows[$i].Text=$s;$rows[$i].Foreground=$color;$ui.Details.AppendText("$s`r`n");$ui.Details.ScrollToEnd();$level=if($color -in '#B45D00','#B91C1C'){'WAARSCHUWING'}else{'INFO'};Log "$($labels[$i]): $s" $level;Pump }
 function Warn($i,$s){$script:warn++;Say $i $s '#B45D00'}

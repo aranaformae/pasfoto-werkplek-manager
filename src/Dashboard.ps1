@@ -156,13 +156,13 @@ function Show-Dashboard($settings,$rows,$paused,[scriptblock]$Inspect,[switch]$L
   })
   try{
    Scan -Connect:$Connect
-   Paint-Dashboard
+   Update-Dashboard
    if($Inspect){& $Inspect $window}else{[void]$window.ShowDialog()}
   }finally{$script:livePanel=$null}
   return
  }
  foreach($id in 'Details','Missing','Connect','Maintenance','Refresh'){
-  $window.FindName($id).Add_Click({param($source,$eventArgs) $window.Tag=$source.Name;$window.Close()})
+  $window.FindName($id).Add_Click({param($source) $window.Tag=$source.Name;$window.Close()})
  }
  if($Inspect){& $Inspect $window}else{[void]$window.ShowDialog()}
  return $window.Tag
@@ -182,7 +182,7 @@ function Show-Maintenance([scriptblock]$Inspect){
  $win.FindName('Resume').IsEnabled=[bool]$paused
  foreach($name in 'Short','Hour','Boot','Resume'){
   $win.FindName($name).Add_Click({
-   param($source,$eventArgs)
+   param($source)
    try{
     Set-Maintenance $source.Tag
     if($source.Tag -eq 'Resume'){Write-WorkEvent Maintenance Resumed 3}else{Write-WorkEvent Maintenance Paused 0}

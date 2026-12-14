@@ -3,7 +3,6 @@ $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 $WarningPreference='SilentlyContinue'
 $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
-$log=Join-Path $base 'Opstart.log'
 function Log($message){Write-Verbose $message}
 . (Join-Path $PSScriptRoot 'Beheer.ps1')
 $reader=[IO.StreamReader]::new([Console]::OpenStandardInput(),[Text.Encoding]::UTF8,$true)
