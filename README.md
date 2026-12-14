@@ -1,6 +1,6 @@
 # Werkplek Manager
 
-Werkplekbeheer voor Windows 11 Pro met Windows PowerShell 5.1. De stabiele versie is [3.2.0](https://github.com/aranaformae/pasfoto-werkplek-manager/releases/tag/v3.2.0). De testversie is 3.2.1-beta.1.
+Werkplekbeheer voor Windows 11 Pro met Windows PowerShell 5.1. De stabiele versie is [3.2.0](https://github.com/aranaformae/pasfoto-werkplek-manager/releases/tag/v3.2.0). De gepubliceerde testversie is 3.2.1-beta.1. Op main wordt 3.2.1-beta.2 voorbereid.
 
 ## Eerste gebruik
 
@@ -48,14 +48,14 @@ De publieke RSA-3072 XML heeft SHA256 `dff5b64676381c574550a8044a82c1826aaacd435
 
 ## Architectuur en compatibiliteit
 
-De drie taken voor Startup, Unlock en Tray starten Bootstrap.vbs. Die laat bij een lopend journaal eerst UpdateHost.vbs Recover uitvoeren. App/TaskHost.vbs start daarna de WPF-opstartprocedure of TrayHost.ps1 met WinForms. Beheer.ps1 levert gedeelde controles en vult ontbrekende instellingen aan. App/config.json blijft lokaal. De manager pauzeert alleen zijn eigen systeemvak.
+De drie taken voor Startup, Unlock en Tray starten Bootstrap.vbs. Die laat bij een lopend journaal eerst UpdateHost.vbs Recover uitvoeren. App/TaskHost.vbs start daarna de WPF-opstartprocedure of TrayHost.ps1 met WinForms. Beheer.ps1 laadt de gedeelde controles en Configuratie.ps1. Die laatste leest de versie, vult ontbrekende instellingen aan en valideert ze ook vóór automatische mapopruiming. Get-WorkDiskRows levert dezelfde schijfgrenzen aan opstartscherm en dashboard. Startdiagnose.ps1 zoekt processen binnen de huidige sessie op het volledige EXE-pad. Een afgeschermd pad voorkomt een dubbele start, maar geeft geen toestemming voor vensteracties. App/config.json blijft lokaal. De manager pauzeert alleen zijn eigen systeemvak.
 
 Installeren.ps1 kopieert Bootstrap.vbs, UpdateHost.vbs en Updater.ps1 (als UpdateWorker.ps1) naar de bovenliggende map. Automatische updates vervangen uitsluitend App. Nieuwe workerlogica, andere taakdefinities, een ander vertrouwensanker of ander bootstrapgedrag vereisen handmatig onderhoud. Verhoog bootstrapProtocol bij incompatibele wijzigingen zodat bestaande workers het pakket weigeren. Een afwijkende sleutel vereist apart geautoriseerd sleutelbeheer.
 
 ## Releaseprocedure
 
-1. Gebruik X.Y.Z-beta.N met oplopende numerieke N. X.Y.Z komt daarna. Werk src/version.json, de zichtbare versies en de documentatie bij. Controleer alle staged bestanden op lokale data en pas tools/package-files.txt bewust aan bij nieuwe bestanden.
-2. Push main zonder force. Controleer [Actions](https://github.com/aranaformae/pasfoto-werkplek-manager/actions) op dezelfde commit en controleer tags en releases inclusief concepten. Push alleen een nieuwe overeenkomende v-tag op de tip van main. De workflow herhaalt de Windows-tests en accepteert alleen nieuwe bèta's. Bestaande releases blijven staan.
+1. Gebruik X.Y.Z-beta.N met oplopende numerieke N. X.Y.Z komt daarna. Werk src/version.json, tests/Published.ps1 met de vorige versie en de SHA256 van de update-ZIP, en de documentatie bij. Controleer alle staged bestanden op lokale data en pas tools/package-files.txt bewust aan bij nieuwe bestanden.
+2. Push main zonder force. Controleer [Actions](https://github.com/aranaformae/pasfoto-werkplek-manager/actions) op dezelfde commit en controleer tags en releases inclusief concepten. Push alleen een nieuwe overeenkomende v-tag op de tip van main. De releaseworkflow gebruikt dezelfde validate.yml als main en accepteert alleen nieuwe bèta's. Bestaande releases blijven staan.
 3. De build tekent de exacte bytes van manifest.json (inclusief BOM) met RSA PKCS#1 v1.5 en SHA256. Het manifest bindt repository, versie, bestandsnaam, grootte en SHA256 van de update-ZIP. manifest.sig is binair. De scripts hebben geen Authenticode-handtekening.
 4. Controleer de [gepubliceerde release](https://github.com/aranaformae/pasfoto-werkplek-manager/releases) en voer in de gecontroleerde clone van die versie op de Mac uit met Python 3, cryptography en gh. Gebruik een nieuwe lege doelmap. Het voorbeeld hieronder geldt voor de tag v3.2.1-beta.1 na publicatie. Gebruik de bijbehorende checkout om de bronbestanden te vergelijken.
 
@@ -66,7 +66,7 @@ python3 -I tools/verify_release.py dist/321-beta1
 
 De beheerder controleert ook de publieke XML tegen de onafhankelijke vingerafdruk. Het script vergelijkt de bestanden met src (afgezien van regeleinden), voegt alleen UpdatePublicKey.xml toe en vergelijkt alle oorspronkelijke bestanden byte voor byte. De aparte .sha256 hoort bij de installatie-ZIP. Deel deze waarde via een vertrouwd kanaal. Het manifest geldt voor de ongewijzigde update-ZIP.
 
-## Van 3.2.0 naar 3.2.1-beta.1
+## Van 3.2.0 naar de 3.2.1-bèta
 
 Kies Software-updates → Beta → Opslaan en daarna Beschikbare update installeren. Stable blijft de standaard. Voor de bèta is geen handmatige installatie nodig. De map PasfotoWerkplek, taaknamen, repository en pakketnaam blijven gelijk voor compatibiliteit. De afzonderlijke updater kan bij een bestaande installatie nog de oude naam tonen. Alleen Installeren.bat vervangt die externe worker. Bootstrapprotocol 1 blijft geldig.
 
@@ -239,7 +239,7 @@ Na een rollback staat de modus op manual. Kies voor normaal gebruik stable en id
 
 ## Testgrenzen
 
-Diagnostics.ps1 simuleert startblokkades en beveiligingsstatussen. Responsiveness.ps1 test de echte WPF-berichtverwerking en achtergrondprocessen met kunstmatig vertraagde meetgegevens. Monitoring.ps1 gebruikt fictieve PnP-apparaten, printerstatussen en afdruktaken om de detectie, historie, filters en bewaartermijn te testen. Validate.ps1 controleert PowerShell 5.1, WPF/XAML, NotifyIcon, migratie, versies, RSA en herstel. Folders.ps1 controleert proefweergave, filters, bewaartermijn, beveiligde bestanden en definitief verwijderen op tijdelijke bestanden. Integration.ps1 gebruikt een wegwerprunner met een tijdelijke testsleutel, een lokale downloadvervanger, echte taakregistratie, mapwissels, systeemvak en herstel. Published.ps1 installeert na publicatie de echte, via SHA256 gecontroleerde 3.2.0. Het systeemvak start zelf de update via GitHub. Voor deze testversie gebruikt de proef het kanaal beta en draait hij pas na publicatie. De test controleert versie, back-up, instellingen, updategeschiedenis en nieuwe systeemvak-PID. Startup.ps1 test de taakvolgorde met drie tijdelijke programma’s en twee gelijknamige testmeldingen. Views.ps1 bedient de Windows-bestandskiezer met tijdelijke testbestanden en vraagt de lokale apparaatlijsten van de runner op. Voor het kiezen en opslaan van apparaten en de schermafbeeldingen gebruikt de test fictieve gegevens. Deze integratietests zijn uitsluitend voor GitHub-hosted Windows-runners.
+Diagnostics.ps1 simuleert startblokkades en beveiligingsstatussen. Responsiveness.ps1 test de echte WPF-berichtverwerking en achtergrondprocessen met kunstmatig vertraagde meetgegevens. Monitoring.ps1 gebruikt fictieve PnP-apparaten, printerstatussen en afdruktaken om de detectie, historie, filters en bewaartermijn te testen. Validate.ps1 controleert PowerShell 5.1, WPF/XAML, NotifyIcon, migratie, versies, RSA en herstel. Folders.ps1 controleert proefweergave, filters, bewaartermijn, beveiligde bestanden en definitief verwijderen op tijdelijke bestanden. Integration.ps1 gebruikt een wegwerprunner met een tijdelijke testsleutel, een lokale downloadvervanger, echte taakregistratie, mapwissels, systeemvak en herstel. Published.ps1 installeert na publicatie de echte, via SHA256 gecontroleerde 3.2.1-beta.1. Het systeemvak start zelf de update via GitHub. Voor deze testversie gebruikt de proef het kanaal beta en draait hij pas na publicatie. De test controleert versie, back-up, instellingen, updategeschiedenis en nieuwe systeemvak-PID. Startup.ps1 test de taakvolgorde met drie tijdelijke programma’s en twee gelijknamige testmeldingen. Views.ps1 bedient de Windows-bestandskiezer met tijdelijke testbestanden en vraagt de lokale apparaatlijsten van de runner op. Voor het kiezen en opslaan van apparaten en de schermafbeeldingen gebruikt de test fictieve gegevens. Deze integratietests zijn uitsluitend voor GitHub-hosted Windows-runners.
 
 ### Lokale publicatiehulp
 
