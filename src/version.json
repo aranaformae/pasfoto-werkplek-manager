@@ -1,4 +1,5 @@
 {
-  "version": "3.2.1-beta.7",
+  "version": "3.2.1-beta.8",
+  "displayVersion": "3.2.1 RC1",
   "bootstrapProtocol": 1
 }

@@ -42,7 +42,9 @@ jobs:
         run: |
           $tag = $env:GITHUB_REF_NAME
           $version = $tag.TrimStart('v')
-          $argsList = @('release','create',$tag,'--verify-tag','--repo',$env:GITHUB_REPOSITORY,'--title',"Werkplek Manager $version",'--generate-notes')
+          $display = (Get-Content 'src/version.json' -Raw | ConvertFrom-Json).displayVersion
+          $title = if ($display) { "$display ($version)" } else { $version }
+          $argsList = @('release','create',$tag,'--verify-tag','--repo',$env:GITHUB_REPOSITORY,'--title',"Werkplek Manager $title",'--generate-notes')
           if ($version -match '-beta\.') { $argsList += '--prerelease' }
           $argsList += @("dist/PasfotoWerkplek-$version.zip",'dist/manifest.json','dist/manifest.sig','dist/UpdatePublicKey.xml')
           & gh @argsList
@@ -55,7 +57,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Automatic tray update from published 3.2.1-beta.6
+      - name: Automatic tray update from published 3.2.1-beta.7
         shell: powershell
         env:
           RUNNER_ENVIRONMENT: ${{ runner.environment }}

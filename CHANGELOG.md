@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.1 RC1 (3.2.1-beta.8)
+
+- Bij ontgrendeling wisselt de manager direct vanuit Windows Verkenner na controle van pad en sessie. Het log vermeldt de eerste voorgrondmeting in milliseconden, gevolgd door een aparte bevestiging na vier stabiele seconden.
+- De ontgrendeltaak laadt alleen de benodigde onderdelen en slaat venstercontroles over als de voorkeur al is bevestigd en er geen donatiecontrole nodig is.
+- De Windows-tests meten de wisseltijd met testvensters, controleren op dubbele activering en meten kort het geheugen en de procesafsluiting van het systeemvak. Het standaardkanaal blijft Stable.
+
 ## 3.2.1-beta.7
 
 - De manager stelt de voorgrondactie uit zolang het vergrendelscherm vooraan staat.
