@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.1 RC2 (3.2.1-beta.9)
+
+- Herstelt de volgorde van bèta 7. De manager probeert eerst het gekozen venster te activeren en controleert daarna opnieuw welk proces vooraan staat.
+- Naast Windows Verkenner herkent de manager ShellExperienceHost aan het exacte pad en de Windows-sessie. Opstart.log vermeldt de bron van de wissel en behoudt de tijdmeting van RC1.
+- De Windows-tests simuleren beide systeemprocessen en controleren de activering met een echt dialoogvenster. ARSO en de bootstrap blijven ongewijzigd.
+
 ## 3.2.1 RC1 (3.2.1-beta.8)
 
 - Bij ontgrendeling wisselt de manager direct vanuit Windows Verkenner na controle van pad en sessie. Het log vermeldt de eerste voorgrondmeting in milliseconden, gevolgd door een aparte bevestiging na vier stabiele seconden.

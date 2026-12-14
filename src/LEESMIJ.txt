@@ -1,4 +1,4 @@
-﻿WERKPLEK MANAGER 3.2.1 RC1 (v3.2.1-beta.8) - Windows 11 Pro
+﻿WERKPLEK MANAGER 3.2.1 RC2 (v3.2.1-beta.9) - Windows 11 Pro
 
 Nieuwe werkplekken beginnen zonder opstartprogramma's. Je kunt deze later
 toevoegen via Instellingen > Programma's > Programma toevoegen. De lijst
@@ -50,10 +50,11 @@ dialoog bij een geblokkeerd hoofdvenster krijgt voorrang en blijft open.
 Opstart.log vermeldt onder Focus de keuze en de uitkomst zonder venstertitels.
 Bij opstarten moet hetzelfde venster twee seconden vooraan blijven,
 bij ontgrendelen vier seconden. De manager wacht bij het vergrendelscherm.
-Bij ontgrendeling wisselt de manager direct vanuit Windows Verkenner
-na controle van het programmapad en de Windows-sessie. Opstart.log toont
+Bij ontgrendeling probeert de manager eerst het gekozen venster te activeren.
+Lukt dat niet, dan kan hij vanuit Windows Verkenner of ShellExperienceHost
+wisselen na controle van programmapad en Windows-sessie. Opstart.log toont
 hoeveel milliseconden na de start van de ontgrendeltaak het gekozen venster
-vooraan is gemeten. De bevestiging volgt na vier stabiele seconden. Staat Verkenner
+vooraan is gemeten. De bevestiging volgt na vier stabiele seconden. Staat Verkenner, ShellExperienceHost
 of een ander ingeschakeld programma uit de lijst na de wachttijd vooraan,
 dan volgt één extra poging bij ontgrendeling.
 Na bevestiging blijft je eigen vensterkeuze bij volgende ontgrendelingen behouden. Windows kan focus weigeren of een programma kan later vooraan komen.
@@ -99,7 +100,7 @@ stopt automatische mapopruiming. Kies Instellingen voor herstel.
 Overlappen actieve mapregels elkaar, dan worden beide overgeslagen.
 Pauzeer de dubbele regel en controleer de andere met Proefcontrole.
 
-v3.2.1-beta.8 - Software-updates
+v3.2.1-beta.9 - Software-updates
 =================================
 Updates via systeemvak > Software-updates.
 Geen automatische updates zonder lokaal vertrouwde UpdatePublicKey.xml in
@@ -108,7 +109,7 @@ Bestaande configuratie en ARSO blijven behouden. De updater wijzigt geen
 klantbestanden of programma's. Zie README.md in het broncodepakket.
 
 EERSTE INSTALLATIE EN UPGRADE VANAF 3.1.4
-Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.1-beta.8-installatie.zip -Algorithm SHA256
+Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.1-beta.9-installatie.zip -Algorithm SHA256
 Vergelijk met het apart ontvangen controlegetal. Controleer na uitpakken ook
 Get-FileHash .\UpdatePublicKey.xml -Algorithm SHA256
 Vertrouwde SHA256 van de publieke XML (vergelijk onafhankelijk met de beheerder)
@@ -221,7 +222,7 @@ andere geopende netwerkverbindingen. De manager verbreekt deze niet.
 Verbonden betekent dat het doel klopt en de stationsmap bereikbaar is.
 Controleer afzonderlijk de benodigde lees- en schrijfrechten met testdata.
 
-VAN 3.2.0 NAAR 3.2.1 RC1 (BETA.8)
+VAN 3.2.0 NAAR 3.2.1 RC2 (BETA.9)
 Sluit het logboek voor de overstap. Een groen rondje met een wit vinkje
 betekent dat de werkplekcontrole geen problemen meldt. Bij een waarschuwing
 of mislukte controle verschijnt het waarschuwingspictogram. Tijdens onderhoud
