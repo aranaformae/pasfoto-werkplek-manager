@@ -44,6 +44,13 @@ public static class TestWindow {
     dialog.ShowDialog(form);
    };
    modal.Start();
+   var shell=new Timer(); shell.Interval=50;
+   shell.Tick+=delegate {
+    if(!System.IO.File.Exists(signal+".shell")) return;
+    shell.Stop();
+    SetForegroundWindow(System.Diagnostics.Process.GetProcessesByName("PWMTrial3")[0].MainWindowHandle);
+   };
+   shell.Start();
   }
   Application.Run(form);
  }
@@ -79,6 +86,17 @@ function Wait-Log($pattern){
 }
 try{
  . "$app\Beheer.ps1"
+ $shellPath=Join-Path $env:SystemRoot 'explorer.exe'
+ $sample=[pscustomobject]@{ProcessName='explorer';SessionId=4;MainModule=@{FileName=$shellPath}}
+ if((Get-DesktopRole $sample 4) -ne 'Explorer'){throw 'Expected Windows Explorer'}
+ if((Get-DesktopRole $sample 3) -ne 'Unavailable'){throw 'Foreign session accepted'}
+ $sample.MainModule.FileName=Join-Path $base 'explorer.exe'
+ if((Get-DesktopRole $sample 4) -ne 'Unavailable'){throw 'Wrong Explorer path accepted'}
+ $sample.ProcessName='LockApp'
+ if((Get-DesktopRole $sample 4) -ne 'Locked'){throw 'Lock screen accepted'}
+ $sample.ProcessName='editor'
+ if((Get-DesktopRole $sample 4) -ne 'Other'){throw 'Unknown process trusted'}
+ Write-Host 'Desktop identity fixtures: lock, shell, wrong path and session OK'
  # Simulated window handles. A different window of the same process is not sufficient.
  $samples=@{Count=0}
  if(Test-StableForeground ([IntPtr]11) {
@@ -256,4 +274,34 @@ public static class TrialDesktop {
  if([TrialDesktop]::GetForegroundWindow() -ne $dialog){throw 'Wrong dialog selected'}
  if(Select-String -Path "$base\Opstart.log" -SimpleMatch 'Private fixture title' -Quiet){throw 'Window title logged'}
  Write-Host 'Tray focus command selected interactive dialog over disabled owner OK'
+ # Only the disposable copy simulates the shell identity and a denied initial request.
+ # All HWNDs, PID checks, the handoff and stability measurements remain real.
+ $trialFile=Join-Path $app 'Pasfoto.ps1'
+ $code=[IO.File]::ReadAllText($trialFile)
+ $model=@'
+if($process.ProcessName -eq 'PWMTrial3'){
+ $name=if(Test-Path "$base\locked.fixture"){'LockApp'}else{'explorer'}
+ $role=Get-DesktopRole ([pscustomobject]@{SessionId=$process.SessionId;ProcessName=$name;MainModule=@{FileName="$env:SystemRoot\explorer.exe"}}) $sid
+}else{$role=Get-DesktopRole $process $sid}
+'@
+ $code=$code.Replace('$role=Get-DesktopRole $process $sid',$model).Replace('$accepted=[Desk]::SetForegroundWindow($h)','$accepted=$false')
+ Set-Content $trialFile $code -Encoding UTF8
+ $c.Apps=@($c.Apps|Where-Object Name -ne 'Trial3')
+ $c.DonationEnabled=$false
+ $c.UnlockWait=15
+ $c|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
+ Set-Content "$base\Foreground.txt" 'stale'
+ Set-Content "$base\locked.fixture" 'locked'
+ Set-Content "$base\PWMTrial2.exe.switch.shell" 'switch'
+ Start-Sleep -Milliseconds 500
+ $shellWindow=[TrialDesktop]::GetForegroundWindow()
+ if($shellWindow -eq $dialog){throw 'Shell fixture could not take foreground'}
+ $trial=Start-Process wscript.exe -ArgumentList ('//B //NoLogo "'+$app+'\TaskHost.vbs" Unlock') -PassThru
+ Wait-Log 'Vergrendelscherm actief bij ontgrendeling'
+ if([TrialDesktop]::GetForegroundWindow() -ne $shellWindow -or (Get-Content "$base\Foreground.txt" -Raw).Trim() -ne 'stale'){throw 'Lock deferral failed'}
+ Remove-Item "$base\locked.fixture"
+ if(!$trial.WaitForExit(25000) -or $trial.ExitCode -ne 0){throw 'Shell handoff timeout'}
+ Wait-Log '[Unlock] Vensterwissel vanuit Windows Verkenner'
+ if([TrialDesktop]::GetForegroundWindow() -ne $dialog -or (Get-Content "$base\Foreground.txt" -Raw).Trim() -ne ($diagnosis.Token+'|Trial2')){throw 'Wrong foreground after simulated unlock'}
+ Write-Host 'Simulated LockApp to Explorer with rejected request and live modal handoff OK'
 }finally{Get-Content "$base\Opstart.log" -ErrorAction SilentlyContinue}

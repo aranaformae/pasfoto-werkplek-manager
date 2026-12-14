@@ -207,12 +207,27 @@ function Invoke-DonationCheck {
  if($unresolved){return 'Unresolved'};return 'OK'
  }catch{Log 'Donatiecontrole mislukt. Controleer de melding handmatig.' 'WAARSCHUWING';return 'Unresolved'}
 }
-function Get-FrontProgram {
+function Get-FocusSource {
+ $window=[Desk]::GetForegroundWindow()
  [uint32]$frontId=0
- [void][Desk]::GetWindowThreadProcessId([Desk]::GetForegroundWindow(),[ref]$frontId)
- $script:foregroundPid=$frontId
+ [void][Desk]::GetWindowThreadProcessId($window,[ref]$frontId)
+ $role='Unavailable'
+ if($frontId){
+  $process=$null
+  try{
+   $process=[Diagnostics.Process]::GetProcessById($frontId)
+   $role=Get-DesktopRole $process $sid
+  }catch{$role='Unavailable'}finally{if($process){$process.Dispose()}}
+ }
+ [pscustomobject]@{Window=$window;Id=$frontId;Role=$role}
+}
+function Get-FrontProgram($source){
+ if($source.Role -eq 'Explorer'){
+  return [pscustomobject]@{Name='Windows Verkenner';Enabled=$true}
+ }
+ if($source.Role -ne 'Other'){return}
  foreach($program in $c.Apps){
-  if($frontId -in @(Get-WorkProcess -VerifiedOnly $program.Path | Select-Object -ExpandProperty Id)){return $program}
+  if($source.Id -in @(Get-WorkProcess -VerifiedOnly $program.Path | Select-Object -ExpandProperty Id)){return $program}
  }
 }
 function Set-FocusResult($message){
@@ -224,14 +239,24 @@ function Set-FocusResult($message){
 }
 function Test-FocusDesktop {
  if(!(Unlocked)){return $false}
- $before=[Desk]::GetForegroundWindow()
- if($before -eq [IntPtr]::Zero){return $false}
+ $before=Get-FocusSource
+ if($before.Role -eq 'Locked' -and $Mode -eq 'Unlock' -and !$script:lockLogged){
+  Log 'Vergrendelscherm actief bij ontgrendeling. Wacht op bureaublad.'
+  $script:lockLogged=$true
+ }
+ if($before.Role -in 'Locked','Unavailable'){return $false}
  Start-Sleep -Milliseconds 200
- return ((Unlocked) -and [Desk]::GetForegroundWindow() -eq $before)
+ return ((Unlocked) -and [Desk]::GetForegroundWindow() -eq $before.Window)
 }
 function FocusPhotos {
  if(!$c.FocusApp){return $true}
  if((Get-Maintenance) -or !(Unlocked)){return $false}
+ $initial=Get-FocusSource
+ if($initial.Role -eq 'Locked'){
+  Set-FocusResult 'Vergrendelscherm actief. Uitgesteld tot ontgrendeling'
+  return $false
+ }
+ if($initial.Role -eq 'Unavailable'){return $false}
  $target=$c.Apps|Where-Object {$_.Enabled -and $_.Name -eq $c.FocusApp}|Select-Object -First 1
  if(!$target){Set-FocusResult 'Geen actief programma met deze naam';return $false}
  $found=$false
@@ -246,6 +271,7 @@ function FocusPhotos {
    }
    if($h -eq [IntPtr]::Zero){continue}
    $found=$true
+   if(!(Unlocked) -or [Desk]::GetForegroundWindow() -ne $initial.Window){return $false}
    if([Desk]::IsIconic($h)){[void][Desk]::ShowWindowAsync($h,9)}
    # Hand off while the startup window is still visible, then verify after hiding it.
    if([Desk]::GetForegroundWindow() -ne $h){
@@ -256,18 +282,13 @@ function FocusPhotos {
    }
    if($Mode -eq 'Startup' -and $w.IsVisible){$w.Hide();Pump}
    if([Desk]::GetForegroundWindow() -ne $h -and (Unlocked) -and !(Get-Maintenance)){
-    # Only hand off from a verified, enabled program in this workstation's list.
-    $front=[Desk]::GetForegroundWindow()
-    [uint32]$ownerId=0
-    [void][Desk]::GetWindowThreadProcessId($front,[ref]$ownerId)
-    foreach($other in $c.Apps){
-     if(!$other.Enabled -or $other.Name -eq $target.Name){continue}
-     if($ownerId -in @(Get-WorkProcess -VerifiedOnly $other.Path | Select-Object -ExpandProperty Id)){
-      $transfer=[Desk]::Transfer($front,$ownerId,$h,$a.Id)
-      Log "Vensterwissel · $transfer"
-      Start-Sleep -Milliseconds 200
-      break
-     }
+    # Re-read after the direct request. Transfer rechecks both owners and the foreground.
+    $source=Get-FocusSource
+    $other=Get-FrontProgram $source
+    if($other -and $other.Enabled -and $source.Id -ne $a.Id -and (Unlocked) -and !(Get-Maintenance)){
+     $transfer=[Desk]::Transfer($source.Window,$source.Id,$h,$a.Id)
+     Log "Vensterwissel vanuit $($other.Name) · $transfer"
+     Start-Sleep -Milliseconds 200
     }
    }
    # A late window activation after unlock must invalidate the whole sample.
@@ -280,8 +301,9 @@ function FocusPhotos {
    } -intervals $intervals
    if(!$confirmed){
     if(Unlocked){
-     $active=Get-FrontProgram
-     $label=if($active){$active.Name}else{"ander venster (PID=$script:foregroundPid)"}
+     $source=Get-FocusSource
+     $active=Get-FrontProgram $source
+     $label=if($active){$active.Name}elseif($source.Role -eq 'Locked'){'vergrendelscherm'}else{"ander venster (PID=$($source.Id))"}
      Set-FocusResult ('Hoofdvenster niet stabiel vooraan. Voorgrond · '+$label)
     }
     else{Set-FocusResult 'Uitgesteld tot ontgrendeling'}
@@ -334,9 +356,9 @@ if($Mode -eq 'Unlock'){
    Set-FocusResult 'Bureaublad of actief venster nog niet stabiel'
   }
   if($lastChance){
-   # One extra attempt only while another configured application is in front.
+   # One extra attempt only from a verified workstation application or Explorer.
    if(!$ready -or (Get-Maintenance)){break}
-   $active=Get-FrontProgram
+   $active=Get-FrontProgram (Get-FocusSource)
    if(!$active -or !$active.Enabled -or $active.Name -eq $c.FocusApp){break}
    Log "Late vensterwissel naar $($active.Name). Laatste poging voor $($c.FocusApp)."
   }
@@ -437,6 +459,7 @@ if(Unlocked){
   $focusWait=[Diagnostics.Stopwatch]::StartNew()
   do{
    if(FocusPhotos){break}
+   if((Get-FocusSource).Role -eq 'Locked'){break}
    if($w.IsVisible){$w.Hide();Pump}
    if(!(Unlocked) -or (Get-Maintenance)){break}
    Start-Sleep -Milliseconds 500

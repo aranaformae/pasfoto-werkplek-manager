@@ -15,6 +15,15 @@ function Get-WorkProcess([string]$path,[switch]$VerifiedOnly,[switch]$RequireAcc
   }elseif([string]::Equals($actual,$expected,[StringComparison]::OrdinalIgnoreCase)){$candidate}
  }
 }
+# Never infer a trusted Windows shell from a name alone. Only deferral may use a name.
+function Get-DesktopRole($process,[int]$session){
+ if(!$process -or $process.SessionId -ne $session){return 'Unavailable'}
+ if($process.ProcessName -in 'LockApp','LogonUI'){return 'Locked'}
+ if($process.ProcessName -ne 'explorer'){return 'Other'}
+ $expected=Join-Path ([Environment]::GetFolderPath('Windows')) 'explorer.exe'
+ if([string]::Equals($process.MainModule.FileName,$expected,[StringComparison]::OrdinalIgnoreCase)){return 'Explorer'}
+ return 'Unavailable'
+}
 # Require the same main window at every sample, including after a splash screen closes.
 function Test-StableForeground([IntPtr]$expected,[scriptblock]$sample,[int]$intervals=10){
  if($expected -eq [IntPtr]::Zero){return $false}
