@@ -24,6 +24,11 @@ if($Automatic){
  }
  if((Get-Maintenance)){$totals.Paused=$true}
  $totals|ConvertTo-Json|Set-Content -LiteralPath $reportFile -Encoding UTF8
+ if($totals.Active){
+  $reason=if($totals.Blocked){'Limit'}elseif($totals.Errors){'Error'}elseif($totals.Paused){'Paused'}else{'Cleanup'}
+  $level=if($totals.Blocked -or $totals.Errors){1}else{0}
+  Write-WorkEvent Folders $reason $level 0 $totals.Removed
+ }
  $previous=@()
  if(Test-Path -LiteralPath $historyFile){
   try{$previous=@((Get-Content -LiteralPath $historyFile -Raw|ConvertFrom-Json).Rounds|Select-Object -First 49)}catch{$previous=@()}

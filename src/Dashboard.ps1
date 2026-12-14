@@ -78,10 +78,11 @@ function Get-StatusChanges($memory,$rows,[datetime]$now,[bool]$quiet){
    if(($now-$record.Since).TotalSeconds -lt 30){continue}
   }else{$record.Since=$null}
   if($quiet -or ($row.Level -eq $record.Sent -and (!$row.Level -or $row.Code -eq $record.Code))){continue}
+  $previousCode=$record.Code
   $record.Code=$row.Code
   $record.Sent=$row.Level
   $msg=if($row.Level -eq 0){'Hersteld · '+$row.Label}else{$row.Label+' · '+$row.Value}
-  [pscustomobject]@{Level=$row.Level;Message=$msg}
+  [pscustomobject]@{Level=$row.Level;Message=$msg;Key=$key;Previous=$previousCode}
  }
  foreach($key in @($memory.Keys)){if(!$active.ContainsKey($key)){$memory.Remove($key)}}
 }
@@ -150,6 +151,7 @@ function Show-Maintenance([scriptblock]$Inspect){
    param($source,$eventArgs)
    try{
     Set-Maintenance $source.Tag
+    if($source.Tag -eq 'Resume'){Write-WorkEvent Maintenance Resumed 3}else{Write-WorkEvent Maintenance Paused 0}
     $script:lastCheck=[datetime]::MinValue
     $script:nextCleanup=Get-Date
     $tray.Text=if((Get-Maintenance)){'Onderhoud · '+(Get-Maintenance)}else{'Hervat · controle volgt'}

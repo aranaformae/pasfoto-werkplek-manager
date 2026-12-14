@@ -12,6 +12,7 @@ function Get-HealthTip($summary){
  return ("Software {0} | USB {1}{5}Printer {2} | NAS {3}{5}Schijf {4}" -f $summary.Apps,$summary.USB,$summary.Print,$summary.NAS,$summary.Disk,[Environment]::NewLine)
 }
 . (Join-Path $PSScriptRoot 'Hardware.ps1')
+. (Join-Path $PSScriptRoot 'Historie.ps1')
 function CheckHealth([switch]$Basic,[hashtable]$Summary=@{}){
  $Summary.Programs=@{}
  $Summary.Space=@()

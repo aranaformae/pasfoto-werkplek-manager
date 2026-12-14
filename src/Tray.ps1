@@ -61,6 +61,7 @@ function Scan {
   $tray.Icon=if($bad.Count){[Drawing.SystemIcons]::Warning}else{[Drawing.SystemIcons]::Information}
   $now=Get-Date
   if(!$paused){
+   try{Save-ObservedChanges $script:dashboard $updateState $now}catch{Log 'Werkplekhistorie niet beschikbaar.'}
    $quiet=Test-QuietTime $c $now
    $changes=@(Get-StatusChanges $script:alerts $script:dashboard $now $quiet|Sort-Object Level -Descending)
    if($changes.Count){
@@ -123,6 +124,7 @@ function Show-StartupReport($report,[scriptblock]$Inspect){
  }
  Show-ManagerReport $c 'Laatste opstartcontrole' $lines $Inspect
 }
+AddTrayItem 0xe81c 'Werkplekhistorie...' {Show-WorkHistory}
 AddTrayItem 0xe823 'Laatste opstartcontrole...' {Show-StartupReport (Read-LocalStatus 'Opstartstatus.json')}
 AddTrayItem 0xe90f 'Onderhoudsmodus...' {Show-Maintenance}
 $maintenanceItem=$menu.Items[$menu.Items.Count-1]
