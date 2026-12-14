@@ -274,7 +274,7 @@ public static class TrialDesktop {
  if([TrialDesktop]::GetForegroundWindow() -ne $dialog){throw 'Wrong dialog selected'}
  if(Select-String -Path "$base\Opstart.log" -SimpleMatch 'Private fixture title' -Quiet){throw 'Window title logged'}
  Write-Host 'Tray focus command selected interactive dialog over disabled owner OK'
- # Only the disposable copy simulates the shell identity and a denied initial request.
+ # Only the disposable copy simulates the shell identity. Count direct activation attempts.
  # All HWNDs, PID checks, the handoff and stability measurements remain real.
  $trialFile=Join-Path $app 'Pasfoto.ps1'
  $code=[IO.File]::ReadAllText($trialFile)
@@ -284,7 +284,7 @@ if($process.ProcessName -eq 'PWMTrial3'){
  $role=Get-DesktopRole ([pscustomobject]@{SessionId=$process.SessionId;ProcessName=$name;MainModule=@{FileName="$env:SystemRoot\explorer.exe"}}) $sid
 }else{$role=Get-DesktopRole $process $sid}
 '@
- $code=$code.Replace('$role=Get-DesktopRole $process $sid',$model).Replace('$accepted=[Desk]::SetForegroundWindow($h)','$accepted=$false')
+ $code=$code.Replace('$role=Get-DesktopRole $process $sid',$model).Replace('[Desk]::SetForegroundWindow($h)','$(Add-Content "$base\direct.fixture" "direct";[Desk]::SetForegroundWindow($h))')
  Set-Content $trialFile $code -Encoding UTF8
  $c.Apps=@($c.Apps|Where-Object Name -ne 'Trial3')
  $c.DonationEnabled=$false
@@ -299,9 +299,18 @@ if($process.ProcessName -eq 'PWMTrial3'){
  $trial=Start-Process wscript.exe -ArgumentList ('//B //NoLogo "'+$app+'\TaskHost.vbs" Unlock') -PassThru
  Wait-Log 'Vergrendelscherm actief bij ontgrendeling'
  if([TrialDesktop]::GetForegroundWindow() -ne $shellWindow -or (Get-Content "$base\Foreground.txt" -Raw).Trim() -ne 'stale'){throw 'Lock deferral failed'}
+ $watch=[Diagnostics.Stopwatch]::StartNew()
  Remove-Item "$base\locked.fixture"
+ while([TrialDesktop]::GetForegroundWindow() -ne $dialog -and $watch.ElapsedMilliseconds -lt 10000){Start-Sleep -Milliseconds 20}
+ $firstSeen=$watch.ElapsedMilliseconds
+ if($trial.HasExited -or (Get-Content "$base\Foreground.txt" -Raw).Trim() -ne 'stale'){throw 'Foreground confirmed prematurely'}
+ Write-Host "Fixture shell available to live dialog foreground: $firstSeen ms"
  if(!$trial.WaitForExit(25000) -or $trial.ExitCode -ne 0){throw 'Shell handoff timeout'}
  Wait-Log '[Unlock] Vensterwissel vanuit Windows Verkenner'
  if([TrialDesktop]::GetForegroundWindow() -ne $dialog -or (Get-Content "$base\Foreground.txt" -Raw).Trim() -ne ($diagnosis.Token+'|Trial2')){throw 'Wrong foreground after simulated unlock'}
- Write-Host 'Simulated LockApp to Explorer with rejected request and live modal handoff OK'
+ if($watch.ElapsedMilliseconds-$firstSeen -lt 3700){throw 'Stability check too short'}
+ if(Test-Path "$base\direct.fixture"){throw 'Redundant direct activation from shell'}
+ $part=((Get-Content "$base\Opstart.log" -Raw) -split 'Vergrendelscherm actief bij ontgrendeling')[-1]
+ if(([regex]::Matches($part,'Vensterwissel vanuit Windows Verkenner')).Count -ne 1 -or $part -notmatch 'Venster vooraan na \d+ ms'){throw 'Unexpected activation or timing'}
+ Write-Host 'Simulated LockApp to Explorer: one transfer, four seconds stable, no direct request OK'
 }finally{Get-Content "$base\Opstart.log" -ErrorAction SilentlyContinue}

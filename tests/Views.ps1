@@ -449,6 +449,8 @@ marker.Close
    if($proc.HasExited -or (Get-Date) -gt $until){throw 'Paused tray did not start'}
    Start-Sleep -Milliseconds 250
   }
+  $proc.Refresh()
+  $firstMB=[Math]::Round($proc.PrivateMemorySize64/1MB,1)
   Start-Sleep -Seconds 11
   if($proc.HasExited -or (Test-Path "$base\request.txt")){throw 'Unexpected automatic update during maintenance'}
   Set-Maintenance Resume
@@ -459,9 +461,20 @@ marker.Close
   }
   Start-Sleep -Milliseconds 300
   if((Get-Content "$base\request.txt" -Raw).Trim() -ne 'AutoStartup'){throw 'Incorrect resumed request'}
+  $proc.Refresh()
+  Write-Host "Tray sample: initial private MB=$firstMB, current MB=$([Math]::Round($proc.PrivateMemorySize64/1MB,1)), peak working set MB=$([Math]::Round($proc.PeakWorkingSet64/1MB,1)), handles=$($proc.HandleCount)"
   Write-Host 'Live tray timer: auto update request paused and resumed with fixture host OK'
  }finally{
   Set-Content "$base\UpdatePause.flag" 'test'
   if(!$proc.WaitForExit(30000)){throw 'Tray failed to exit'}
+  $limit=(Get-Date).AddSeconds(30)
+  do{
+   $left=@(Get-CimInstance Win32_Process -Filter ("ParentProcessId="+$proc.Id))
+   if(!$left.Count){break}
+   Start-Sleep -Milliseconds 500
+  }while((Get-Date) -lt $limit)
+  if($left.Count){throw 'Tray child processes still active after shutdown'}
+  Write-Host 'Tray exit and child process cleanup OK'
+  $proc.Dispose()
  }
 }

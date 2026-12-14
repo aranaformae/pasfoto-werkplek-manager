@@ -1,5 +1,6 @@
 ﻿param([ValidateSet('Startup','Unlock','Donation','Focus')][string]$Mode='Startup')
 $ErrorActionPreference='Stop'
+$taskClock=[Diagnostics.Stopwatch]::StartNew()
 $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
 New-Item -ItemType Directory -Path $base -Force | Out-Null
 $log=Join-Path $base 'Opstart.log'
@@ -44,7 +45,10 @@ function DoneFocus {
  try{return ([IO.File]::Exists($marker) -and [IO.File]::ReadAllText($marker).Trim() -eq $focusToken)}
  catch{return $false}
 }
-Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,UIAutomationClient,UIAutomationTypes
+# A confirmed unlock without a donation check needs no window interop at all.
+if($Mode -eq 'Unlock' -and !$c.DonationEnabled -and (!$c.FocusApp -or (DoneFocus))){return}
+if($Mode -eq 'Startup'){Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase}
+if($c.DonationEnabled -and $Mode -ne 'Focus'){Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes}
 Add-Type -TypeDefinition @'
 using System; using System.Runtime.InteropServices;
 public static class Desk {
@@ -245,7 +249,8 @@ function Test-FocusDesktop {
   $script:lockLogged=$true
  }
  if($before.Role -in 'Locked','Unavailable'){return $false}
- Start-Sleep -Milliseconds 200
+ if($Mode -eq 'Unlock' -and $before.Role -eq 'Explorer'){Start-Sleep -Milliseconds 50}
+ else{Start-Sleep -Milliseconds 200}
  return ((Unlocked) -and [Desk]::GetForegroundWindow() -eq $before.Window)
 }
 function FocusPhotos {
@@ -273,23 +278,32 @@ function FocusPhotos {
    $found=$true
    if(!(Unlocked) -or [Desk]::GetForegroundWindow() -ne $initial.Window){return $false}
    if([Desk]::IsIconic($h)){[void][Desk]::ShowWindowAsync($h,9)}
-   # Hand off while the startup window is still visible, then verify after hiding it.
-   if([Desk]::GetForegroundWindow() -ne $h){
+   # On unlock go straight from a verified shell to the selected window.
+   $shellFirst=$Mode -eq 'Unlock' -and $initial.Role -eq 'Explorer'
+   $requested=$false
+   if(!$shellFirst -and [Desk]::GetForegroundWindow() -ne $h){
     if(![Desk]::Usable($h,$a.Id)){continue}
-    $accepted=[Desk]::SetForegroundWindow($h)
-    if($script:lastRequest -ne $accepted){$state=if($accepted){'Geaccepteerd'}else{'Geweigerd'};Log "Activeringsverzoek · $state";$script:lastRequest=$accepted}
-    Start-Sleep -Milliseconds 200
+    $requested=[Desk]::SetForegroundWindow($h)
+    if($requested){Start-Sleep -Milliseconds 200}
    }
    if($Mode -eq 'Startup' -and $w.IsVisible){$w.Hide();Pump}
    if([Desk]::GetForegroundWindow() -ne $h -and (Unlocked) -and !(Get-Maintenance)){
-    # Re-read after the direct request. Transfer rechecks both owners and the foreground.
     $source=Get-FocusSource
+    if($shellFirst -and ($source.Role -ne 'Explorer' -or $source.Window -ne $initial.Window)){return $false}
     $other=Get-FrontProgram $source
     if($other -and $other.Enabled -and $source.Id -ne $a.Id -and (Unlocked) -and !(Get-Maintenance)){
      $transfer=[Desk]::Transfer($source.Window,$source.Id,$h,$a.Id)
      Log "Vensterwissel vanuit $($other.Name) · $transfer"
-     Start-Sleep -Milliseconds 200
+     if($shellFirst -and $transfer -in 'Geweigerd','Bron niet beschikbaar','Doel niet beschikbaar' -and
+        (Unlocked) -and !(Get-Maintenance) -and [Desk]::GetForegroundWindow() -eq $source.Window -and [Desk]::Usable($h,$a.Id)){
+      [void][Desk]::SetForegroundWindow($h)
+     }
     }
+   }
+   # Stop waiting as soon as the foreground actually changes.
+   for($tick=0;$tick -lt 10 -and [Desk]::GetForegroundWindow() -ne $h;$tick++){Start-Sleep -Milliseconds 20}
+   if($Mode -eq 'Unlock' -and [Desk]::GetForegroundWindow() -eq $h -and ![Desk]::IsIconic($h)){
+    Log "Venster vooraan na $($taskClock.ElapsedMilliseconds) ms vanaf taakstart. Stabiliteitscontrole gestart."
    }
    # A late window activation after unlock must invalidate the whole sample.
    $intervals=if($Mode -eq 'Unlock'){20}else{10}
