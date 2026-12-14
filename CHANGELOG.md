@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.1-beta.6
+
+- De ontgrendeltaak controleert of het actieve venster stabiel is en kiest een bruikbaar venster van het geverifieerde programma. Een dialoog die het hoofdvenster blokkeert krijgt voorrang.
+- Met **Voorkeursprogramma naar voorgrond** in het systeemvak kun je de keuze opnieuw toepassen. De actie start of sluit geen werkprogramma’s.
+- Opstart.log onderscheidt geweigerde activering, een gewijzigde voorgrond en een uitgeschakeld of niet reagerend venster. De diagnose gebruikt procesnummers en aantallen zonder venstertitels.
+
 ## 3.2.1-beta.5
 
 - Bij ontgrendeling bevestigt de manager het gekozen hoofdvenster na vier seconden op de voorgrond. Neemt een ander ingeschakeld programma uit de lijst aan het einde van de wachttijd de voorgrond over, dan volgt één extra poging.
