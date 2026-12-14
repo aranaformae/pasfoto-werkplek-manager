@@ -1,6 +1,6 @@
 # Pasfoto Werkplek Manager
 
-Windows 11 Pro / Windows PowerShell 5.1 werkplekbeheer voor digiCamControl, ID Photos Pro 8 en Phocs. Startprogramma's, ARSO-ontgrendeling, WPF, systeemvak, hardware- en opslagcontroles. **3.2.0-beta.7 is in ontwikkeling. Publicatie vereist aparte bevestiging. De stabiele versie is nog niet vrijgegeven.**
+Windows 11 Pro / Windows PowerShell 5.1 werkplekbeheer voor digiCamControl, ID Photos Pro 8 en Phocs. Startprogramma's, ARSO-ontgrendeling, WPF, systeemvak, hardware- en opslagcontroles. **3.2.0-beta.7 is een testversie. De stabiele versie is nog niet vrijgegeven.**
 
 ## Installatie
 

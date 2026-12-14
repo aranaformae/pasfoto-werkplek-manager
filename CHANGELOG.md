@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.2.0-beta.7 (in ontwikkeling)
+## 3.2.0-beta.7
 
 - Werkplekdashboard met programma- en apparaatstatus, laatste mapcontrole en updates, diagnose en herstelknoppen.
 - Meldingen bij statuswijzigingen en herstel met een instelbare stille periode, vertraagde NAS-waarschuwingen en kritiek niveau voor schijfruimte.
