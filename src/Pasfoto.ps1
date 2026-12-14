@@ -171,13 +171,40 @@ function Say($i,$s,$color='#555555'){ $rows[$i].Text=$s;$rows[$i].Foreground=$co
 function Warn($i,$s){$script:warn++;Say $i $s '#B45D00'}
 function Progress($n){$ui.Progress.Maximum=$labels.Count;$ui.Progress.Value=$n;$ui.Percent.Text=('{0:0}%' -f (100*$n/$labels.Count));Pump}
 function WaitFor([int]$seconds,[scriptblock]$test){$script:skip=$false;$sw=[Diagnostics.Stopwatch]::StartNew();do{Pump;if($script:skip){return 'Skipped'};if(& $test){return 'Ready'};$ui.Countdown.Text=('Maximaal {0} sec. wachten - SPATIE om over te slaan' -f [Math]::Max(0,[Math]::Ceiling($seconds-$sw.Elapsed.TotalSeconds)));Start-Sleep -Milliseconds 250}while($sw.Elapsed.TotalSeconds -lt $seconds);return 'Timeout'}
+function Wait-StartupProbe($operation,$seconds){
+ $slot=@{}
+ $script:skip=$false
+ try{
+  Start-Probe $slot $operation $seconds
+  do{
+   $left=[Math]::Max(0,[Math]::Ceiling($seconds-$slot.Clock.Elapsed.TotalSeconds))
+   $ui.Countdown.Text="Maximaal $left sec. wachten - SPATIE om over te slaan"
+   Pump
+   if($script:skip){return 'INFO: Controle overgeslagen'}
+   $answer=Receive-Probe $slot
+   if(!$answer){Start-Sleep -Milliseconds 80}
+  }until($answer)
+  if($answer.Failure){return "WAARSCHUWING: $operation - $($answer.Failure)"}
+  return $answer.Lines
+ }catch{return "WAARSCHUWING: $operation niet beschikbaar"}
+ finally{Close-Probe $slot;$ui.Countdown.Text=''}
+}
 $w.Show();Pump
 try{
  $msgs=@();$bad=$false;$critical=$false
  foreach($d in [IO.DriveInfo]::GetDrives()){if($d.DriveType -ne 'Fixed' -or -not $d.IsReady){continue};$gb=$d.AvailableFreeSpace/1GB;$pct=100*$d.AvailableFreeSpace/$d.TotalSize;$msgs+=('{0} {1:N1} GB vrij ({2:N0}%)' -f $d.Name,$gb,$pct);if($gb -lt $c.CriticalGB){$critical=$true};if($gb -lt $c.LowGB -or $pct -lt $c.LowPercent){$bad=$true}}
  if($critical){$script:warn++;Say 0 ($msgs -join ' | ') '#B91C1C'}elseif($bad -or !$msgs.Count){Warn 0 ($msgs -join ' | ')}else{Say 0 ($msgs -join ' | ') '#21844A'}
 }catch{Warn 0 "Schijfcontrole mislukt: $_"};Progress 1
-Say 1 'Windows voorbereiden';$r=WaitFor $c.InitialWait {$false};if((Get-Maintenance)){return};try{ReconnectShares}catch{Log 'NAS-herverbinding niet gelukt'};Say 1 $(if($r -eq 'Skipped'){'Overgeslagen'}else{'Gereed'}) '#21844A';Progress 2
+Say 1 'Windows voorbereiden';$r=WaitFor $c.InitialWait {$false};if((Get-Maintenance)){return};
+$networkChecks=@()
+if(@($c.NetworkShares).Count){
+ Say 1 'Netwerkstations verbinden en controleren…'
+ $networkChecks=@(Wait-StartupProbe Connect 10)
+}
+if($networkChecks -match '^WAARSCHUWING'){Say 1 'Controleer de netwerkstations' '#B45D00'}
+elseif($networkChecks -match 'overgeslagen' -or $r -eq 'Skipped'){Say 1 'Overgeslagen'}
+else{Say 1 'Gereed' '#21844A'}
+Progress 2
 for($i=0;$i -lt $c.Apps.Count;$i++){
  $app=$c.Apps[$i];$row=$i+2
  $watch=[Diagnostics.Stopwatch]::StartNew()
@@ -203,7 +230,8 @@ for($i=0;$i -lt $c.Apps.Count;$i++){
 }
 if(Unlocked){$pr=Popup;if($pr -eq 'Unresolved'){Warn ($labels.Count-1) 'Donatiemelding niet veilig gesloten'}}
 foreach($a in $c.Apps){if(@(Proc $a.Path).Count -eq 0){$script:warn++;Log "Niet actief: $($a.Name)"}}
-try{$checks=@(CheckHealth -Basic);foreach($check in $checks){Log $check;if($check -match '^WAARSCHUWING'){$script:warn++}}}catch{Log "Controle: $_"};Progress $labels.Count;$ui.Countdown.Text='';$script:finished=$true
+Say ($labels.Count-1) 'Apparaten en opslag controleren…'
+try{$checks=@(Wait-StartupProbe Basic 25)+$networkChecks;foreach($check in $checks){Log $check;if($check -match '^WAARSCHUWING'){$script:warn++}}}catch{Log "Controle: $_"};Progress $labels.Count;$ui.Countdown.Text='';$script:finished=$true
 if($script:warn){$ui.Headline.Text='Aandacht vereist';$ui.Status.Text='Controleer de meldingen. Details blijven beschikbaar via het systeemvak.';Say ($labels.Count-1) "$script:warn waarschuwing(en)" '#B45D00';$ui.Skip.Content='Sluiten en verdergaan';if(Unlocked){$null=WaitFor 30 {!(Unlocked) -or !$w.IsVisible}}}else{$ui.Headline.Text='Werkplek gereed';$ui.Status.Text='De opstartcontroles zijn afgerond.';Say ($labels.Count-1) 'Gereed' '#21844A';$null=WaitFor $c.CloseSeconds {$false}}
 $w.Topmost=$false;$w.Hide();if(Unlocked){if((Popup) -eq 'OK' -and !(DoneFocus)){if(!(FocusPhotos)){Log 'Voorgrond niet bevestigd; opnieuw bij ontgrendeling.'}}};$script:startupReport.Complete=$true;if($c.TrayEnabled){try{$taskSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$service=New-Object -ComObject 'Schedule.Service';$service.Connect();$task=$service.GetFolder('\').GetTask("PasfotoWerkplek-Tray-$taskSid");$null=$task.Run($null);Log 'Onafhankelijke systeemvaktaak aangeroepen.'}catch{Log "Systeemvaktaak niet beschikbaar; directe start: $_";Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Tray')}};$w.Dispatcher.InvokeShutdown()
 }catch{Log "FATAAL: $_";if($Mode -eq 'Startup'){try{[void][System.Windows.MessageBox]::Show($_.Exception.Message,'Pasfoto Werkplek')}catch{}}}finally{if($owned){if($script:startupReport){

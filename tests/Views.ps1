@@ -29,6 +29,7 @@ function Render-Page($dialog,$name){
 function Press-Button($dialog,$name){
  $dialog.FindName($name).RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
 }
+& "$PSScriptRoot\Responsiveness.ps1"
 & "$app\Instellingen.ps1" -Preview {
  param($dialog)
  foreach($category in 'Camera','Printers','Shares'){
