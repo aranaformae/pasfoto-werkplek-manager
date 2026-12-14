@@ -13,6 +13,7 @@ while($null -ne ($action=[Console]::In.ReadLine())){
   $summary=@{}
   $lines=@()
   $choices=@()
+  $action=$action.TrimStart([char]0xfeff)
   switch($action){
    'Health' {$lines=@(CheckHealth -Summary $summary -WithoutNetwork)}
    'Basic' {$lines=@(CheckHealth -Summary $summary -Basic -WithoutNetwork)}

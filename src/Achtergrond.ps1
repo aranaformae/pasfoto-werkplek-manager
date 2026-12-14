@@ -49,5 +49,12 @@ function Receive-Probe($slot){
   $result=[Management.Automation.PSSerializer]::Deserialize($xml)
   if($result -isnot [hashtable] -or $result.Action -ne $slot.Action){throw 'Ongeldig antwoord.'}
   return $result
- }catch{Close-Probe $slot;return @{Failure='Controle onderbroken'}}
+ }catch{
+  if($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted'){
+   Write-Host "Protocol error at $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.GetType().Name), length $($raw.Length)"
+   if($slot.Errors.IsCompleted){Write-Host ($slot.Errors.Result -split '\r?\n'|Where-Object {$_ -match 'FullyQualifiedErrorId'}|Select-Object -First 1)}
+  }
+  Close-Probe $slot
+  return @{Failure='Controle onderbroken'}
+ }
 }
