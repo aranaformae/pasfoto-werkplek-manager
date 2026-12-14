@@ -91,14 +91,14 @@ function Show-Dashboard($settings,$rows,$paused,[scriptblock]$Inspect){
 '@
  $buttons=@'
 <Button Name="Details" Content="Diagnose"/>
-<Button Name="Missing" Content="Ontbrekende starten"/>
+<Button Name="Missing" Content="Ontbrekende apps starten"/>
 <Button Name="Connect" Content="NAS verbinden"/>
 <Button Name="Maintenance" Content="Onderhoud"/>
 <Button Name="Refresh" Content="Vernieuwen" Style="{StaticResource Primary}"/>
 '@
  $window=New-ManagerWindow $settings 'Werkplekdashboard' $body $buttons 870 820
  $count=@($rows|Where-Object {$_.Level -gt 0}).Count
- $window.FindName('Overview').Text=if($count){"Aandacht nodig voor $count onderdelen"}else{'Geen waarschuwingen'}
+ $window.FindName('Overview').Text=if($count -eq 1){'1 onderdeel vraagt aandacht'}elseif($count){"$count onderdelen vragen aandacht"}else{'Geen waarschuwingen'}
  $window.FindName('Stamp').Text='Controle om '+(Get-Date -Format 'HH:mm')
  if($paused){$window.FindName('PauseInfo').Text="Onderhoud actief $paused. Automatische acties zijn gepauzeerd."}
  else{$window.FindName('PauseInfo').Visibility='Collapsed'}
@@ -106,7 +106,7 @@ function Show-Dashboard($settings,$rows,$paused,[scriptblock]$Inspect){
   if($row.Key -in 'Restart','Encryption','Load' -and $row.Level -eq 0){continue}
   $line=[Windows.Controls.DockPanel]::new()
   $line.Margin='0,2'
-  $line.Background='#F7F7F7'
+  $line.Background=switch($row.Level){2{'#FFEBEB'} 1{'#FFF4E4'} default{'#F7F7F7'}}
   $color=switch($row.Level){2{'#B51923'} 1{'#9B4A00'} 0{'#197141'} default{'#626262'}}
   foreach($field in 'Label','Value'){
    $cell=[Windows.Controls.TextBlock]::new()

@@ -327,3 +327,49 @@ Write-Host 'All manager views rendered, action count, validation and settings ro
  try{$icon.Text=$tip;if($tip.Length -gt 63 -or $icon.Text -notmatch 'NAS Fout'){throw 'Invalid tooltip'}}finally{$icon.Dispose()}
  Write-Host 'Device selection, manual entries, duplicate names, hardware states and NotifyIcon tooltip OK'
 }
+
+# Run the real five-second timer. Substitute only the update host so no release is fetched.
+& {
+ $env:LOCALAPPDATA=Join-Path $env:RUNNER_TEMP 'PausedTray'
+ $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
+ $app=Join-Path $base 'App'
+ $null=New-Item -ItemType Directory $base
+ Copy-Item "$root\src" $app -Recurse
+ Copy-Item "$root\release-public-key.xml" "$base\UpdatePublicKey.xml"
+ $settings=Get-Content "$app\defaults.json" -Raw|ConvertFrom-Json
+ $settings.Apps=@()
+ $settings.UpdateMode='startup'
+ $settings|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
+ @'
+Option Explicit
+Dim fs,marker
+Set fs=CreateObject("Scripting.FileSystemObject")
+Set marker=fs.CreateTextFile(fs.BuildPath(fs.GetParentFolderName(WScript.ScriptFullName),"request.txt"),True)
+marker.WriteLine WScript.Arguments(0)
+marker.Close
+'@ |Set-Content "$base\UpdateHost.vbs" -Encoding Ascii
+ . "$app\Beheer.ps1"
+ Set-Maintenance '15'
+ $proc=Start-Process powershell.exe -ArgumentList ('-NoProfile -STA -ExecutionPolicy Bypass -File "'+$app+'\TrayHost.ps1"') -PassThru
+ try{
+  $until=(Get-Date).AddSeconds(20)
+  while(!(Test-Path "$base\TrayReady.json")){
+   if($proc.HasExited -or (Get-Date) -gt $until){throw 'Paused tray did not start'}
+   Start-Sleep -Milliseconds 250
+  }
+  Start-Sleep -Seconds 11
+  if($proc.HasExited -or (Test-Path "$base\request.txt")){throw 'Unexpected automatic update during maintenance'}
+  Set-Maintenance Resume
+  $until=(Get-Date).AddSeconds(20)
+  while(!(Test-Path "$base\request.txt")){
+   if($proc.HasExited -or (Get-Date) -gt $until){Get-Content "$base\Opstart.log";throw 'Automatic update did not resume'}
+   Start-Sleep -Milliseconds 250
+  }
+  Start-Sleep -Milliseconds 300
+  if((Get-Content "$base\request.txt" -Raw).Trim() -ne 'AutoStartup'){throw 'Incorrect resumed request'}
+  Write-Host 'Live tray timer: auto update request paused and resumed with fixture host OK'
+ }finally{
+  Set-Content "$base\UpdatePause.flag" 'test'
+  if(!$proc.WaitForExit(30000)){throw 'Tray failed to exit'}
+ }
+}
