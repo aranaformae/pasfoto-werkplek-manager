@@ -59,11 +59,14 @@ public static class Desk {
 [StructLayout(LayoutKind.Sequential)] struct NativeMessage { public IntPtr hwnd; public uint id; public IntPtr w,l; public uint time; public int x,y; public uint reserved; }
 [DllImport("user32.dll")] static extern bool PeekMessage(out NativeMessage message,IntPtr window,uint first,uint last,uint flags);
 [DllImport("user32.dll")] static extern bool AttachThreadInput(uint caller,uint other,bool attach);
+[DllImport("user32.dll")] static extern IntPtr SetActiveWindow(IntPtr window);
+[DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr window);
 [DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr window);
 [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
 static int transferring;
-public static void Transfer(IntPtr front,uint owner,IntPtr target,uint destination) {
- if(System.Threading.Interlocked.Exchange(ref transferring,1)!=0) return;
+public static string Transfer(IntPtr front,uint owner,IntPtr target,uint destination) {
+ if(System.Threading.Interlocked.Exchange(ref transferring,1)!=0) return "Nog bezig";
+ string result="Venster gewijzigd";
  // Keep the host dispatcher independent of the other application's message queue.
  var worker=new System.Threading.Thread(delegate() {
   try {
@@ -72,16 +75,23 @@ public static void Transfer(IntPtr front,uint owner,IntPtr target,uint destinati
    uint current=GetCurrentThreadId(), pid;
    uint other=GetWindowThreadProcessId(front,out pid);
    if(other==0 || owner!=pid || GetForegroundWindow()!=front || IsHungAppWindow(front)) return;
-   if(GetWindowThreadProcessId(target,out pid)==0 || destination!=pid || !IsWindowEnabled(target) || IsHungAppWindow(target)) return;
-   if(!AttachThreadInput(current,other,true)) return;
+   uint targetThread=GetWindowThreadProcessId(target,out pid);
+   if(targetThread==0 || destination!=pid || !IsWindowEnabled(target) || IsHungAppWindow(target)) return;
+   if(!AttachThreadInput(current,other,true)){ result="Bron niet beschikbaar"; return; }
    try {
-    if(GetForegroundWindow()==front) SetForegroundWindow(target);
+    if(GetForegroundWindow()!=front) return;
+    if(!AttachThreadInput(current,targetThread,true)){ result="Doel niet beschikbaar"; return; }
+    try {
+     BringWindowToTop(target);
+     SetActiveWindow(target);
+     result=SetForegroundWindow(target) ? "Aangevraagd" : "Geweigerd";
+    } finally { AttachThreadInput(current,targetThread,false); }
    } finally { AttachThreadInput(current,other,false); }
   } finally { System.Threading.Interlocked.Exchange(ref transferring,0); }
  });
  worker.IsBackground=true;
  worker.Start();
- worker.Join(350);
+ return worker.Join(350) ? result : "Wachttijd verstreken";
 }
 }
 '@
@@ -194,7 +204,8 @@ function FocusPhotos {
     foreach($other in $c.Apps){
      if(!$other.Enabled -or $other.Name -eq $target.Name){continue}
      if($ownerId -in @(Get-WorkProcess -VerifiedOnly $other.Path | Select-Object -ExpandProperty Id)){
-      [Desk]::Transfer($front,$ownerId,$h,$a.Id)
+      $transfer=[Desk]::Transfer($front,$ownerId,$h,$a.Id)
+      Log "Vensterwissel · $transfer"
       Start-Sleep -Milliseconds 200
       break
      }
