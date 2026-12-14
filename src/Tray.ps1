@@ -36,6 +36,17 @@ $menu=New-Object Windows.Forms.ContextMenuStrip;$tray.ContextMenuStrip=$menu
 $script:last=@();$script:alerts=@{};$script:dashboard=@();$script:busy=$false;$script:lastCheck=Get-Date
 . (Join-Path $PSScriptRoot 'Dashboard.ps1')
 Set-ManagerMenu $menu $c
+$healthyIcon=[ManagerMenuRenderer]::CreateHealthyIcon()
+function Get-TrayIcon($rows,$failed,$paused){
+ if($failed -or ($rows|Where-Object {$_.Level -gt 0})){return [Drawing.SystemIcons]::Warning}
+ if($paused -or !$rows.Count){return [Drawing.SystemIcons]::Information}
+ foreach($row in $rows){
+  if($row.Level -lt 0 -and $row.Key -notin 'Updates','Folders' -and $row.Value -ne 'Niet ingesteld'){
+   return [Drawing.SystemIcons]::Information
+  }
+ }
+ return $healthyIcon
+}
 function AddTrayItem([int]$icon,[string]$text,[scriptblock]$action){
  $it=$menu.Items.Add($text)
  $it.Tag=[string][char]$icon
@@ -172,8 +183,7 @@ function Receive-Scan {
   $updateState=Read-LocalStatus 'UpdateStatus.json'
   $script:dashboard=@(Get-DashboardRows $c $summary $folderState $updateState)
   $tray.Text=if($paused){"Onderhoud · $paused"}else{Get-HealthTip $summary}
-  $bad=@($script:dashboard|Where-Object {$_.Level -gt 0})
-  $tray.Icon=if($bad.Count -or $script:failed){[Drawing.SystemIcons]::Warning}else{[Drawing.SystemIcons]::Information}
+  $tray.Icon=Get-TrayIcon $script:dashboard $script:failed $paused
   $now=Get-Date
   if(!$paused){
    try{Save-ObservedChanges $script:dashboard $updateState $now}catch{Log 'Werkplekhistorie niet beschikbaar.'}
@@ -300,6 +310,7 @@ $timer.Add_Tick({
     Paint-Dashboard
    }
    if(!$script:busy){Close-Probe $script:localSlot;Close-Probe $script:networkSlot}
+   $tray.Icon=[Drawing.SystemIcons]::Information
    $tray.Text="Onderhoud · $paused";$script:lastCheck=[datetime]::MinValue;return}
   if(StartupBusy){return}
   try{LoadConfig}catch{$tray.Text='Configuratie beschadigd · Open Instellingen';$tray.Icon=[Drawing.SystemIcons]::Warning;return}
@@ -335,4 +346,4 @@ finally{
  if($script:scanTimer){$script:scanTimer.Stop();$script:scanTimer.Dispose()}
  if($script:localSlot){Close-Probe $script:localSlot}
  if($script:networkSlot){Close-Probe $script:networkSlot}
- if($timer){$timer.Stop();$timer.Dispose()};if($tray){$tray.Visible=$false;$tray.Dispose()};if($menu){$menu.Dispose()};if($context){$context.Dispose()};if($owned){$mutex.ReleaseMutex()};if($mutex){$mutex.Dispose()}}
+ if($timer){$timer.Stop();$timer.Dispose()};if($tray){$tray.Visible=$false;$tray.Dispose()};if($healthyIcon){$healthyIcon.Dispose()};if($menu){$menu.Dispose()};if($context){$context.Dispose()};if($owned){$mutex.ReleaseMutex()};if($mutex){$mutex.Dispose()}}

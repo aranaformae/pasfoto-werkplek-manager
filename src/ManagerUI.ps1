@@ -144,6 +144,23 @@ using System.Drawing;
 using System.Windows.Forms;
 public sealed class ManagerMenuRenderer : ToolStripSystemRenderer {
  public string Company,Version;
+ [System.Runtime.InteropServices.DllImport("user32.dll")]
+ static extern bool DestroyIcon(IntPtr handle);
+ public static Icon CreateHealthyIcon(){
+  using(var bitmap=new Bitmap(32,32))
+  using(var graphics=Graphics.FromImage(bitmap))
+  using(var green=new SolidBrush(Color.FromArgb(16,157,87)))
+  using(var check=new Pen(Color.White,3.8f)){
+   graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+   graphics.FillEllipse(green,1,1,30,30);
+   check.StartCap=check.EndCap=System.Drawing.Drawing2D.LineCap.Round;
+   check.LineJoin=System.Drawing.Drawing2D.LineJoin.Round;
+   graphics.DrawLines(check,new Point[]{new Point(8,16),new Point(14,22),new Point(24,10)});
+   IntPtr handle=bitmap.GetHicon();
+   try{using(var icon=Icon.FromHandle(handle)){return (Icon)icon.Clone();}}
+   finally{DestroyIcon(handle);}
+  }
+ }
  static Color Red=Color.FromArgb(218,35,44), Ink=Color.FromArgb(24,24,24);
  protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){e.Graphics.Clear(Color.White);}
  protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e){

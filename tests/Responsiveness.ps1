@@ -31,6 +31,19 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary,[switch]$WithoutNetwork)
  $trial=@{Ticks=0;Children=@()}
  & "$app\Tray.ps1" -Preview {
   param($popup)
+  $bitmap=$healthyIcon.ToBitmap()
+  try{
+   $green=$bitmap.GetPixel(16,6)
+   $white=$bitmap.GetPixel(14,22)
+   if($green.G -le $green.R -or $green.G -le $green.B -or $white.R -lt 220){throw 'Green check artwork failed'}
+   $bitmap.Save("$targetDir\gezond.png",[Drawing.Imaging.ImageFormat]::Png)
+  }finally{$bitmap.Dispose()}
+  foreach($level in -1,0,1,2){
+   $testRows=@(New-StatusRow Disk Disk Test $level)
+   $icon=Get-TrayIcon $testRows $false $false
+   if(($icon.Handle -eq $healthyIcon.Handle) -ne ($level -eq 0)){throw "Wrong status icon for $level"}
+   if((Get-TrayIcon $testRows $false $true).Handle -eq $healthyIcon.Handle){throw 'Green during maintenance'}
+  }
   Show-Dashboard $c @() '' -Live -Inspect {
    param($panel)
    # Use the same modal WPF dispatcher loop as the tray in production.
@@ -71,7 +84,8 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary,[switch]$WithoutNetwork)
      if($pass -eq 2){
       if($message.Text -notmatch 'Tijdslimiet' -or $tray.Text -notmatch 'NAS \?'){throw 'Missing timeout feedback'}
      }elseif(!$trial.PartialSeen -or $message.Text -notmatch 'afgerond' -or $tray.Text -notmatch 'NAS OK'){throw "No recovery or partial progress $($message.Text)"}
-     if($pass -eq 3){$trial.Done=$true;$panel.Close();return}
+     if(($tray.Icon.Handle -eq $healthyIcon.Handle) -ne ($pass -ne 2)){throw 'Live icon did not follow timeout and recovery'}
+     if($pass -eq 3){Write-Host 'Green check artwork, warning, maintenance, timeout and recovery OK';$trial.Done=$true;$panel.Close();return}
      $trial.Pass++
      $trial.Start=$true
     }catch{$trial.Error=$_.Exception.Message;$panel.Close()}
