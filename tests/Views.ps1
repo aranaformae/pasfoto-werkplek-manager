@@ -269,6 +269,7 @@ Show-ManagerReport $fixture 'Werkplekstatus' @('OK  digiCamControl','OK  ID Phot
   $bmp.Save("$targetDir\menu.png",[Drawing.Imaging.ImageFormat]::Png)
  }finally{$bmp.Dispose();$popup.Close()}
 }
+& "$PSScriptRoot\Monitoring.ps1"
 Write-Host 'All manager views rendered, action count, validation and settings round trip OK'
 
 # Mock only enumeration. Use real controls and a private, disposable config.
