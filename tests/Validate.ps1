@@ -5,14 +5,14 @@ function Assert($condition,$message){if(!$condition){throw $message}}
 foreach($f in Get-ChildItem -LiteralPath (Split-Path $Source -Parent) -Recurse -Filter '*.ps1' -File){$t=$null;$e=$null;$null=[Management.Automation.Language.Parser]::ParseFile($f.FullName,[ref]$t,[ref]$e);if($e.Count){throw (($e|ForEach-Object {"$($f.Name):$($_.Extent.StartLineNumber): $($_.Message)"}) -join "`n")};Write-Host "Syntax OK: $($f.Name)"}
 Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Windows.Forms,System.Drawing
 [xml]$x=Get-Content (Join-Path $Source 'Pasfoto.xaml') -Raw;$r=New-Object System.Xml.XmlNodeReader $x;$window=[Windows.Markup.XamlReader]::Load($r);$r.Dispose()
-foreach($name in 'Headline','Status','Progress','Percent','Rows','Countdown','Details','Skip','Logo','CompanyName'){Assert ($null -ne $window.FindName($name)) "WPF-element ontbreekt: $name"}
+foreach($name in 'Headline','Status','Progress','Percent','Rows','Countdown','Details','Skip','Logo','CompanyName','VersionLabel'){Assert ($null -ne $window.FindName($name)) "WPF-element ontbreekt: $name"}
 $t=New-Object Windows.Controls.TextBlock;$t.TextWrapping=[System.Windows.TextWrapping]::Wrap;Assert ($t.TextWrapping -eq [System.Windows.TextWrapping]::Wrap) 'TextWrapping ongeldig'
 # Execute the actual WPF row-construction statement without starting customer programs.
 $line=(Get-Content (Join-Path $Source 'Pasfoto.ps1')|Where-Object {$_ -like 'foreach($label in $labels)*'}) -join "`n"
 Assert ($line.Length -gt 0) 'WPF row code ontbreekt';$labels=@('Test');$rows=@();$ui=@{Rows=$window.FindName('Rows')};. ([scriptblock]::Create($line));Assert ($ui.Rows.Children.Count -eq 1) 'WPF row test mislukt'
 $icon=New-Object Windows.Forms.NotifyIcon;try{$icon.Text='Pasfoto Werkplek test';$icon.Icon=[Drawing.SystemIcons]::Information;Assert ($null -ne $icon.Icon) 'NotifyIcon test mislukt'}finally{$icon.Dispose()}
 $default=Get-Content (Join-Path $Source 'defaults.json') -Raw|ConvertFrom-Json;Assert ($default.Apps -is [array] -and !$default.Apps.Count -and !$default.DonationEnabled -and !$default.FocusApp -and !$default.CameraApp) 'General workstation expected'
-. (Join-Path $Source 'Configuratie.ps1')
+. (Join-Path $Source 'Beheer.ps1')
 & {
  $file=[IO.Path]::GetTempFileName()
  try{
@@ -25,6 +25,12 @@ $default=Get-Content (Join-Path $Source 'defaults.json') -Raw|ConvertFrom-Json;A
   Assert $rejected 'Reversed disk thresholds accepted'
  }finally{[IO.File]::Delete($file)}
 }
+$drives=@(foreach($freeGB in 4,5,20,40,0){
+ [pscustomobject]@{Name='X:';DriveType='Fixed';IsReady=$true;AvailableFreeSpace=$freeGB*1GB;TotalSize=if($freeGB){400GB}else{0}}
+})
+$levels=@(Get-WorkDiskRows $default $drives|ForEach-Object Level)
+Assert (($levels -join ',') -eq '2,1,1,0,1') 'Disk thresholds or unreadable capacity failed'
+Assert ((Get-ManagerVersion -Technical) -eq (Get-Content (Join-Path $Source 'version.json') -Raw|ConvertFrom-Json).version) 'Wrong version'
 $legacy=[pscustomobject]@{InitialWait=8;Apps=@([pscustomobject]@{Name='Test';Path='C:\Test.exe'});NetworkShares=@([pscustomobject]@{Drive='Z:';Path='\\test\share'})}
 $merged=MergeConfig $legacy;Assert ($merged.InitialWait -eq 8 -and $merged.NetworkShares[0].Drive -eq 'Z:' -and $merged.UpdateChannel -eq 'stable') 'Configmigratie mislukt'
 # Exercise actual version and recovery helpers without invoking the updater's network or UI.

@@ -23,7 +23,6 @@ try {
  }catch [Threading.AbandonedMutexException]{$owned=$true}
  if(!$owned){Log 'Time-out na 120 seconden. Start zo nodig App\Start.vbs.';exit 1}
 . (Join-Path $PSScriptRoot 'Beheer.ps1')
-. (Join-Path $PSScriptRoot 'Configuratie.ps1')
 try{$c=Read-WorkConfig (Join-Path $PSScriptRoot 'config.json')}catch{
  Log 'Configuratie ongeldig. Open Instellingen voor herstel.'
  if($Mode -eq 'Startup'){Add-Type -AssemblyName PresentationFramework;[void][Windows.MessageBox]::Show('Configuratie ongeldig. Kies Instellingen via het systeemvak voor herstel.')}
@@ -157,7 +156,8 @@ if($Mode -eq 'Unlock'){
  RotateLogs
  [xml]$x=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Pasfoto.xaml') -Raw
 $reader=New-Object System.Xml.XmlNodeReader $x
-$w=[Windows.Markup.XamlReader]::Load($reader)
+try{$w=[Windows.Markup.XamlReader]::Load($reader)}finally{$reader.Dispose()}
+$w.FindName('VersionLabel').Text='Automatisch werkplekbeheer   |   v'+(Get-ManagerVersion)
 $ui=@{};foreach($n in 'Headline','Status','Progress','Percent','Rows','Countdown','Details','Skip'){$ui[$n]=$w.FindName($n)}
 if(-not [string]::IsNullOrWhiteSpace([string]$c.CompanyName)){$w.FindName('CompanyName').Text=[string]$c.CompanyName}
 if($c.LogoPath -and (Test-Path -LiteralPath $c.LogoPath)){try{$w.FindName('Logo').Source=[Windows.Media.Imaging.BitmapImage]::new([uri]$c.LogoPath);$w.FindName('Logo').Visibility='Visible'}catch{Log 'Logo niet leesbaar'}}
@@ -193,8 +193,10 @@ function Wait-StartupProbe($operation,$seconds){
 }
 $w.Show();Pump
 try{
- $msgs=@();$bad=$false;$critical=$false
- foreach($d in [IO.DriveInfo]::GetDrives()){if($d.DriveType -ne 'Fixed' -or -not $d.IsReady){continue};$gb=$d.AvailableFreeSpace/1GB;$pct=100*$d.AvailableFreeSpace/$d.TotalSize;$msgs+=('{0} {1:N1} GB vrij ({2:N0}%)' -f $d.Name,$gb,$pct);if($gb -lt $c.CriticalGB){$critical=$true};if($gb -lt $c.LowGB -or $pct -lt $c.LowPercent){$bad=$true}}
+ $disks=@(Get-WorkDiskRows $c)
+ $msgs=if($disks.Count){$disks.Text}else{'Geen lokale schijf beschikbaar'}
+ $critical=2 -in $disks.Level
+ $bad=1 -in $disks.Level
  if($critical){$script:warn++;Say 0 ($msgs -join ' | ') '#B91C1C'}elseif($bad -or !$msgs.Count){Warn 0 ($msgs -join ' | ')}else{Say 0 ($msgs -join ' | ') '#21844A'}
 }catch{Warn 0 "Schijfcontrole mislukt: $_"};Progress 1
 Say 1 'Windows voorbereiden';$r=WaitFor $c.InitialWait {$false};if((Get-Maintenance)){return};

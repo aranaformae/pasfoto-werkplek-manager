@@ -3,7 +3,6 @@ $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Beheer.ps1')
 . (Join-Path $PSScriptRoot 'ManagerUI.ps1')
 $path=Join-Path $PSScriptRoot 'config.json'
-. (Join-Path $PSScriptRoot 'Configuratie.ps1')
 try{$c=Read-WorkConfig $path}catch{
  $null=Show-ConfigArchive $path $Preview
  return

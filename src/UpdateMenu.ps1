@@ -3,7 +3,6 @@ $ErrorActionPreference='Stop'
 $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
 . (Join-Path $PSScriptRoot 'Beheer.ps1')
 . (Join-Path $PSScriptRoot 'ManagerUI.ps1')
-. (Join-Path $PSScriptRoot 'Configuratie.ps1')
 $path=Join-Path $PSScriptRoot 'config.json'
 $c=Read-WorkConfig $path
 $body=@'
@@ -43,7 +42,7 @@ $body=@'
 '@
 $actions='<Button Content="Annuleren" IsCancel="True"/><Button Name="Save" Content="Opslaan" Style="{StaticResource Primary}"/>'
 $f=New-ManagerWindow $c 'Software-updates' $body $actions 790 828
-$v=(Get-Content (Join-Path $PSScriptRoot 'version.json') -Raw|ConvertFrom-Json).version
+$v=Get-ManagerVersion -Technical
 $f.FindName('Installed').Text="Geïnstalleerd  ·  v$v"
 $status=Join-Path $base 'UpdateStatus.json'
 $msg='Nog geen updatecontrole.'

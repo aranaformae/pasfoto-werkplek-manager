@@ -17,6 +17,7 @@ $fixture.CompanyName='Werkplek Manager'
 $fixture.UpdateMode='idle'
 $fixture.UpdateChannel='stable'
 $fixture|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
+. "$app\Configuratie.ps1"
 . "$app\ManagerUI.ps1"
 function Render-Page($dialog,$name){
  $dialog.UpdateLayout()
@@ -371,7 +372,6 @@ Write-Host 'All manager views rendered, action count, validation and settings ro
 # Restore/import tests use the same validated write path as the confirmed UI action.
 & {
  . "$app\Beheer.ps1"
- . "$app\Configuratie.ps1"
  $file="$app\config.json"
  $original=Read-WorkConfig $file
  if(@(Get-ConfigArchive).Count -lt 3){throw 'Settings or update backup missing'}

@@ -14,7 +14,6 @@ try{
  if(Test-Path (Join-Path $base 'UpdatePause.flag')){Log 'Update bezig; systeemvak wacht.';return}
  Add-Type -AssemblyName System.Windows.Forms,System.Drawing
  . (Join-Path $PSScriptRoot 'Beheer.ps1')
-. (Join-Path $PSScriptRoot 'Configuratie.ps1')
 function LoadConfig{
  try{$script:c=Read-WorkConfig $config;$script:invalidConfig=$false}
  catch{
@@ -368,7 +367,7 @@ $timer.Add_Tick({
     }
    }
   }
-  $u=Join-Path $base 'UpdateStatus.json';$status=$null;if(Test-Path $u){try{$status=Get-Content $u -Raw|ConvertFrom-Json}catch{}}
+  $status=Read-LocalStatus 'UpdateStatus.json'
   if(!(Test-QuietTime $c $now) -and $c.UpdateNotify -and $status -and $status.Status -eq 'Available' -and $status.Version -ne $script:updateNotice){$tray.ShowBalloonTip(5000,'Werkplek Manager - Update',$status.Message,[Windows.Forms.ToolTipIcon]::Info);$script:updateNotice=$status.Version}
   $interval=[Math]::Max(1,[int]$c.UpdateIntervalHours)*3600;if($c.UpdateMode -eq 'idle' -and $status -and $status.Status -eq 'Available'){$interval=300}
   if($c.UpdateMode -ne 'manual' -and (Test-Path (Join-Path $base 'UpdatePublicKey.xml')) -and ($now-$script:lastUpdate).TotalSeconds -ge $interval){$mode=if($script:firstUpdate){'AutoStartup'}else{'Auto'};$script:firstUpdate=$false;$script:lastUpdate=$now;RunUpdate $mode}
@@ -377,7 +376,7 @@ $timer.Add_Tick({
  }catch{Log "Timerfout: $_"}
 })
 $tray.Visible=$true
-try{$v=(Get-Content (Join-Path $PSScriptRoot 'version.json') -Raw|ConvertFrom-Json).version;$tmp=Join-Path $base ('TrayReady-'+$PID+'.tmp');@{Version=$v;Pid=$PID;Time=(Get-Date).ToString('o')}|ConvertTo-Json|Set-Content $tmp -Encoding UTF8;$rp=Join-Path $base 'TrayReady.json';if(Test-Path $rp){[IO.File]::Replace($tmp,$rp,[System.Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($tmp,$rp)}}catch{Log "Heartbeat: $_"}
+try{$v=Get-ManagerVersion -Technical;$tmp=Join-Path $base ('TrayReady-'+$PID+'.tmp');@{Version=$v;Pid=$PID;Time=(Get-Date).ToString('o')}|ConvertTo-Json|Set-Content $tmp -Encoding UTF8;$rp=Join-Path $base 'TrayReady.json';if(Test-Path $rp){[IO.File]::Replace($tmp,$rp,[System.Management.Automation.Language.NullString]::Value)}else{[IO.File]::Move($tmp,$rp)}}catch{Log "Heartbeat: $_"}
 Log 'NotifyIcon geregistreerd; controleer ook verborgen pictogrammen (^).'
 $timer.Start()
 Log 'Systeemvak message loop gestart.'

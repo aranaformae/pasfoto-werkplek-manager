@@ -1,4 +1,10 @@
-﻿function MergeConfig($old){
+﻿function Get-ManagerVersion([switch]$Technical) {
+ $meta=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'version.json') -Raw|ConvertFrom-Json
+ if(!$Technical -and $meta.displayVersion){return $meta.displayVersion}
+ return $meta.version
+}
+
+function MergeConfig($old){
  $defaults=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'defaults.json') -Raw | ConvertFrom-Json
  # Retain the previous fallbacks for older photo installations with incomplete settings.
  if('digiCamControl' -in @($old.Apps.Name)){$defaults.CameraApp='digiCamControl';$defaults.DonationEnabled=$true}

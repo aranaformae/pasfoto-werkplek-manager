@@ -1,4 +1,5 @@
-﻿function RotateLogs {try {if((Test-Path $log) -and (Get-Item $log).Length -gt 2MB){Move-Item $log (Join-Path $base ('Opstart-'+(Get-Date -Format yyyyMMdd-HHmmss)+'.log')) -Force};Get-ChildItem $base -Filter 'Opstart-*.log' | Where-Object LastWriteTime -lt (Get-Date).AddDays(-$c.LogDays) | Remove-Item -Force}catch{}}
+﻿. (Join-Path $PSScriptRoot 'Configuratie.ps1')
+function RotateLogs {try {if((Test-Path $log) -and (Get-Item $log).Length -gt 2MB){Move-Item $log (Join-Path $base ('Opstart-'+(Get-Date -Format yyyyMMdd-HHmmss)+'.log')) -Force};Get-ChildItem $base -Filter 'Opstart-*.log' | Where-Object LastWriteTime -lt (Get-Date).AddDays(-$c.LogDays) | Remove-Item -Force}catch{}}
 function DependenciesReady($app){
  foreach($dep in @($app.Dependencies)){
   if(!$dep){continue}
@@ -16,6 +17,26 @@ function Get-HealthTip($summary){
 . (Join-Path $PSScriptRoot 'Hardware.ps1')
 . (Join-Path $PSScriptRoot 'Historie.ps1')
 . (Join-Path $PSScriptRoot 'Achtergrond.ps1')
+function Get-WorkDiskRows($settings,$drives=[IO.DriveInfo]::GetDrives()){
+ foreach($drive in $drives){
+  try{
+   if($drive.DriveType -ne 'Fixed' -or !$drive.IsReady){continue}
+   $free=$drive.AvailableFreeSpace
+   $total=$drive.TotalSize
+   if($total -le 0 -or $null -eq $free){throw 'Geen capaciteit'}
+   $gb=$free/1GB
+   $pct=100*$free/$total
+   $level=if($gb -lt $settings.CriticalGB){2}
+          elseif($gb -lt $settings.LowGB -or $pct -lt $settings.LowPercent){1}
+          else{0}
+   $space='{0} {1:N1} GB vrij' -f $drive.Name,$gb
+   [pscustomobject]@{Space=$space;Text=('{0} ({1:N0}%)' -f $space,$pct);Level=$level}
+  }catch{
+   $message="$($drive.Name) Schijfruimte onbekend"
+   [pscustomobject]@{Space=$message;Text=$message;Level=1}
+  }
+ }
+}
 function CheckHealth([switch]$Basic,[hashtable]$Summary=@{},[switch]$WithoutNetwork){
  $Summary.Programs=@{}
  $Summary.Space=@()
@@ -25,15 +46,13 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary=@{},[switch]$WithoutNetw
  $Summary.Print='Uit'
  $Summary.NAS='Uit'
  $Summary.Disk='?'
- foreach($d in [IO.DriveInfo]::GetDrives()){
-  if($d.DriveType -ne 'Fixed' -or !$d.IsReady){continue}
-  $gb=$d.AvailableFreeSpace/1GB
-  $pct=100*$d.AvailableFreeSpace/$d.TotalSize
-  $Summary.Space+=('{0} {1:N1} GB vrij' -f $d.Name,$gb)
-  if($gb -lt $c.CriticalGB){$Summary.Critical=$true}
-  $prefix=if($gb -lt $c.LowGB -or $pct -lt $c.LowPercent){$Summary.Disk='Fout';'WAARSCHUWING'}else{'OK'}
-  if($Summary.Disk -eq '?'){$Summary.Disk='OK'}
-  '{0}: {1} {2:N1} GB vrij ({3:N0}%)' -f $prefix,$d.Name,$gb,$pct
+ foreach($drive in Get-WorkDiskRows $c){
+  $Summary.Space+=$drive.Space
+  if($drive.Level -eq 2){$Summary.Critical=$true}
+  if($drive.Level -ne 0){$Summary.Disk='Fout'}
+  elseif($Summary.Disk -eq '?'){$Summary.Disk='OK'}
+  $prefix=if($drive.Level -eq 0){'OK'}else{'WAARSCHUWING'}
+  "${prefix}: $($drive.Text)"
  }
  $Summary.Devices=@(Get-DeviceRows $c -Basic:$Basic)
  if(!@($Summary.Devices|Where-Object Kind -eq 'USB').Count){'INFO: camera nog niet geconfigureerd'}

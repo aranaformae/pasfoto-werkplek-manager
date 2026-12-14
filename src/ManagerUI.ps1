@@ -1,10 +1,5 @@
 ﻿Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Data
 
-function Get-ManagerVersion {
- $meta=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'version.json') -Raw|ConvertFrom-Json
- if($meta.displayVersion){return $meta.displayVersion}
- return $meta.version
-}
 
 function New-ManagerWindow($settings,$title,$body,$actions,[int]$width=800,[int]$height=720){
     $version=Get-ManagerVersion
