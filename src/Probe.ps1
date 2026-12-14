@@ -1,0 +1,29 @@
+﻿# Windows PowerShell 5.1 child. Accept fixed operations only, never evaluate input.
+$ErrorActionPreference='Stop'
+$ProgressPreference='SilentlyContinue'
+$WarningPreference='SilentlyContinue'
+$base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
+$log=Join-Path $base 'Opstart.log'
+function Log($message){Write-Verbose $message}
+. (Join-Path $PSScriptRoot 'Beheer.ps1')
+. (Join-Path $PSScriptRoot 'Configuratie.ps1')
+while($null -ne ($action=[Console]::In.ReadLine())){
+ try{
+  $c=Read-WorkConfig (Join-Path $PSScriptRoot 'config.json')
+  $summary=@{}
+  $lines=@()
+  $choices=@()
+  switch($action){
+   'Health' {$lines=@(CheckHealth -Summary $summary -WithoutNetwork)}
+   'Basic' {$lines=@(CheckHealth -Summary $summary -Basic -WithoutNetwork)}
+   'Network' {$lines=@(Get-ShareHealth $summary)}
+   'Connect' {ReconnectShares;$lines=@(Get-ShareHealth $summary)}
+   {$_ -in 'Camera','Printers','Shares'} {$choices=@(Get-DeviceChoices $action|Sort-Object Label,Value -Unique)}
+   default {throw 'Onbekende controle.'}
+  }
+  $answer=@{Action=$action;Summary=$summary;Lines=$lines;Choices=$choices}
+ }catch{$answer=@{Action=$action;Failure='Controle mislukt'}}
+ $xml=[Management.Automation.PSSerializer]::Serialize($answer,10)
+ [Console]::Out.WriteLine('PWM:'+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($xml)))
+ [Console]::Out.Flush()
+}

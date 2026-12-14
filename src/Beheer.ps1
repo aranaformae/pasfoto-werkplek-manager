@@ -13,7 +13,20 @@ function Get-HealthTip($summary){
 }
 . (Join-Path $PSScriptRoot 'Hardware.ps1')
 . (Join-Path $PSScriptRoot 'Historie.ps1')
-function CheckHealth([switch]$Basic,[hashtable]$Summary=@{}){
+. (Join-Path $PSScriptRoot 'Achtergrond.ps1')
+function Get-ShareHealth($Summary){
+ $Summary.NAS='Uit'
+ foreach($share in @($c.NetworkShares)){
+  if(!$share){continue}
+  try{
+   if(Test-Path -LiteralPath $share.Path -ErrorAction Stop){
+    if($Summary.NAS -eq 'Uit'){$Summary.NAS='OK'}
+    'OK: NAS bereikbaar: '+$share.Drive
+   }else{$Summary.NAS='Fout';'WAARSCHUWING: NAS niet bereikbaar: '+$share.Drive}
+  }catch{$Summary.NAS='Fout';'WAARSCHUWING: NAS niet bereikbaar: '+$share.Drive}
+ }
+}
+function CheckHealth([switch]$Basic,[hashtable]$Summary=@{},[switch]$WithoutNetwork){
  $Summary.Programs=@{}
  $Summary.Space=@()
  $Summary.Critical=$false
@@ -43,15 +56,7 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary=@{}){
   $identity=if($kind -eq 'USB'){' · '+$c.CameraPatterns[$device.Number-1]}else{''}
   "${prefix}: $($device.Label) · $($device.Value)$identity"
  }
- foreach($share in @($c.NetworkShares)){
-  if(!$share){continue}
-  try{
-   if(Test-Path -LiteralPath $share.Path -ErrorAction Stop){
-    if($Summary.NAS -eq 'Uit'){$Summary.NAS='OK'}
-    'OK: NAS bereikbaar: '+$share.Drive
-   }else{$Summary.NAS='Fout';'WAARSCHUWING: NAS niet bereikbaar: '+$share.Drive}
-  }catch{$Summary.NAS='Fout';'WAARSCHUWING: NAS niet bereikbaar: '+$share.Drive}
- }
+ if(!$WithoutNetwork){Get-ShareHealth $Summary}
  if($Basic){return}
  try{$os=Get-CimInstance Win32_OperatingSystem;$cpu=(Get-CimInstance Win32_Processor|Measure-Object LoadPercentage -Average).Average;$ram=100*(1-$os.FreePhysicalMemory/$os.TotalVisibleMemorySize);$Summary.Load=($cpu -ge 95 -or $ram -ge 90);$prefix=if($Summary.Load){'WAARSCHUWING'}else{'INFO'};'{0}: CPU {1:N0}% / RAM {2:N0}%' -f $prefix,$cpu,$ram}catch{'INFO: CPU/RAM onbekend'}
  try{foreach($disk in Get-PhysicalDisk -ErrorAction Stop){$prefix=if($disk.HealthStatus -ne 'Healthy'){$Summary.Disk='Fout';'WAARSCHUWING'}else{'INFO'};"${prefix}: SSD/schijf $($disk.FriendlyName) $($disk.HealthStatus)";try{$r=Get-StorageReliabilityCounter -PhysicalDisk $disk -ErrorAction Stop;if($null -ne $r.Temperature){"INFO: schijftemperatuur $($r.Temperature) C"}}catch{}}}catch{'INFO: SSD-gezondheid niet uitleesbaar'}

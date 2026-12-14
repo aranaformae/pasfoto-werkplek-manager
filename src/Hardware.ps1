@@ -141,3 +141,50 @@ function Get-DeviceRows($settings,[switch]$Basic){
  }
  if(!$Basic){$script:printProgress=$current}
 }
+
+function Get-DeviceChoices($kind){
+ switch($kind){
+  'Camera' {
+   $devices=@(Get-PnpDevice -PresentOnly -ErrorAction Stop|Where-Object {
+    $_.InstanceId -like 'USB\*' -or $_.Class -in 'Camera','Image','USB','USBDevice'
+   })
+   foreach($device in $devices){
+    $label=[string]$device.FriendlyName
+    # Prefer the same FriendlyName matching used by existing installations.
+    $value=[Management.Automation.WildcardPattern]::Escape($label)
+    $info="$($device.Class) · $($device.Status)"
+    if(!$label -or @($devices|Where-Object FriendlyName -eq $label).Count -gt 1){
+     if(!$device.InstanceId){continue}
+     if(!$label){$label='USB-apparaat'}
+     $value='id:'+$device.InstanceId
+     $info+=" · $($device.InstanceId)"
+    }
+    [pscustomobject]@{Label=$label;Info=$info;Value=$value}
+   }
+  }
+  'Printers' {
+   foreach($printer in (Get-CimInstance Win32_Printer -ErrorAction Stop)){
+    if(!$printer.Name){continue}
+    $description=if($printer.WorkOffline){'Offline'}elseif($printer.Default){'Standaardprinter'}else{'Geïnstalleerd'}
+    [pscustomobject]@{Label=$printer.Name;Info=$description;Value=$printer.Name}
+   }
+  }
+  'Shares' {
+   $paths=@{}
+   foreach($drive in (Get-PSDrive -PSProvider FileSystem -ErrorAction Stop)){
+    if($drive.Name -notmatch '^[A-Za-z]$'){continue}
+    $remote=if($drive.DisplayRoot){$drive.DisplayRoot}else{$drive.Root}
+    if($remote -like '\\*'){$paths[$drive.Name+':']=$remote}
+   }
+   try{
+    foreach($disk in (Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=4' -ErrorAction Stop)){
+     if($disk.DeviceID -match '^[A-Za-z]:$' -and $disk.ProviderName -like '\\*'){$paths[$disk.DeviceID]=$disk.ProviderName}
+    }
+   }catch{if(!$paths.Count){throw}}
+   foreach($drive in $paths.Keys){
+    $remote=$paths[$drive]
+    [pscustomobject]@{Label="$drive  $remote";Info='Gekoppeld netwerkstation';Value="$drive|$remote"}
+   }
+  }
+ }
+}
