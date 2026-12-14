@@ -4,6 +4,7 @@
 
 - Opstarten, afhankelijkheden, vensteracties en herstel delen één procescontrole. Gelijknamige EXE’s in verschillende mappen worden onderscheiden. Handmatig herstarten controleert de selectie en startvoorwaarden vóór het sluiten.
 - Schijfruimte wordt bij opstarten en in het dashboard gelijk beoordeeld. Een onleesbare capaciteit geeft een waarschuwing. Oude getallen in tekstvorm worden numeriek vergeleken.
+- Uitgesteld automatisch netwerkherstel blijft automatisch en respecteert onderhoud en eerdere aanmeldfouten.
 - Automatische mapcontrole valideert de werkplekinstellingen opnieuw vóór de uitvoering.
 - Versiegegevens komen uit version.json. De release gebruikt dezelfde Windows-tests als main. De installatietest vergelijkt elk pakketbestand.
 

@@ -70,6 +70,7 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary,[switch]$WithoutNetwork)
      $trial.Children+=@($localSlot.Process.Id,$networkSlot.Process.Id)
      Scan
      if($localSlot.Calls -ne $pass){throw 'Duplicate or lost local scan'}
+     if($pass -eq 3){Scan -Auto -Connect}
      if($pass -eq 2){$networkSlot.Seconds=1;Render-Page $panel 'vernieuwen'}
      $trial.Ticks=0
      $trial.Limit=(Get-Date).AddSeconds(18)
@@ -85,6 +86,10 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary,[switch]$WithoutNetwork)
       if($message.Text -notmatch 'Tijdslimiet' -or $tray.Text -notmatch 'NAS \?'){throw 'Missing timeout feedback'}
      }elseif(!$trial.PartialSeen -or $message.Text -notmatch 'afgerond' -or $tray.Text -notmatch 'NAS OK'){throw "No recovery or partial progress $($message.Text)"}
      if(($tray.Icon.Handle -eq $healthyIcon.Handle) -ne ($pass -ne 2)){throw 'Live icon did not follow timeout and recovery'}
+     if($pass -eq 3){
+      if($localSlot.Calls -ne 4 -or $networkSlot.Action -ne 'RepairNetwork' -or !$autoScan -or $pendingConnect){throw 'Deferred automatic reconnect became a manual request'}
+      Write-Host 'Deferred network recovery retained automatic mode OK'
+     }
      if($pass -eq 3){Write-Host 'Green check artwork, warning, maintenance, timeout and recovery OK';$trial.Done=$true;$panel.Close();return}
      $trial.Pass++
      $trial.Start=$true

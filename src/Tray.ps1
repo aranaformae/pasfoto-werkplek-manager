@@ -85,6 +85,7 @@ function Paint-Dashboard {
  elseif($script:failed){$panel.FindName('Overview').Text='Controle onvolledig'}
 }
 function Fail-Scan {
+ $script:pendingConnect=$null
  $script:scanTimer.Stop()
  Close-Probe $script:localSlot
  Close-Probe $script:networkSlot
@@ -105,7 +106,9 @@ function Fail-Scan {
 function Scan([switch]$Connect,[switch]$Auto) {
  if($script:busy){
   if(!$Auto){$script:autoScan=$false}
-  if($Connect){$script:pendingConnect=$true}
+  # Only an explicit user action can reset the network helper's authentication backoff.
+  if($Connect -and !$Auto){$script:pendingConnect='Manual'}
+  elseif($Connect -and !$script:pendingConnect){$script:pendingConnect='Automatic'}
   return
  }
  $script:busy=$true
@@ -207,8 +210,9 @@ function Receive-Scan {
    Export-Report
   }
   if($script:pendingConnect){
-   $script:pendingConnect=$false
-   Scan -Connect
+   $automatic=$script:pendingConnect -eq 'Automatic'
+   $script:pendingConnect=$null
+   if(!$automatic -or !(Get-Maintenance)){Scan -Connect -Auto:$automatic}
   }
  }catch{Fail-Scan}finally{$script:receiving=$false}
 }
@@ -342,6 +346,7 @@ $timer.Add_Tick({
   $now=Get-Date;$gap=($now-$script:lastTick).TotalSeconds;$script:lastTick=$now
   $paused=Get-Maintenance
   if($paused){
+   if($script:pendingConnect -eq 'Automatic'){$script:pendingConnect=$null}
    if($script:busy -and $script:autoScan){
     $script:scanTimer.Stop()
     $script:busy=$false
