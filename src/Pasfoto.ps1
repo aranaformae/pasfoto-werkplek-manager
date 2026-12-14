@@ -160,6 +160,15 @@ function FocusPhotos {
     [void]$sh.AppActivate($a.Id)
     Start-Sleep -Milliseconds 200
    }
+   if([Desk]::GetForegroundWindow() -ne $h -and (Unlocked) -and !(Get-Maintenance)){
+    try{
+     $element=[System.Windows.Automation.AutomationElement]::FromHandle($h)
+     if($element.Current.ProcessId -eq $a.Id -and $element.Current.IsEnabled){
+      $element.SetFocus()
+      Start-Sleep -Milliseconds 200
+     }
+    }catch{Log 'Vensterfocus via UI Automation niet beschikbaar.'}
+   }
    $confirmed=Test-StableForeground $h {
     if(!(Unlocked) -or (Get-Maintenance)){return}
     $a.Refresh()
