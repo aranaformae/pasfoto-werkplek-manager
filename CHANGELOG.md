@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.0-beta.8 (in ontwikkeling)
+
+- Bestandslimiet per map, uitsluitingen, controle-interval en historie met alleen aantallen. De volledige map wordt overgeslagen boven de limiet.
+- Tien lokale configuratieback-ups, import en export. Herstel van instellingen vereist bevestiging.
+- Laatste opstartcontrole toont processtatus, startpogingen, tijden, donatiemelding en voorgrondcontrole. Bootstrapprotocol 1 blijft geldig.
+
 ## 3.2.0-beta.7
 
 - Werkplekdashboard met programma- en apparaatstatus, laatste mapcontrole en updates, diagnose en herstelknoppen.

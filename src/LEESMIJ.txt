@@ -1,4 +1,4 @@
-﻿PASFOTO WERKPLEK v3.2.0-beta.7 - Windows 11 Pro
+﻿PASFOTO WERKPLEK v3.2.0-beta.8 - Windows 11 Pro
 1. Pak de ZIP volledig uit. Voer Installeren.bat uit als de normale pasfoto-gebruiker (niet als ander administratoraccount). Er worden drie interactieve taken geregistreerd. Als rechten dit blokkeren, configureer de taken in Taakplanner als dezelfde gebruiker.
 2. Verwijder de oude PasfotoOpstarten snelkoppeling uit shell:startup en eventuele oude taken. Test Start.vbs of de kopie in %LOCALAPPDATA%\PasfotoWerkplek\App.
 3. Optioneel: importeer ARSO-Beveiligd.reg met administratorrechten. Dit wijzigt machinebeleid, geen wachtwoord wordt door dit pakket opgeslagen. BitLocker moet actief en niet onderbroken zijn. Controleer manage-bde -status als administrator. Groepsbeleid kan de instelling overschrijven. Zie https://learn.microsoft.com/en-us/windows/client-management/mdm/policy-csp-windowslogon
@@ -34,7 +34,7 @@ HOTFIX v3.1.3: typografische apostroffen in Tray.ps1 en Instellingen.ps1 vervang
 
 HOTFIX v3.2.0-beta.1: alle drie geplande taken en normale launchers gebruiken wscript.exe en TaskHost.vbs. De PowerShell-child start verborgen (Run style 0); de taak wacht op de child en krijgt diens exitcode terug. De fallback en het instellingenmenu gebruiken dezelfde launcher. TrayDiagnose.bat en Installeren.bat blijven bewust zichtbaar. Sluit een oude manager eerst via het systeemvak, installeer vanuit het eigen gebruikersaccount en herstart Windows om oude processen op te ruimen. Controleer het systeemvak, logboek en acties van alle drie geplande taken. Windows Script Host moet toegestaan zijn. Configuratie en ARSO-beleid ongewijzigd. Niet op Windows getest.
 
-v3.2.0-beta.7 - Software-updates
+v3.2.0-beta.8 - Software-updates
 =================================
 Updates via systeemvak > Software-updates.
 Geen automatische updates zonder lokaal vertrouwde UpdatePublicKey.xml in
@@ -43,7 +43,7 @@ Bestaande configuratie en ARSO blijven behouden. De updater wijzigt geen
 klantbestanden of pasfotoprogramma's. Zie README.md in het broncodepakket.
 
 EERSTE INSTALLATIE EN UPGRADE VANAF 3.1.4
-Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.0-beta.7-installatie.zip -Algorithm SHA256
+Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.0-beta.8-installatie.zip -Algorithm SHA256
 Vergelijk met het apart ontvangen controlegetal. Controleer na uitpakken ook
 Get-FileHash .\UpdatePublicKey.xml -Algorithm SHA256
 Vertrouwde SHA256 van de publieke XML (vergelijk onafhankelijk met de beheerder)
@@ -95,7 +95,7 @@ Na Nu hervatten of automatisch verlopen kunnen mapregels weer bestanden
 definitief verwijderen. Een overgeslagen aanmelding wordt niet herhaald.
 Gebruik zo nodig Ontbrekende starten. Oudere versies kennen de pauze niet.
 
-VAN BÈTA 6 NAAR BÈTA 7 NA PUBLICATIE
+VAN BÈTA 7 NAAR BÈTA 8 NA PUBLICATIE
 Kies Software-updates > beta > Opslaan. Kies daarna via het systeemvak
 Beschikbare update installeren. Laat de drie programma's open.
 Controleer na de update de versie en Instellingen > Huisstijl.
@@ -104,7 +104,47 @@ Ontbrekende programma's starten controleert nu ook de donatiemelding van
 de ingestelde camera-app. Laat het venster even staan tijdens de controle.
 Bij problemen controleer je Opstart.log en gebruik je App\Start.vbs.
 
+BACK-UPS EN HERSTEL
+
+Instellingen > Back-ups en herstel toont maximaal tien vorige configuraties,
+de nieuwste bovenaan. Opslaan in Instellingen en Software-updates bewaart
+de oude config.json lokaal onder %LOCALAPPDATA%\PasfotoWerkplek\Configuraties.
+Bij een onleesbare configuratie blijven automatisch opstarten en de
+systeemvakacties geblokkeerd. Via Instellingen kom je dan direct bij herstel.
+Kies een back-up, een eigen vertrouwd JSON-bestand of de standaardwaarden.
+Controleer de programmapaden en de updatebron. Alleen na bevestiging worden
+de instellingen vervangen. Annuleren bewaart het oorspronkelijke bestand.
+Een beschadigd origineel blijft bij herstel apart bewaard.
+De export bevat de opgeslagen instellingen, inclusief lokale paden en
+netwerkstations. Bewaar hem privé. Het logobestand, de vertrouwde sleutel,
+mapregels en logboeken moeten op de nieuwe pc apart worden geregeld.
+
+OPSTARTDIAGNOSE
+
+Systeemvak > Laatste opstartcontrole toont per programma het aantal
+startopdrachten, de gemeten wachttijd en het resultaat. Een proces zonder
+bevestigd venster krijgt een aparte melding. Stel onder Algemeen het aantal
+nieuwe pogingen in voor een proces dat na de wachttijd ontbreekt.
+De donatiecontrole en voorgrondcontrole kunnen bij ontgrendeling worden
+bijgewerkt. Controleer het tijdstip. Een eerdere meting zegt niets over
+welk programma op dit moment vooraan staat.
+
 MAPCONTROLE
+
+Gebruik Proefcontrole om handmatig te tellen zonder te wissen. Bestanden en
+submappen zijn op naam uit te sluiten met dezelfde filters, op elk niveau.
+Per regel geldt een limiet van 1 tot 9999 bestanden (standaard 100).
+Boven die limiet wordt de hele map overgeslagen en volgt een waarschuwing.
+Ook bij een scanfout wordt deze ronde niets uit die map verwijderd.
+Bij exact de limiet kan de hele selectie worden verwijderd.
+Kies bij een regel het interval voor alle mappen (15 minuten tot 24 uur)
+en sla de regel op. De standaard is 60 minuten. Na een verbroken verbinding
+volgt bij de volgende ronde een nieuwe poging. Historie toont de laatste
+50 rondes met aantallen, zonder paden of bestandsnamen.
+Bestaande regels krijgen standaardlimiet 100. Na opslaan gebruikt de manager
+schema 2. Bèta 6 en 7 weigeren dit schema om te voorkomen dat ze uitsluitingen
+negeren. Pauzeer regels voor rollback. Gebruik bèta 8 of hoger om ze weer
+te beheren. Herstel van config.json verandert geen mapregels.
 
 Open het systeemvakmenu en kies Mapcontrole > Nieuwe map. Kies een aparte
 werkmap op een vaste schijf of een bereikbare NAS-submap zoals
@@ -119,7 +159,7 @@ Gebruik eerst Proefcontrole met testbestanden. Je ziet het totaal en maximaal
 100 voorbeelden. De proef zelf wist niets. Regels staan standaard uit.
 Vink automatisch verwijderen alleen aan als de selectie klopt, kies Regel
 opslaan en bevestig. Na sluiten kan de eerste controle binnen een minuut
-beginnen. Daarna controleert het systeemvak ongeveer elk uur zolang het
+beginnen. Daarna controleert het systeemvak op het gekozen interval zolang het
 draait. Elke ronde bepaalt opnieuw welke bestanden oud genoeg zijn.
 
 LET OP! Definitief verwijderen slaat de Windows-prullenbak over, ook op de NAS.
@@ -136,7 +176,7 @@ onder %LOCALAPPDATA%\PasfotoWerkplek en kunnen na een upgrade weer gelden.
 AUTOMATISCHE UPDATES EN HERSTEL
 Na een rollback blijft de modus manual actief. Kies voor normaal gebruik
 Software-updates > stable > idle > Opslaan. Na publicatie van 3.2.0 kan
-de geïnstalleerde bèta 7 direct bijwerken. Opnieuw installeren is overbodig.
+de geïnstalleerde bèta 8 direct bijwerken. Opnieuw installeren is overbodig.
 Gebruik Beschikbare update installeren voor direct bijwerken na publicatie.
 Controleer UpdateHistory.log, Backups, TrayReady.json, instellingen en de
 proces-ID's van de drie programma's. Beta is alleen bedoeld voor testversies.
