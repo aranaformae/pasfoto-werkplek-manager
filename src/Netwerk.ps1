@@ -1,5 +1,6 @@
 ﻿# Validate both editor input and imported legacy settings before contacting Windows.
 function Test-ShareEntry($letter,$target){
+ if($letter -isnot [string] -or $target -isnot [string]){return $false}
  if($letter -notmatch '^[A-Za-z]:$' -or $target -notmatch '^\\\\[a-zA-Z0-9_][a-zA-Z0-9._-]*\\[^\\/:*?"<>|\x00-\x1f]+(?:\\[^\\/:*?"<>|\x00-\x1f]+)*\\?$'){return $false}
  return $target -notmatch '[. ](\\|$)'
 }

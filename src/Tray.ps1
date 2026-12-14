@@ -165,6 +165,9 @@ function Receive-Scan {
   $script:failed=[bool]$problems.Count
   foreach($issue in $problems){$script:last+="WAARSCHUWING: $issue";Log $issue}
   $script:notice=if($script:failed){($problems -join '   ·   ')+'. Probeer opnieuw.'}else{'Controle afgerond.'}
+  if(!$script:failed -and $summary.NAS -eq 'Fout'){
+   $script:notice='Controle afgerond. Controleer de melding bij Netwerkstations.'
+  }
   $folderState=Read-LocalStatus 'Mapcontrole-status.json'
   $updateState=Read-LocalStatus 'UpdateStatus.json'
   $script:dashboard=@(Get-DashboardRows $c $summary $folderState $updateState)

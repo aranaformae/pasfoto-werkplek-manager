@@ -16,6 +16,7 @@ try{
 function Get-ShareHealth($Summary){
  Start-Sleep -Milliseconds 2400
  $Summary.NAS='OK'
+ $Summary.Stations=@('Z: Verbonden')
  'OK: NAS test'
 }
 function CheckHealth([switch]$Basic,[hashtable]$Summary,[switch]$WithoutNetwork){
@@ -46,7 +47,10 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary,[switch]$WithoutNetwork)
      if($trial.Start){
       $trial.Start=$false
       if($pass -gt 1){
-       Press-Button $panel Refresh
+       if($pass -eq 3){
+        Scan -Auto
+        if($networkSlot.Action -ne 'RepairNetwork'){throw 'Periodic repair not requested'}
+       }else{Press-Button $panel Refresh}
        if(!$panel.FindName('Checks').Children.Count){throw 'Last result vanished'}
       }
      if($refresh.IsEnabled -or !$activity.IsIndeterminate -or !$message.Text){throw "Missing click feedback $($message.Text)"}
