@@ -95,6 +95,9 @@ try{
   $action=$popup.Items|Where-Object Text -eq "Ontbrekende programma's starten"
   if(!$action){throw 'Missing recovery command'}
   $action.PerformClick()
+  $until=(Get-Date).AddSeconds(35)
+  while($script:busy -and (Get-Date) -lt $until){Receive-Scan;Start-Sleep -Milliseconds 100}
+  if($script:busy -or $script:failed){throw "Scan failed $($script:notice)"}
   if($tray.Text -notmatch 'Software OK' -or $tray.Text -notmatch 'USB Uit'){throw 'Tray status after live program scan incorrect'}
   Write-Host 'Tray hover checked against three running test programs'
  }

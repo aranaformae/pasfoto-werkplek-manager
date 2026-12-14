@@ -44,15 +44,115 @@ function AddTrayItem([int]$icon,[string]$text,[scriptblock]$action){
  $it.Margin=[Windows.Forms.Padding]::new(0,0,12,0)
  $it.Add_Click($action)
 }
-function Scan {
- if($script:busy){return}
+$script:localSlot=@{}
+$script:networkSlot=@{}
+$script:livePanel=$null
+$script:lastResult=$null
+$script:notice=''
+$script:scanTimer=[Windows.Forms.Timer]::new()
+$script:scanTimer.Interval=150
+$script:scanTimer.Add_Tick({Receive-Scan})
+function Paint-Dashboard {
+ if(!$script:livePanel){return}
+ $panel=$script:livePanel
+ $panel.FindName('Refresh').IsEnabled=!$script:busy
+ $panel.FindName('Refresh').Content=if($script:busy){'Bezig…'}else{'Vernieuwen'}
+ $panel.FindName('Connect').IsEnabled=!$script:busy
+ $panel.FindName('Missing').IsEnabled=!$script:busy
+ $panel.FindName('Details').IsEnabled=[bool]$script:last.Count
+ $panel.FindName('Activity').Visibility=if($script:busy){'Visible'}else{'Collapsed'}
+ $panel.FindName('Activity').IsIndeterminate=$script:busy
+ $panel.FindName('ActionText').Text=$script:notice
+ $panel.FindName('ActionText').Foreground=if($script:failed){'#A04A00'}else{'#525252'}
+ $panel.FindName('Stamp').Text=if($script:lastResult){'Meting van '+$script:lastResult.ToString('HH:mm:ss')}else{'Eerste meting'}
+ if(!$script:dashboard.Count){$panel.FindName('Overview').Text='Status ophalen…'}
+ elseif($script:failed){$panel.FindName('Overview').Text='Controle onvolledig'}
+}
+function Fail-Scan {
+ $script:scanTimer.Stop()
+ Close-Probe $script:localSlot
+ Close-Probe $script:networkSlot
+ $script:busy=$false
+ $script:failed=$true
+ $script:lastCheck=Get-Date
+ $script:notice='Controle mislukt. Controleer de instellingen en probeer opnieuw.'
+ $tray.Text='Controle mislukt · Open het dashboard'
+ $tray.Icon=[Drawing.SystemIcons]::Warning
+ if(!$script:dashboard.Count){$script:dashboard=@(New-StatusRow 'Scan' 'Controle' 'Geen resultaat' (-1))}
+ Paint-Dashboard
+ Log 'Diagnose mislukt.'
+}
+function Scan([switch]$Connect,[switch]$Auto) {
+ if($script:busy){
+  if($Connect){$script:pendingConnect=$true}
+  return
+ }
  $script:busy=$true
+ $script:partial=$false
+ $script:autoScan=[bool]$Auto
+ $script:failed=$false
+ $script:notice=if($Connect){'Netwerkstations verbinden en controleren…'}else{'Programma''s, apparaten en opslag controleren…'}
  try{
+  Paint-Dashboard
   LoadConfig
+  $script:scanStamp=[IO.File]::GetLastWriteTimeUtc($config)
+  $script:localResult=$null
+  $script:networkResult=$null
+  Start-Probe $script:localSlot Health 25
+  if(@($c.NetworkShares).Count){
+   $op=if($Connect){'Connect'}else{'Network'}
+   Start-Probe $script:networkSlot $op 10
+  }else{$script:networkResult=@{Summary=@{NAS='Uit'};Lines=@()}}
+  $script:scanTimer.Start()
+ }catch{Fail-Scan}
+}
+function Receive-Scan {
+ if(!$script:busy -or $script:receiving){return}
+ $script:receiving=$true
+ try{
+  if(!$script:localResult){$script:localResult=Receive-Probe $script:localSlot}
+  if(!$script:networkResult){$script:networkResult=Receive-Probe $script:networkSlot}
+  if(!$script:localResult){return}
+  if(!$script:networkResult){
+   if(!$script:partial){
+    $script:partial=$true
+    $script:notice='Lokale controle klaar. Wachten op netwerkstations…'
+    if($script:livePanel -and !$script:localResult.Failure){
+     $partialHealth=$script:localResult.Summary
+     $partialHealth.NAS='?'
+     $partialRows=@(Get-DashboardRows $c $partialHealth (Read-LocalStatus 'Mapcontrole-status.json') (Read-LocalStatus 'UpdateStatus.json'))
+     Set-DashboardRows $script:livePanel $partialRows
+    }
+    Paint-Dashboard
+   }
+   return
+  }
+  $script:scanTimer.Stop()
+  $script:partial=$false
+  if([IO.File]::GetLastWriteTimeUtc($config) -ne $script:scanStamp){
+   $script:busy=$false
+   Scan -Auto:$script:autoScan
+   return
+  }
   $paused=Get-Maintenance
   if(!$paused){RotateLogs}
-  $summary=@{}
-  $script:last=@(CheckHealth -Summary $summary)
+  $problems=@()
+  $summary=$script:localResult.Summary
+  $script:last=@($script:localResult.Lines|Where-Object {$_})
+  if($script:localResult.Failure){
+   $summary=@{USB='?';Print='?';Disk='?';Apps='?';Programs=@{}}
+   $problems+="Lokale controle · $($script:localResult.Failure)"
+  }
+  if($script:networkResult.Failure){
+   $summary.NAS='?'
+   $problems+="NAS · $($script:networkResult.Failure)"
+  }else{
+   $summary.NAS=$script:networkResult.Summary.NAS
+   $script:last+=@($script:networkResult.Lines)
+  }
+  $script:failed=[bool]$problems.Count
+  foreach($issue in $problems){$script:last+="WAARSCHUWING: $issue";Log $issue}
+  $script:notice=if($script:failed){($problems -join '   ·   ')+'. Probeer opnieuw.'}else{'Controle afgerond.'}
   $folderState=Read-LocalStatus 'Mapcontrole-status.json'
   $updateState=Read-LocalStatus 'UpdateStatus.json'
   $script:dashboard=@(Get-DashboardRows $c $summary $folderState $updateState)
@@ -74,25 +174,20 @@ function Scan {
    }
   }
   $script:lastCheck=$now
- }catch{
-  $script:dashboard=@(New-StatusRow 'Scan' 'Controle' 'Mislukt, bekijk het logboek' 1)
-  $script:last=@('WAARSCHUWING: controle mislukt')
-  $tray.Text='Status onbekend · Controleer Werkplekstatus'
-  Log "Diagnose mislukt: $_"
- }finally{$script:busy=$false}
-}
-function ShowStatus {
- do{
-  Scan
-  if($script:invalidConfig){[void][Windows.MessageBox]::Show('Open Instellingen om de configuratie te herstellen.');return}
-  $choice=Show-Dashboard $c $script:dashboard (Get-Maintenance)
-  switch($choice){
-   'Details' {Show-ManagerReport $c 'Werkplekstatus' $script:last}
-   'Missing' {StartMissing -Manual}
-   'Connect' {ReconnectShares}
-   'Maintenance' {Show-Maintenance}
+  $script:lastResult=$now
+  $script:busy=$false
+  if($script:livePanel){Set-DashboardRows $script:livePanel $script:dashboard}
+  Paint-Dashboard
+  if($script:pendingConnect){
+   $script:pendingConnect=$false
+   Scan -Connect
   }
- }while($choice)
+ }catch{Fail-Scan}finally{$script:receiving=$false}
+}
+function ShowStatus([switch]$Connect) {
+ if($script:livePanel){[void]$script:livePanel.Activate();return}
+ if($script:invalidConfig){try{LoadConfig}catch{[void][Windows.MessageBox]::Show('Open Instellingen om de configuratie te herstellen.');return}}
+ Show-Dashboard $c $script:dashboard (Get-Maintenance) -Live -Connect:$Connect
 }
 function CheckDonation {
  if($c.DonationEnabled){
@@ -130,7 +225,7 @@ AddTrayItem 0xe90f 'Onderhoudsmodus...' {Show-Maintenance}
 $maintenanceItem=$menu.Items[$menu.Items.Count-1]
 AddTrayItem 0xe768 'Ontbrekende programma''s starten' {StartMissing -Manual;Scan}
 AddTrayItem 0xe72c 'Programma veilig herstarten...' {RestartApp;Scan}
-AddTrayItem 0xe968 'NAS opnieuw verbinden' {try{LoadConfig;ReconnectShares;ShowStatus}catch{Log "NAS: $_"}}
+AddTrayItem 0xe968 'NAS opnieuw verbinden' {ShowStatus -Connect}
 AddTrayItem 0xe722 'Camera, printer en USB controleren' {ShowStatus}
 [void]$menu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
 AddTrayItem 0xe713 'Instellingen...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Settings')}
@@ -161,10 +256,20 @@ function StartupBusy {
 }
 $timer.Add_Tick({
  try{
-  if(Test-Path (Join-Path $base 'UpdatePause.flag')){$context.ExitThread();return}
+  if(Test-Path (Join-Path $base 'UpdatePause.flag')){if($script:livePanel){$script:livePanel.Close()};$context.ExitThread();return}
   $now=Get-Date;$gap=($now-$script:lastTick).TotalSeconds;$script:lastTick=$now
   $paused=Get-Maintenance
-  if($paused){$script:printProgress=@{};$tray.Text="Onderhoud · $paused";$script:lastCheck=[datetime]::MinValue;return}
+  if($paused){
+   if($script:busy -and $script:autoScan){
+    $script:scanTimer.Stop()
+    $script:busy=$false
+    $script:notice='Automatische controle gepauzeerd.'
+    Close-Probe $script:localSlot
+    Close-Probe $script:networkSlot
+    Paint-Dashboard
+   }
+   if(!$script:busy){Close-Probe $script:localSlot;Close-Probe $script:networkSlot}
+   $tray.Text="Onderhoud · $paused";$script:lastCheck=[datetime]::MinValue;return}
   if(StartupBusy){return}
   try{LoadConfig}catch{$tray.Text='Configuratie beschadigd · Open Instellingen';$tray.Icon=[Drawing.SystemIcons]::Warning;return}
   if($now -ge $script:nextCleanup){
@@ -183,8 +288,8 @@ $timer.Add_Tick({
   if(!(Test-QuietTime $c $now) -and $c.UpdateNotify -and $status -and $status.Status -eq 'Available' -and $status.Version -ne $script:updateNotice){$tray.ShowBalloonTip(5000,'Pasfoto Werkplek - Update',$status.Message,[Windows.Forms.ToolTipIcon]::Info);$script:updateNotice=$status.Version}
   $interval=[Math]::Max(1,[int]$c.UpdateIntervalHours)*3600;if($c.UpdateMode -eq 'idle' -and $status -and $status.Status -eq 'Available'){$interval=300}
   if($c.UpdateMode -ne 'manual' -and (Test-Path (Join-Path $base 'UpdatePublicKey.xml')) -and ($now-$script:lastUpdate).TotalSeconds -ge $interval){$mode=if($script:firstUpdate){'AutoStartup'}else{'Auto'};$script:firstUpdate=$false;$script:lastUpdate=$now;RunUpdate $mode}
-  if($gap -gt 20){Log 'Hervatting of lange timerpauze gedetecteerd';try{LoadConfig;ReconnectShares}catch{Log "NAS: $_"};Scan;if($c.AutoRecoverMissing -and !(Get-Maintenance)){StartMissing}}
-  elseif(($now-$script:lastCheck).TotalSeconds -ge [Math]::Max(15,$c.MonitorSeconds)){Scan;if($c.AutoRecoverMissing -and !(Get-Maintenance)){StartMissing}}
+  if($gap -gt 20){Log 'Hervatting of lange timerpauze gedetecteerd';Scan -Connect -Auto;if($c.AutoRecoverMissing -and !(Get-Maintenance)){StartMissing}}
+  elseif(($now-$script:lastCheck).TotalSeconds -ge [Math]::Max(15,$c.MonitorSeconds) -and !$script:busy){Scan -Auto;if($c.AutoRecoverMissing -and !(Get-Maintenance)){StartMissing}}
  }catch{Log "Timerfout: $_"}
 })
 $tray.Visible=$true
@@ -195,4 +300,8 @@ Log 'Systeemvak message loop gestart.'
 [Windows.Forms.Application]::Run($context)
 Log 'Systeemvak normaal afgesloten.'
 }catch{Log ("FATAAL systeemvak: {0} | {1}" -f $_.Exception.Message,$_.ScriptStackTrace);throw}
-finally{if($timer){$timer.Stop();$timer.Dispose()};if($tray){$tray.Visible=$false;$tray.Dispose()};if($menu){$menu.Dispose()};if($context){$context.Dispose()};if($owned){$mutex.ReleaseMutex()};if($mutex){$mutex.Dispose()}}
+finally{
+ if($script:scanTimer){$script:scanTimer.Stop();$script:scanTimer.Dispose()}
+ if($script:localSlot){Close-Probe $script:localSlot}
+ if($script:networkSlot){Close-Probe $script:networkSlot}
+ if($timer){$timer.Stop();$timer.Dispose()};if($tray){$tray.Visible=$false;$tray.Dispose()};if($menu){$menu.Dispose()};if($context){$context.Dispose()};if($owned){$mutex.ReleaseMutex()};if($mutex){$mutex.Dispose()}}

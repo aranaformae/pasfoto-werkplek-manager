@@ -86,30 +86,11 @@ function Get-StatusChanges($memory,$rows,[datetime]$now,[bool]$quiet){
  }
  foreach($key in @($memory.Keys)){if(!$active.ContainsKey($key)){$memory.Remove($key)}}
 }
-function Show-Dashboard($settings,$rows,$paused,[scriptblock]$Inspect){
- $body=@'
-<Border Style="{StaticResource Card}">
- <StackPanel>
-  <DockPanel><TextBlock Name="Stamp" DockPanel.Dock="Right" Style="{StaticResource Hint}"/>
-   <TextBlock Name="Overview" Style="{StaticResource Section}"/></DockPanel>
-  <TextBlock Name="PauseInfo" Foreground="#A04A00" Margin="0,0,0,8"/>
-  <StackPanel Name="Checks"/>
- </StackPanel>
-</Border>
-'@
- $buttons=@'
-<Button Name="Details" Content="Diagnose"/>
-<Button Name="Missing" Content="Ontbrekende apps starten"/>
-<Button Name="Connect" Content="NAS verbinden"/>
-<Button Name="Maintenance" Content="Onderhoud"/>
-<Button Name="Refresh" Content="Vernieuwen" Style="{StaticResource Primary}"/>
-'@
- $window=New-ManagerWindow $settings 'Werkplekdashboard' $body $buttons 870 820
+function Set-DashboardRows($window,$rows){
+ $window.FindName('Checks').Children.Clear()
  $count=@($rows|Where-Object {$_.Level -gt 0}).Count
  $window.FindName('Overview').Text=if($count -eq 1){'1 onderdeel vraagt aandacht'}elseif($count){"$count onderdelen vragen aandacht"}else{'Geen waarschuwingen'}
  $window.FindName('Stamp').Text='Controle om '+(Get-Date -Format 'HH:mm')
- if($paused){$window.FindName('PauseInfo').Text="Onderhoud actief $paused. Automatische acties zijn gepauzeerd."}
- else{$window.FindName('PauseInfo').Visibility='Collapsed'}
  foreach($row in $rows){
   if($row.Key -in 'Restart','Encryption','Load' -and $row.Level -eq 0){continue}
   $line=[Windows.Controls.DockPanel]::new()
@@ -126,6 +107,56 @@ function Show-Dashboard($settings,$rows,$paused,[scriptblock]$Inspect){
    [void]$line.Children.Add($cell)
   }
   [void]$window.FindName('Checks').Children.Add($line)
+ }
+}
+function Show-Dashboard($settings,$rows,$paused,[scriptblock]$Inspect,[switch]$Live,[switch]$Connect){
+ $body=@'
+<Border Style="{StaticResource Card}">
+ <StackPanel>
+  <DockPanel><TextBlock Name="Stamp" DockPanel.Dock="Right" Style="{StaticResource Hint}"/>
+   <TextBlock Name="Overview" Style="{StaticResource Section}"/></DockPanel>
+  <TextBlock Name="PauseInfo" Foreground="#A04A00" Margin="0,0,0,8"/>
+  <ProgressBar Name="Activity" Height="4" Foreground="#DA232C" Background="#EEEEEE" Visibility="Collapsed"/>
+  <TextBlock Name="ActionText" Foreground="#525252" Margin="0,5,0,8"/>
+  <StackPanel Name="Checks"/>
+ </StackPanel>
+</Border>
+'@
+ $buttons=@'
+<Button Name="Details" Content="Diagnose"/>
+<Button Name="Missing" Content="Ontbrekende apps starten"/>
+<Button Name="Connect" Content="NAS verbinden"/>
+<Button Name="Maintenance" Content="Onderhoud"/>
+<Button Name="Refresh" Content="Vernieuwen" Style="{StaticResource Primary}"/>
+'@
+ $window=New-ManagerWindow $settings 'Werkplekdashboard' $body $buttons 870 820
+ Set-DashboardRows $window $rows
+ if($paused){$window.FindName('PauseInfo').Text="Onderhoud actief $paused. Automatische acties zijn gepauzeerd."}
+ else{$window.FindName('PauseInfo').Visibility='Collapsed'}
+ if($Live){
+  $script:livePanel=$window
+  $window.FindName('Refresh').Add_Click({Scan})
+  $window.FindName('Details').Add_Click({Show-ManagerReport $c 'Werkplekstatus' $script:last})
+  $window.FindName('Connect').Add_Click({Scan -Connect})
+  $window.FindName('Missing').Add_Click({
+   $window.FindName('ActionText').Text="Ontbrekende programma's starten…"
+   $window.FindName('Missing').IsEnabled=$false
+   $window.Dispatcher.Invoke([action]{},[Windows.Threading.DispatcherPriority]::Render)
+   try{StartMissing -Manual}finally{Scan}
+  })
+  $window.FindName('Maintenance').Add_Click({
+   Show-Maintenance
+   $currentPause=Get-Maintenance
+   $window.FindName('PauseInfo').Visibility=if($currentPause){'Visible'}else{'Collapsed'}
+   $window.FindName('PauseInfo').Text="Onderhoud actief $currentPause. Automatische acties zijn gepauzeerd."
+   if(!$currentPause){Scan}
+  })
+  try{
+   Scan -Connect:$Connect
+   Paint-Dashboard
+   if($Inspect){& $Inspect $window}else{[void]$window.ShowDialog()}
+  }finally{$script:livePanel=$null}
+  return
  }
  foreach($id in 'Details','Missing','Connect','Maintenance','Refresh'){
   $window.FindName($id).Add_Click({param($source,$eventArgs) $window.Tag=$source.Name;$window.Close()})
