@@ -1,6 +1,16 @@
-# Pasfoto Werkplek Manager
+# Werkplek Manager
 
-Windows 11 Pro / Windows PowerShell 5.1 werkplekbeheer voor digiCamControl, ID Photos Pro 8 en Phocs. Startprogramma's, ARSO-ontgrendeling, WPF, systeemvak, hardware- en opslagcontroles. **[3.2.0](https://github.com/aranaformae/pasfoto-werkplek-manager/releases/tag/v3.2.0) is de eerste stabiele GitHub-release.**
+Werkplekbeheer voor Windows 11 Pro met Windows PowerShell 5.1. De stabiele versie is [3.2.0](https://github.com/aranaformae/pasfoto-werkplek-manager/releases/tag/v3.2.0). De testversie is 3.2.1-beta.1.
+
+## Eerste gebruik
+
+Een nieuwe installatie start zonder programma’s. Gebruik Instellingen → Programma’s → Programma toevoegen om zelf een EXE te kiezen. De lijst mag leeg blijven voor alleen werkplekcontroles. Gebruik Huisstijl voor de eigen naam en het logo. Op bestaande werkplekken blijven de programmalijst, startvolgorde, voorwaarden en lokale huisstijl behouden. De pasfotofuncties blijven beschikbaar voor daarvoor ingerichte werkplekken.
+
+## Startproblemen en beveiliging
+
+De manager onderscheidt ontbrekende of onbereikbare bestanden, ontbrekende startvoorwaarden, geweigerde toegang, Windows-blokkades en niet-reagerende vensters. Na een herkende beveiligingsblokkade worden automatische pogingen voor dat EXE-pad overgeslagen, ook na opnieuw aanmelden. Onder Startstatus staat lokaal per pad een foutcode met een SHA256 van het pad als bestandsnaam. Na herstel kies je Ontbrekende programma’s starten. Een geslaagde start of detectie van het actieve programma wist de foutstatus.
+
+Het dashboard leest Microsoft Defender en Smart App Control met Get-MpComputerStatus. Een uitgeschakelde beveiliging geeft een waarschuwing. Passieve modus, evaluatie en ontbrekende gegevens worden apart weergegeven. De manager verandert geen beveiligingsinstellingen. Bij netwerkproblemen geven de details de stationsletter, reden en waar beschikbaar de Windows-foutcode.
 
 ## Systeemvak
 
@@ -10,7 +20,7 @@ Het systeemvak laat de vorige meting met tijdstip staan tijdens verversen. Achte
 
 ## Netwerkstations
 
-Stel onder Hardware en NAS een stationsletter en UNC-pad in. Bewaar het aparte NAS-account eenmalig in [Windows Referentiebeheer](https://support.microsoft.com/en-us/windows/security/credential-manager-in-windows). Zie [de installatiehandleiding](src/LEESMIJ.txt) voor de stappen. De manager krijgt geen wachtwoord. Configuratie en back-ups bevatten de stationsregels. Het dashboard en de diagnose van de netwerkcontrole tonen alleen letters en status.
+Stel onder Hardware en netwerk een stationsletter en UNC-pad in. Bewaar het aparte NAS-account eenmalig in [Windows Referentiebeheer](https://support.microsoft.com/en-us/windows/security/credential-manager-in-windows). Zie [de installatiehandleiding](src/LEESMIJ.txt) voor de stappen. De manager krijgt geen wachtwoord. Configuratie en back-ups bevatten de stationsregels. Het dashboard en de diagnose van de netwerkcontrole tonen alleen letters en status.
 
 Netwerk.ps1 gebruikt de Windows-netwerkprovider in de interactieve gebruikerssessie. Verschillende servers worden parallel gecontroleerd. De netwerkstap wacht bij de start maximaal vijf seconden. Het systeemvak controleert de letter, de doelmap en de bereikbaarheid opnieuw op het ingestelde interval. De nieuwe optie RepairShares staat standaard aan voor periodiek herstel. Windows onthoudt succesvolle koppelingen. Bij conflicten blijft de bestaande koppeling intact. Kies na correctie van referenties NAS opnieuw verbinden.
 
@@ -18,15 +28,15 @@ Network.ps1 test de koppeling met een tijdelijke SMB-share onder het runneraccou
 
 ## Installatie
 
-Controleer de SHA256 van de volledige installatie-ZIP vóór uitpakken via een apart vertrouwd kanaal. De beheerder maakt die ZIP met het onderstaande verificatiescript. Volg [LEESMIJ](src/LEESMIJ.txt) voor de upgrade vanaf 3.1.4, de overstap vanaf RC2 en herstel. Importeer het registerbestand niet bij upgrade.
+Controleer de SHA256 van de volledige installatie-ZIP vóór uitpakken via een apart vertrouwd kanaal. De beheerder maakt die ZIP met het onderstaande verificatiescript. Volg [LEESMIJ](src/LEESMIJ.txt) voor de upgrade vanaf 3.1.4, de overstap vanaf 3.2.0 en herstel. Importeer het registerbestand niet bij upgrade.
 
-Sluit de manager via het systeemvak; laat de pasfotoprogramma's open. Pak de installatie-ZIP uit en start `Installeren.bat` uit het normale gebruikersaccount. De bestaande configuratie blijft behouden; een oudere installatie zonder versiebestand krijgt een lokale Legacy-backup. ARSO/BitLocker worden niet gewijzigd door de updater. Voor nieuw gebruik staat een afzonderlijk ARSO-registerbestand in de package. Verwijder eventueel een oude batch-snelkoppeling uit de opstartmap.
+Sluit de manager via het systeemvak; laat de programma's open. Pak de installatie-ZIP uit en start `Installeren.bat` uit het normale gebruikersaccount. De bestaande configuratie blijft behouden; een oudere installatie zonder versiebestand krijgt een lokale Legacy-backup. ARSO/BitLocker worden niet gewijzigd door de updater. Voor nieuw gebruik staat een afzonderlijk ARSO-registerbestand in de package. Verwijder eventueel een oude batch-snelkoppeling uit de opstartmap.
 
 Automatische updates zijn pas mogelijk na het apart vertrouwen van de publieke releasesleutel. Kopieer de door jou gecontroleerde `release-public-key.xml` naar `%LOCALAPPDATA%\PasfotoWerkplek\UpdatePublicKey.xml` (of geef hem vóór de eerste installatie die naam in de uitgepakte installatiebron). Controleer de SHA256-vingerafdruk via een onafhankelijk vertrouwd kanaal. Een uit GitHub gedownloade sleutel mag niet zonder controle als vertrouwensanker dienen. De applicatie haalt nooit automatisch een nieuwe sleutel op. Een bestaande sleutel wordt niet overschreven door het installatieprogramma.
 
 ## Updates
 
-Via systeemvak > Software-updates: repo, stable/beta, modus, interval, inactiviteit en optioneel onderhoudsvenster. Stable is standaard; beta omvat ook stabiele releases. Modus idle: 10 minuten inactiviteit, iedere 6 uur check; bij gemelde beschikbare release iedere 5 minuten opnieuw beoordelen. Leeg onderhoudsvenster betekent geen tijdsbeperking. Startup: controle en eventuele installatie zodra de eerste systeemvakcontrole na het opstarten mogelijk is. Manual: geen automatische check. Notify: alleen controleren en melding geven. De download gebeurt bij installatie; niet vooraf bij notify. De update start alleen na geldige digitale handtekening en SHA256. De update raakt de pasfotoprogramma's niet. Zij blijven geopend. De updater wacht op vrije startup-/settings-locks, stopt het systeemvak coöperatief, bewaart de configuratie, vervangt App en verwacht een heartbeat van de nieuwe tray. Na een fout probeert hij de oude App terug te zetten. Bij onderbreking zorgt de stabiele bootstrap bij een volgende login voor herstel. Een handmatige rollback zet de modus op manual. Tot drie vorige versies blijven standaard lokaal bewaard. De bootstrap en updateworker buiten App worden bij een handmatige installatie bijgewerkt; automatische updates gebruiken het bestaande protocol 1. Een nieuw bootstrapprotocol vereist een handmatige installatie.
+Via systeemvak > Software-updates: repo, stable/beta, modus, interval, inactiviteit en optioneel onderhoudsvenster. Stable is standaard; beta omvat ook stabiele releases. Modus idle: 10 minuten inactiviteit, iedere 6 uur check; bij gemelde beschikbare release iedere 5 minuten opnieuw beoordelen. Leeg onderhoudsvenster betekent geen tijdsbeperking. Startup: controle en eventuele installatie zodra de eerste systeemvakcontrole na het opstarten mogelijk is. Manual: geen automatische check. Notify: alleen controleren en melding geven. De download gebeurt bij installatie; niet vooraf bij notify. De update start alleen na geldige digitale handtekening en SHA256. De update raakt de programma's niet. Zij blijven geopend. De updater wacht op vrije startup-/settings-locks, stopt het systeemvak coöperatief, bewaart de configuratie, vervangt App en verwacht een heartbeat van de nieuwe tray. Na een fout probeert hij de oude App terug te zetten. Bij onderbreking zorgt de stabiele bootstrap bij een volgende login voor herstel. Een handmatige rollback zet de modus op manual. Tot drie vorige versies blijven standaard lokaal bewaard. De bootstrap en updateworker buiten App worden bij een handmatige installatie bijgewerkt; automatische updates gebruiken het bestaande protocol 1. Een nieuw bootstrapprotocol vereist een handmatige installatie.
 
 Logboeken en status: `%LOCALAPPDATA%\PasfotoWerkplek\Update.log`, `UpdateHistory.log`, `UpdateStatus.json` en `Opstart.log`. Lokale backups bevatten mogelijk interne instellingen: nooit uploaden.
 
@@ -45,24 +55,26 @@ Installeren.ps1 kopieert Bootstrap.vbs, UpdateHost.vbs en Updater.ps1 (als Updat
 ## Releaseprocedure
 
 1. Gebruik X.Y.Z-beta.N met oplopende numerieke N. X.Y.Z komt daarna. Werk src/version.json, de zichtbare versies en de documentatie bij. Controleer alle staged bestanden op lokale data en pas tools/package-files.txt bewust aan bij nieuwe bestanden.
-2. Push main zonder force. Controleer [Actions](https://github.com/aranaformae/pasfoto-werkplek-manager/actions) op dezelfde commit en controleer tags en releases inclusief concepten. Push alleen een nieuwe overeenkomende v-tag op de tip van main. De workflow herhaalt de Windows-tests en accepteert bèta's en de expliciet goedgekeurde stabiele tag v3.2.0. Bestaande releases blijven staan.
+2. Push main zonder force. Controleer [Actions](https://github.com/aranaformae/pasfoto-werkplek-manager/actions) op dezelfde commit en controleer tags en releases inclusief concepten. Push alleen een nieuwe overeenkomende v-tag op de tip van main. De workflow herhaalt de Windows-tests en accepteert alleen nieuwe bèta's. Bestaande releases blijven staan.
 3. De build tekent de exacte bytes van manifest.json (inclusief BOM) met RSA PKCS#1 v1.5 en SHA256. Het manifest bindt repository, versie, bestandsnaam, grootte en SHA256 van de update-ZIP. manifest.sig is binair. De scripts hebben geen Authenticode-handtekening.
-4. Controleer de [gepubliceerde release](https://github.com/aranaformae/pasfoto-werkplek-manager/releases) en voer in de gecontroleerde clone van die versie op de Mac uit met Python 3, cryptography en gh. Gebruik een nieuwe lege doelmap. Het voorbeeld hieronder geldt voor de tag v3.2.0 na publicatie. Gebruik de bijbehorende checkout om de bronbestanden te vergelijken.
+4. Controleer de [gepubliceerde release](https://github.com/aranaformae/pasfoto-werkplek-manager/releases) en voer in de gecontroleerde clone van die versie op de Mac uit met Python 3, cryptography en gh. Gebruik een nieuwe lege doelmap. Het voorbeeld hieronder geldt voor de tag v3.2.1-beta.1 na publicatie. Gebruik de bijbehorende checkout om de bronbestanden te vergelijken.
 
 ```sh
-gh release download v3.2.0 --dir dist/stable320
-python3 -I tools/verify_release.py dist/stable320
+gh release download v3.2.1-beta.1 --dir dist/321-beta1
+python3 -I tools/verify_release.py dist/321-beta1
 ```
 
 De beheerder controleert ook de publieke XML tegen de onafhankelijke vingerafdruk. Het script vergelijkt de bestanden met src (afgezien van regeleinden), voegt alleen UpdatePublicKey.xml toe en vergelijkt alle oorspronkelijke bestanden byte voor byte. De aparte .sha256 hoort bij de installatie-ZIP. Deel deze waarde via een vertrouwd kanaal. Het manifest geldt voor de ongewijzigde update-ZIP.
 
-## Van RC2 naar 3.2.0
+## Van 3.2.0 naar 3.2.1-beta.1
 
-Sluit op RC2 het logboek. Kies in Software-updates het kanaal stable, sla op en kies Beschikbare update installeren. Dit werkt ook in de modus manual na rollback. Controleer het versienummer en UpdateHistory.log. Werk de bootstrap niet handmatig bij. ManagerUI.ps1, TaskHost.vbs en de vensters worden in App bijgewerkt.
+Kies Software-updates → Beta → Opslaan en daarna Beschikbare update installeren. Stable blijft de standaard. Voor de bèta is geen handmatige installatie nodig. De map PasfotoWerkplek, taaknamen, repository en pakketnaam blijven gelijk voor compatibiliteit. De afzonderlijke updater kan bij een bestaande installatie nog de oude naam tonen. Alleen Installeren.bat vervangt die externe worker. Bootstrapprotocol 1 blijft geldig.
+
+Maak voor het testen een lokale export van de instellingen. Versie 3.2.0 vereist minimaal één programma in de configuratie. Zet vóór een rollback naar die versie zo nodig de eerdere programmalijst terug via Instellingen → Back-ups en herstel.
 
 ### Hardwarebewaking en werkplekhistorie
 
-Kies in Instellingen > Hardware en NAS de gewenste camera, USB-apparaten
+Kies in Instellingen > Hardware en netwerk de gewenste camera, USB-apparaten
 en printers. Bij gelijke namen geeft een apparaat-ID de nauwkeurigste keuze.
 De controle volgt het ingestelde interval onder Algemeen. Dubbelklik op
 het systeemvakpictogram voor een nieuwe meting. Apparaten en wachtrijen
@@ -99,7 +111,7 @@ Dubbelklik op het systeemvakpictogram voor een actuele meting. Het dashboard
 toont per actief ingesteld programma de processtatus, plus camera en USB,
 printers, NAS en schijf. Mapcontrole en updates tonen het laatst bekende
 resultaat. Gebruik Vernieuwen na een wijziging. Diagnose toont alle details.
-Met Ontbrekende starten en NAS verbinden voer je zelf een herstelactie uit.
+Met Ontbrekende starten en Stations koppelen voer je zelf een herstelactie uit.
 
 Per systeemvaksessie meldt de manager nieuwe waarschuwingen, kritieke
 schijfruimte en herstel. Een NAS-fout moet bij een volgende meting na
@@ -116,7 +128,7 @@ blijft bewaard in Onderhoud.json onder %LOCALAPPDATA%\PasfotoWerkplek.
 Handmatige acties blijven mogelijk. Automatisch starten, controleren,
 herstellen, vensteracties, NAS-herverbinding, mapcontrole en nieuwe
 automatische updates pauzeren. Een lopende bewerking kan nog afronden.
-Windows, de drie programma's en ARSO blijven ongemoeid.
+Windows, de ingestelde programma's en ARSO blijven ongemoeid.
 Na Nu hervatten of automatisch verlopen kunnen mapregels weer bestanden
 definitief verwijderen. Een overgeslagen aanmelding wordt niet herhaald.
 Gebruik zo nodig Ontbrekende starten. Oudere versies kennen de pauze niet.
@@ -201,7 +213,7 @@ Kies alleen actieve programma’s die hoger in de lijst staan. Als een voorwaard
 
 ### Apparaten en netwerkstations
 
-Open **Instellingen → Hardware en NAS**. Gebruik **Apparaten kiezen…**, **Printers kiezen…** of **Stations kiezen…**. Zoek op naam of pad, vink de gewenste regels aan, klik op **Toevoegen** en daarna op **Opslaan**. Elke keer dat je de lijst opent, leest de manager de lokale Windows-gegevens opnieuw. De netwerkstationslijst toont bestaande koppelingen in je eigen sessie. Er wordt geen netwerk doorzocht.
+Open **Instellingen → Hardware en netwerk**. Gebruik **Apparaten kiezen…**, **Printers kiezen…** of **Stations kiezen…**. Zoek op naam of pad, vink de gewenste regels aan, klik op **Toevoegen** en daarna op **Opslaan**. Elke keer dat je de lijst opent, leest de manager de lokale Windows-gegevens opnieuw. De netwerkstationslijst toont bestaande koppelingen in je eigen sessie. Er wordt geen netwerk doorzocht.
 
 Je kunt ook rechtstreeks in de velden typen, één regel per apparaat. Gebruik een naam of zoekpatroon met * voor camera/USB, een exacte Windows-naam voor printers en bijvoorbeeld `U:|\\server\share` voor een netwerkstation. Een apparaat met een dubbele naam krijgt bij selectie een unieke id:-regel. Controleer die opnieuw na een andere aansluiting of bij terugkeer naar een oudere bèta die alleen namen begrijpt. Bestaande regels blijven behouden. Verwijder een regel uit het veld om de controle te stoppen.
 
@@ -209,9 +221,9 @@ Houd de muis boven het pictogram bij de klok voor de laatste controles van softw
 
 Het menu bij de klok gebruikt WinForms met een eigen weergave. Instellingen, updates, status en programmaherstel gebruiken de gedeelde WPF-opmaak. De bedrijfsnaam en het logo stel je in via Instellingen > Huisstijl. De Windows-meldingen, bestandskiezer en bevestigingen van de afzonderlijke updateworker blijven systeemvensters.
 
-Bij een vroege ontgrendeling wacht Startup tot de gedeelde taak vrij is. Dubbele opstartverzoeken worden apart tegengehouden. Test bij de volgende normale start of alle drie programma's precies één keer verschijnen. Bij een te vroege Unlock kan het log de overdracht van de venstercontrole tonen. Bij ontbrekende programma's kun je App\Start.vbs gebruiken of via het systeemvak Ontbrekende programma's starten kiezen. Test ook of de donatiemelding van digiCamControl verdwijnt. Alleen bij ingeschakelde donatiecontrole, een herkende melding en het juiste proces wordt de melding gesloten.
+Bij een vroege ontgrendeling wacht Startup tot de gedeelde taak vrij is. Dubbele opstartverzoeken worden apart tegengehouden. Test bij de volgende normale start of alle ingestelde programma's precies één keer verschijnen. Bij een te vroege Unlock kan het log de overdracht van de venstercontrole tonen. Bij ontbrekende programma's kun je App\Start.vbs gebruiken of via het systeemvak Ontbrekende programma's starten kiezen. Test ook of de donatiemelding van digiCamControl verdwijnt. Alleen bij ingeschakelde donatiecontrole, een herkende melding en het juiste proces wordt de melding gesloten.
 
-## Vrijgave van 3.2.0
+## Praktijkcontrole
 
 De beheerder bevestigde de geslaagde praktijkcontroles op RC2 onder Windows 11 Pro en gaf toestemming voor versie 3.2.0.
 
@@ -219,15 +231,15 @@ Controleer op de Windows 11 Pro-werkplek na de overstap de volgende punten voor 
 
 - Vernieuw het dashboard tweemaal. Controleer de voortgang, zichtbare vorige meting en terugkeer van de knoppen. Probeer bij een onbereikbaar teststation opnieuw zodra de verbinding terug is. Sluit een zoekvenster en annuleer een proefcontrole tijdens het zoeken.
 - Vergelijk de lokale instellingen, bedrijfsnaam, het logo en de netwerkpaden met de oorspronkelijke waarden.
-- Controleer bij de update en rollback dat de drie pasfotoprogramma's hun proces-ID behouden. Controleer UpdateHistory.log en de versie en PID in TrayReady.json.
+- Controleer bij de update en rollback dat de drie programma's hun proces-ID behouden. Controleer UpdateHistory.log en de versie en PID in TrayReady.json.
 - Test bij een geplande aanmelding en koude start de bestaande ARSO-instellingen, ontgrendeling, donatiemelding en focus van ID Photos Pro. Laat het registerbeleid intact.
 - Test de camera met een proefopname, de printer met een proefafdruk en de NAS met een testbestand zonder klantgegevens. Controleer de werkplekstatus en het systeemvak.
 
-Na een rollback staat de modus op manual. Kies voor normaal gebruik stable en idle. De geïnstalleerde worker met protocol 1 kan na publicatie rechtstreeks van RC2 naar 3.2.0. Controleer bij vrijgave de versie in de documentatie, pas de tagcontrole alleen voor de goedgekeurde versie aan en valideer de definitieve commit opnieuw vóór de tag.
+Na een rollback staat de modus op manual. Kies voor normaal gebruik stable en idle. De geïnstalleerde worker met protocol 1 kan na publicatie rechtstreeks van 3.2.0 naar de bèta. Controleer bij vrijgave de versie in de documentatie, pas de tagcontrole alleen voor de goedgekeurde versie aan en valideer de definitieve commit opnieuw vóór de tag.
 
 ## Testgrenzen
 
-Responsiveness.ps1 test de echte WPF-berichtverwerking en achtergrondprocessen met kunstmatig vertraagde meetgegevens. Monitoring.ps1 gebruikt fictieve PnP-apparaten, printerstatussen en afdruktaken om de detectie, historie, filters en bewaartermijn te testen. Validate.ps1 controleert PowerShell 5.1, WPF/XAML, NotifyIcon, migratie, versies, RSA en herstel. Folders.ps1 controleert proefweergave, filters, bewaartermijn, beveiligde bestanden en definitief verwijderen op tijdelijke bestanden. Integration.ps1 gebruikt een wegwerprunner met een tijdelijke testsleutel, een lokale downloadvervanger, echte taakregistratie, mapwissels, systeemvak en herstel. Published.ps1 installeert na publicatie de echte, via SHA256 gecontroleerde RC2. Het systeemvak start zelf de update via GitHub. Voor 3.2.0 gebruikt deze test het kanaal stable en draait hij pas na publicatie. De test controleert versie, back-up, instellingen, updategeschiedenis en nieuwe systeemvak-PID. Startup.ps1 test de taakvolgorde met drie tijdelijke programma’s en twee gelijknamige testmeldingen. Views.ps1 bedient de Windows-bestandskiezer met tijdelijke testbestanden en vraagt de lokale apparaatlijsten van de runner op. Voor het kiezen en opslaan van apparaten en de schermafbeeldingen gebruikt de test fictieve gegevens. Deze integratietests zijn uitsluitend voor GitHub-hosted Windows-runners.
+Diagnostics.ps1 simuleert startblokkades en beveiligingsstatussen. Responsiveness.ps1 test de echte WPF-berichtverwerking en achtergrondprocessen met kunstmatig vertraagde meetgegevens. Monitoring.ps1 gebruikt fictieve PnP-apparaten, printerstatussen en afdruktaken om de detectie, historie, filters en bewaartermijn te testen. Validate.ps1 controleert PowerShell 5.1, WPF/XAML, NotifyIcon, migratie, versies, RSA en herstel. Folders.ps1 controleert proefweergave, filters, bewaartermijn, beveiligde bestanden en definitief verwijderen op tijdelijke bestanden. Integration.ps1 gebruikt een wegwerprunner met een tijdelijke testsleutel, een lokale downloadvervanger, echte taakregistratie, mapwissels, systeemvak en herstel. Published.ps1 installeert na publicatie de echte, via SHA256 gecontroleerde 3.2.0. Het systeemvak start zelf de update via GitHub. Voor deze testversie gebruikt de proef het kanaal beta en draait hij pas na publicatie. De test controleert versie, back-up, instellingen, updategeschiedenis en nieuwe systeemvak-PID. Startup.ps1 test de taakvolgorde met drie tijdelijke programma’s en twee gelijknamige testmeldingen. Views.ps1 bedient de Windows-bestandskiezer met tijdelijke testbestanden en vraagt de lokale apparaatlijsten van de runner op. Voor het kiezen en opslaan van apparaten en de schermafbeeldingen gebruikt de test fictieve gegevens. Deze integratietests zijn uitsluitend voor GitHub-hosted Windows-runners.
 
 ### Lokale publicatiehulp
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.2.1-beta.1
+
+- Werkplek Manager begint op nieuwe pc’s met een lege programmalijst. Bestaande werkplekken behouden hun instellingen en pasfotofuncties.
+- Herkende blokkades door Windows pauzeren automatische startpogingen per programma. Handmatig opnieuw proberen blijft mogelijk.
+- Dashboard met Microsoft Defender, Smart App Control en uitgebreidere foutmeldingen voor netwerkstations.
+- De technische namen en het bootstrapprotocol blijven ongewijzigd.
+
 ## 3.2.0
 
 - Eerste stabiele GitHub-release na de praktijkcontrole van RC2. Het standaardkanaal blijft Stable en bootstrapprotocol 1 blijft geldig.
