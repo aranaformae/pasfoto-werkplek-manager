@@ -19,6 +19,7 @@ Pasfoto.xaml
 Probe.ps1
 Start.vbs
 StartTray.vbs
+Startdiagnose.ps1
 TaskHost.vbs
 Tray.ps1
 TrayDiagnose.bat

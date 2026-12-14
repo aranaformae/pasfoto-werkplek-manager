@@ -223,7 +223,23 @@ function CheckDonation {
   Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Donation')
  }
 }
-function StartMissing([switch]$Manual) {try{LoadConfig}catch{return};$cameraStarted=$false;foreach($app in $c.Apps){if($app.Enabled -eq $false){continue};if(!(DependenciesReady $app)){continue};$p=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($app.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId);if(!$p.Count -and (Test-Path -LiteralPath $app.Path)){try{Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path $app.Path);if($app.Name -eq $c.CameraApp){$cameraStarted=$true};Log "Herstel: $($app.Name)"}catch{Log "Herstel mislukt: $_"}}};if($Manual -or $cameraStarted){CheckDonation}}
+function StartMissing([switch]$Manual) {
+ try{LoadConfig}catch{return}
+ $cameraStarted=$false
+ foreach($app in $c.Apps){
+  if(!$app.Enabled -or !(DependenciesReady $app)){continue}
+  if(!$Manual -and (Test-LaunchBlocked $app.Path)){continue}
+  $p=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($app.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId)
+  if(!$p.Count -and (Test-Path -LiteralPath $app.Path -PathType Leaf)){
+   try{
+    Start-WorkProgram $app.Path -Manual:$Manual
+    if($app.Name -eq $c.CameraApp){$cameraStarted=$true}
+    Log "Herstel: $($app.Name)"
+   }catch{Log "Herstel $($app.Name) mislukt: $_"}
+  }
+ }
+ if($Manual -or $cameraStarted){CheckDonation}
+}
 function RestartApp {
  try{LoadConfig}catch{return}
  $form=New-ManagerWindow $c 'Programma herstellen' '<Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="Kies een programma en sla openstaande bestanden op."/><ComboBox Name="Program"/></StackPanel></Border>' '<Button Content="Annuleren" IsCancel="True"/><Button Name="Restart" Content="Herstarten" Style="{StaticResource Primary}"/>' 680 400
@@ -231,7 +247,7 @@ function RestartApp {
  foreach($a in $c.Apps){[void]$list.Items.Add($a.Name)}
  if($list.Items.Count){$list.SelectedIndex=0}
  $b=$form.FindName('Restart')
- $b.Add_Click({if($list.SelectedIndex -lt 0){return};$a=$c.Apps[$list.SelectedIndex];if([Windows.Forms.MessageBox]::Show('Sla eerst alle klantfoto''s op. Programma afsluiten en opnieuw starten?','Bevestigen','YesNo','Warning') -ne 'Yes'){return};try{$procs=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($a.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId);foreach($p in $procs){[void]$p.CloseMainWindow()};foreach($p in $procs){if(!$p.WaitForExit(5000)){throw 'Programma nog open. Sluit het handmatig; er wordt niets geforceerd.'}};if(!(DependenciesReady $a)){throw 'Afhankelijkheid ontbreekt'};Start-Process -FilePath $a.Path -WorkingDirectory (Split-Path $a.Path);if($a.Name -eq $c.CameraApp){CheckDonation};$form.Close()}catch{Show-ManagerError $form $_.Exception.Message}});[void]$form.ShowDialog()}
+ $b.Add_Click({if($list.SelectedIndex -lt 0){return};$a=$c.Apps[$list.SelectedIndex];if([Windows.Forms.MessageBox]::Show('Sla eerst alle klantfoto''s op. Programma afsluiten en opnieuw starten?','Bevestigen','YesNo','Warning') -ne 'Yes'){return};try{$procs=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($a.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId);foreach($p in $procs){[void]$p.CloseMainWindow()};foreach($p in $procs){if(!$p.WaitForExit(5000)){throw 'Programma nog open. Sluit het handmatig; er wordt niets geforceerd.'}};if(!(DependenciesReady $a)){throw 'Afhankelijkheid ontbreekt'};Start-WorkProgram $a.Path -Manual;if($a.Name -eq $c.CameraApp){CheckDonation};$form.Close()}catch{Show-ManagerError $form $_.Exception.Message}});[void]$form.ShowDialog()}
 AddTrayItem 0xe9d9 'Werkplekdashboard / diagnose' {ShowStatus}
 function Show-StartupReport($report,[scriptblock]$Inspect){
  $lines=@('Nog geen opstartcontrole beschikbaar.')

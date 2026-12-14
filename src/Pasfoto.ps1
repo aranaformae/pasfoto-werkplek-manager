@@ -210,7 +210,8 @@ for($i=0;$i -lt $c.Apps.Count;$i++){
  $watch=[Diagnostics.Stopwatch]::StartNew()
  $attempts=0
  $r='Failed'
- try{if(!(DependenciesReady $app)){throw 'Afhankelijkheid niet beschikbaar; controleer instellingen'};if(@(Proc $app.Path).Count -eq 0){if(!(Test-Path -LiteralPath $app.Path -PathType Leaf)){throw 'Programmabestand ontbreekt'};if((Get-Maintenance)){return};$attempts++;Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path -Parent $app.Path);Say $row 'Programma wordt gestart'}else{Say $row 'Al actief; niet opnieuw gestart'}
+ $startIssue=$null
+ try{if(!(DependenciesReady $app)){throw 'Afhankelijkheid niet beschikbaar; controleer instellingen'};if(@(Proc $app.Path).Count -eq 0){if(!(Test-Path -LiteralPath $app.Path -PathType Leaf)){throw 'Programmabestand ontbreekt'};if((Get-Maintenance)){return};if(Test-LaunchBlocked $app.Path){throw (Get-LaunchText (Read-LaunchCode $app.Path))};$attempts++;Start-WorkProgram $app.Path;Say $row 'Programma wordt gestart'}else{Say $row 'Al actief; niet opnieuw gestart'}
  $script:stable=$null;$script:popupResult='Deferred'
  $r=WaitFor $c.MaxAppWait {
  if($app.Name -eq $c.CameraApp){$script:popupResult=Popup}
@@ -218,12 +219,12 @@ for($i=0;$i -lt $c.Apps.Count;$i++){
  if($app.Name -eq $c.CameraApp -and $script:popupResult -eq 'Unresolved'){$ready=$false}
  if($ready){if($null -eq $script:stable){$script:stable=Get-Date};return (((Get-Date)-$script:stable).TotalSeconds -ge $c.MinStable)};$script:stable=$null;return $false
  }
- if($r -eq 'Timeout' -and @(Proc $app.Path).Count -eq 0){for($retry=0;$retry -lt $c.RetryCount;$retry++){Say $row ('Nieuwe startpoging '+($retry+1));if((Get-Maintenance)){return};$attempts++;Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path -Parent $app.Path);$r=WaitFor $c.MaxAppWait {@(Proc $app.Path).Count -gt 0};if($r -ne 'Timeout'){break}};if($r -eq 'Ready'){$r='ProcessOnly'}}
+ if($r -eq 'Timeout' -and @(Proc $app.Path).Count -eq 0){for($retry=0;$retry -lt $c.RetryCount;$retry++){Say $row ('Nieuwe startpoging '+($retry+1));if((Get-Maintenance)){return};if(Test-LaunchBlocked $app.Path){throw (Get-LaunchText (Read-LaunchCode $app.Path))};$attempts++;Start-WorkProgram $app.Path;$r=WaitFor $c.MaxAppWait {@(Proc $app.Path).Count -gt 0};if($r -ne 'Timeout'){break}};if($r -eq 'Ready'){$r='ProcessOnly'}}
  if($r -eq 'ProcessOnly'){Warn $row 'Proces na herstart actief; venster nog niet bevestigd'}elseif($r -eq 'Ready'){if(Unlocked){Say $row 'Reagerend venster gedetecteerd' '#21844A'}else{Say $row 'Proces actief; venstercontrole bij ontgrendeling beperkt' '#555555'}}elseif($r -eq 'Skipped'){Warn $row 'Wachttijd overgeslagen; gereedheid niet bevestigd'}else{Warn $row 'Gereedheid niet tijdig bevestigd'}
- }catch{$r='Failed';Warn $row "Startprobleem: $_"}
+ }catch{$r='Failed';$startIssue=$_.Exception.Message;Warn $row "Startprobleem: $_"}
  $watch.Stop()
  $observed=@(Proc $app.Path).Count -gt 0
- $outcome=if(!$observed){'Niet actief'}elseif($r -eq 'Ready' -and (Unlocked)){'Venster reageert'}elseif($r -eq 'Skipped'){'Controle overgeslagen'}else{'Proces actief, venster niet bevestigd'}
+ $outcome=if(!$observed -and $startIssue){$startIssue}elseif(!$observed){'Niet actief'}elseif($r -eq 'Ready' -and (Unlocked)){'Venster reageert'}elseif($r -eq 'Skipped'){'Controle overgeslagen'}else{'Proces actief, venster niet bevestigd'}
  $script:startupReport.Programs+=[pscustomobject]@{Name=$app.Name;Attempts=$attempts;Seconds=[Math]::Round($watch.Elapsed.TotalSeconds,1);Result=$outcome;Running=$observed}
  Save-StartupReport
  Progress ($row+1)

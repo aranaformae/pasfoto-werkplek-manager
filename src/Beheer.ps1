@@ -7,6 +7,7 @@
 function RotateLogs {try {if((Test-Path $log) -and (Get-Item $log).Length -gt 2MB){Move-Item $log (Join-Path $base ('Opstart-'+(Get-Date -Format yyyyMMdd-HHmmss)+'.log')) -Force};Get-ChildItem $base -Filter 'Opstart-*.log' | Where-Object LastWriteTime -lt (Get-Date).AddDays(-$c.LogDays) | Remove-Item -Force}catch{}}
 function DependenciesReady($app){foreach($dep in @($app.Dependencies)){if(!$dep){continue};$other=$c.Apps|Where-Object Name -eq $dep|Select-Object -First 1;if(!$other -or @(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($other.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId).Count -eq 0){return $false}};return $true}
 . (Join-Path $PSScriptRoot 'Netwerk.ps1')
+. (Join-Path $PSScriptRoot 'Startdiagnose.ps1')
 function Get-HealthTip($summary){
  # Windows PowerShell 5.1 NotifyIcon.Text accepts at most 63 characters.
  return ("Software {0} | USB {1}{5}Printer {2} | NAS {3}{5}Schijf {4}" -f $summary.Apps,$summary.USB,$summary.Print,$summary.NAS,$summary.Disk,[Environment]::NewLine)
@@ -51,7 +52,23 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary=@{},[switch]$WithoutNetw
  $pending=(Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending') -or (Test-Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired');$Summary.Restart=[bool]$pending;if($pending){'WAARSCHUWING: Windows-herstart vereist'}else{'INFO: geen bekende update-herstart vereist'}
  try{$bl=Get-BitLockerVolume -MountPoint $env:SystemDrive -ErrorAction Stop;"INFO: BitLocker $($bl.ProtectionStatus)";$Summary.Encryption=($bl.ProtectionStatus -ne 'On');if($Summary.Encryption){'WAARSCHUWING: BitLocker niet actief'}}catch{'INFO: BitLocker-status onbekend (mogelijk administrator nodig)'}
  try{$ar=Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System';"INFO: ARSO beleid Disable=$($ar.DisableAutomaticRestartSignOn) Config=$($ar.AutomaticRestartSignOnConfig)"}catch{'INFO: ARSO beleid onbekend'}
- foreach($app in $c.Apps){if($app.Enabled -eq $false){continue};if($Summary.Apps -eq 'Uit'){$Summary.Apps='OK'};if(Test-Path -LiteralPath $app.Path){$v=(Get-Item -LiteralPath $app.Path).VersionInfo.FileVersion;"INFO: $($app.Name) versie $v"};$procs=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($app.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId);$Summary.Programs[$app.Name]='Actief';if(!$procs.Count){$Summary.Programs[$app.Name]='Niet actief';$Summary.Apps='Fout';"WAARSCHUWING: $($app.Name) niet actief"}elseif($procs|Where-Object {$_.MainWindowHandle -ne 0 -and !$_.Responding}){$Summary.Programs[$app.Name]='Reageert niet';$Summary.Apps='Fout';"WAARSCHUWING: $($app.Name) reageert niet"}}
+ foreach($app in $c.Apps){
+  if(!$app.Enabled){continue}
+  if($Summary.Apps -eq 'Uit'){$Summary.Apps='OK'}
+  $file=Get-Item -LiteralPath $app.Path -ErrorAction SilentlyContinue
+  if($file){"INFO: $($app.Name) versie $($file.VersionInfo.FileVersion)"}
+  $procs=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($app.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId)
+  $state='Actief'
+  if(!$procs.Count){
+   $reason=Read-LaunchCode $app.Path
+   $state=if(!$file){Get-LaunchText Missing}elseif($reason){Get-LaunchText $reason}elseif(!(DependenciesReady $app)){'Wacht op een ander programma'}else{'Niet actief'}
+  }else{
+   if(Read-LaunchCode $app.Path){Set-LaunchCode $app.Path $null}
+   if($procs|Where-Object {$_.MainWindowHandle -ne 0 -and !$_.Responding}){$state='Reageert niet'}
+  }
+  $Summary.Programs[$app.Name]=$state
+  if($state -ne 'Actief'){$Summary.Apps='Fout';"WAARSCHUWING: $($app.Name) · $state"}
+ }
 }
 
 # Stored outside App, shared by tray, startup, unlock and the cleanup worker.
