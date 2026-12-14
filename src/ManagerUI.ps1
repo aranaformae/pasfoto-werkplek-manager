@@ -1,7 +1,13 @@
 ﻿Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Data
 
+function Get-ManagerVersion {
+ $meta=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'version.json') -Raw|ConvertFrom-Json
+ if($meta.displayVersion){return $meta.displayVersion}
+ return $meta.version
+}
+
 function New-ManagerWindow($settings,$title,$body,$actions,[int]$width=800,[int]$height=720){
-    $version=(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'version.json') -Raw|ConvertFrom-Json).version
+    $version=Get-ManagerVersion
     # Only program-owned markup is parsed. User values are assigned as text below.
     [xml]$xml=@"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -30,7 +36,7 @@ function New-ManagerWindow($settings,$title,$body,$actions,[int]$width=800,[int]
     </Border>
     <ControlTemplate.Triggers>
      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#343434"/><Setter Property="Foreground" Value="White"/></Trigger>
-     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Background" Value="#A61721"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter Property="Foreground" Value="White"/><Setter TargetName="Surface" Property="Background" Value="#A61721"/></Trigger>
      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value=".55"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
@@ -98,7 +104,15 @@ function New-ManagerWindow($settings,$title,$body,$actions,[int]$width=800,[int]
     return $win
 }
 
+function Show-ManagerActivity($dialog,$message){
+ $feedback=$dialog.FindName('Feedback')
+ $feedback.Text=$message
+ $feedback.Foreground='#525252'
+ $feedback.Visibility='Visible'
+ [void]$dialog.Dispatcher.Invoke([action]{},[Windows.Threading.DispatcherPriority]::Render)
+}
 function Show-ManagerError($dialog,$message){
+    $dialog.FindName('Feedback').Foreground='#B51923'
     $feedback=$dialog.FindName('Feedback')
     $feedback.Text=$message
     $feedback.Visibility='Visible'
@@ -167,7 +181,7 @@ public sealed class ManagerMenuRenderer : ToolStripSystemRenderer {
  }
  $renderer=New-Object ManagerMenuRenderer
  $renderer.Company=$settings.CompanyName
- $renderer.Version=(Get-Content (Join-Path $PSScriptRoot 'version.json') -Raw|ConvertFrom-Json).version
+ $renderer.Version=Get-ManagerVersion
  $menu.Renderer=$renderer
  $menu.ShowImageMargin=$false
  $menu.ShowCheckMargin=$false

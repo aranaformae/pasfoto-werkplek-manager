@@ -389,6 +389,7 @@ $f.FindName('Save').Add_Click({
    if($parts.Count -ne 2 -or $parts[0] -notmatch '^[A-Za-z]:$' -or $parts[1] -notmatch '^\\\\'){throw 'NAS-regel ongeldig.'}
    [pscustomobject]@{Drive=$parts[0];Path=$parts[1]}
   })
+  Show-ManagerActivity $f 'Instellingen opslaan…'
   Save-WorkConfig $path $c
   $f.Close()
  }catch{Show-ManagerError $f $_.Exception.Message}

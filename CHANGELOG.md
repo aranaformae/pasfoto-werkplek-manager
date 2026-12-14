@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.2.0 RC1 (3.2.0-beta.10, in ontwikkeling)
+
+- Voortgang en tijdstip in het dashboard. Een trage NAS houdt lokale resultaten niet tegen. Vernieuwen start geen dubbele controle.
+- Tijdens het opstarten blijven netwerk- en apparaatcontroles bedienbaar. De keuzelijsten in Instellingen laden op de achtergrond.
+- Proefcontrole van mappen kan worden geannuleerd. Diagnose-export wacht op actuele resultaten.
+- Het updatekanaal blijft standaard stable. De bestaande bootstrap blijft bruikbaar.
+
 ## 3.2.0-beta.9
 
 - Afzonderlijke status per ingestelde camera, USB-apparaat, printer en wachtrij. Herstel wordt zichtbaar bij een volgende geslaagde meting.
