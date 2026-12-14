@@ -1,4 +1,20 @@
 ﻿# Store only a fixed reason code outside App. Key by path, not editable label.
+function Get-WorkProcess([string]$path,[switch]$VerifiedOnly,[switch]$RequireAccess){
+ if(!$path){return}
+ $expected=[IO.Path]::GetFullPath($path)
+ $name=[IO.Path]::GetFileNameWithoutExtension($expected)
+ $sessionId=[Diagnostics.Process]::GetCurrentProcess().SessionId
+ # Literal process names, including square brackets. Never control an unverified window.
+ foreach($candidate in [Diagnostics.Process]::GetProcessesByName($name)){
+  try{if($candidate.SessionId -ne $sessionId){continue}}catch{continue}
+  try{$actual=$candidate.MainModule.FileName}catch{$actual=$null}
+  if(!$actual){
+   if($RequireAccess){throw 'Programmapad niet te controleren. Herstart het programma handmatig.'}
+   # Avoid a duplicate launch when Windows restricts access to an elevated process.
+   if(!$VerifiedOnly){$candidate}
+  }elseif([string]::Equals($actual,$expected,[StringComparison]::OrdinalIgnoreCase)){$candidate}
+ }
+}
 function Get-LaunchFile([string]$path){
  $sha=[Security.Cryptography.SHA256]::Create()
  try{$id=[BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($path.ToUpperInvariant()))).Replace('-','')}

@@ -8,7 +8,14 @@
  return $old
 }
 function RotateLogs {try {if((Test-Path $log) -and (Get-Item $log).Length -gt 2MB){Move-Item $log (Join-Path $base ('Opstart-'+(Get-Date -Format yyyyMMdd-HHmmss)+'.log')) -Force};Get-ChildItem $base -Filter 'Opstart-*.log' | Where-Object LastWriteTime -lt (Get-Date).AddDays(-$c.LogDays) | Remove-Item -Force}catch{}}
-function DependenciesReady($app){foreach($dep in @($app.Dependencies)){if(!$dep){continue};$other=$c.Apps|Where-Object Name -eq $dep|Select-Object -First 1;if(!$other -or @(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($other.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId).Count -eq 0){return $false}};return $true}
+function DependenciesReady($app){
+ foreach($dep in @($app.Dependencies)){
+  if(!$dep){continue}
+  $other=$c.Apps|Where-Object Name -eq $dep|Select-Object -First 1
+  if(!$other -or !$other.Enabled -or !@(Get-WorkProcess $other.Path -VerifiedOnly).Count){return $false}
+ }
+ return $true
+}
 . (Join-Path $PSScriptRoot 'Netwerk.ps1')
 . (Join-Path $PSScriptRoot 'Startdiagnose.ps1')
 function Get-HealthTip($summary){
@@ -65,7 +72,7 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary=@{},[switch]$WithoutNetw
   if($Summary.Apps -eq 'Uit'){$Summary.Apps='OK'}
   $file=Get-Item -LiteralPath $app.Path -ErrorAction SilentlyContinue
   if($file){"INFO: $($app.Name) versie $($file.VersionInfo.FileVersion)"}
-  $procs=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($app.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId)
+  $procs=@(Get-WorkProcess $app.Path)
   $state='Actief'
   if(!$procs.Count){
    $reason=Read-LaunchCode $app.Path

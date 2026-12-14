@@ -54,7 +54,6 @@ function Unlocked {
  $h=[Desk]::OpenInputDesktop(0,$false,1);if($h -eq [IntPtr]::Zero){return $false}
  try{$b=New-Object Text.StringBuilder 256; $n=0; if([Desk]::GetUserObjectInformation($h,2,$b,512,[ref]$n)){return ($b.ToString() -eq 'Default')};return $false}finally{[void][Desk]::CloseDesktop($h)}
 }
-function Proc($path){if(!$path){return};Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($path)) -ErrorAction SilentlyContinue | Where-Object {$_.SessionId -eq $sid}}
 $statusPath=Join-Path $base 'Opstartstatus.json'
 $script:startupReport=$null
 if($Mode -eq 'Startup'){
@@ -96,7 +95,7 @@ function Invoke-DonationCheck {
  if(-not $c.DonationEnabled){return 'OK'}
  if(-not (Unlocked)){return 'Deferred'}
  try{
- $ids=@(Proc ($c.Apps | Where-Object Name -eq $c.CameraApp | Select-Object -First 1).Path | Select-Object -ExpandProperty Id)
+ $ids=@(Get-WorkProcess -VerifiedOnly ($c.Apps | Where-Object Name -eq $c.CameraApp | Select-Object -First 1).Path | Select-Object -ExpandProperty Id)
  $root=[System.Windows.Automation.AutomationElement]::RootElement
  $condition=New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty,'digiCamControl by Duka Istvan')
  $unresolved=$false
@@ -117,7 +116,7 @@ function FocusPhotos {
  if(!$c.FocusApp){return $true}
  if((Get-Maintenance)){return $false}
  if(-not (Unlocked)){return $false}
- foreach($a in @(Proc ($c.Apps | Where-Object Name -eq $c.FocusApp | Select-Object -First 1).Path)){
+ foreach($a in @(Get-WorkProcess -VerifiedOnly ($c.Apps | Where-Object Name -eq $c.FocusApp | Select-Object -First 1).Path)){
  try{$a.Refresh();$h=$a.MainWindowHandle;if($h -eq [IntPtr]::Zero){continue};if([Desk]::IsIconic($h)){[void][Desk]::ShowWindowAsync($h,9)};[void][Desk]::SetForegroundWindow($h);Start-Sleep -Milliseconds 200
  [uint32]$id=0;[void][Desk]::GetWindowThreadProcessId([Desk]::GetForegroundWindow(),[ref]$id)
  if($id -ne $a.Id){$sh=New-Object -ComObject WScript.Shell;[void]$sh.AppActivate($a.Id);Start-Sleep -Milliseconds 200;[void][Desk]::GetWindowThreadProcessId([Desk]::GetForegroundWindow(),[ref]$id)}
@@ -214,26 +213,26 @@ for($i=0;$i -lt $c.Apps.Count;$i++){
  $attempts=0
  $r='Failed'
  $startIssue=$null
- try{if(!(DependenciesReady $app)){throw 'Afhankelijkheid niet beschikbaar; controleer instellingen'};if(@(Proc $app.Path).Count -eq 0){if(!(Test-Path -LiteralPath $app.Path -PathType Leaf)){throw 'Programmabestand ontbreekt'};if((Get-Maintenance)){return};if(Test-LaunchBlocked $app.Path){throw (Get-LaunchText (Read-LaunchCode $app.Path))};$attempts++;Start-WorkProgram $app.Path;Say $row 'Programma wordt gestart'}else{Say $row 'Al actief; niet opnieuw gestart'}
+ try{if(!(DependenciesReady $app)){throw 'Afhankelijkheid niet beschikbaar; controleer instellingen'};if(@(Get-WorkProcess $app.Path).Count -eq 0){if(!(Test-Path -LiteralPath $app.Path -PathType Leaf)){throw 'Programmabestand ontbreekt'};if((Get-Maintenance)){return};if(Test-LaunchBlocked $app.Path){throw (Get-LaunchText (Read-LaunchCode $app.Path))};$attempts++;Start-WorkProgram $app.Path;Say $row 'Programma wordt gestart'}else{Say $row 'Al actief; niet opnieuw gestart'}
  $script:stable=$null;$script:popupResult='Deferred'
  $r=WaitFor $c.MaxAppWait {
  if($app.Name -eq $c.CameraApp){$script:popupResult=Popup}
- $ready=$false;foreach($pr in @(Proc $app.Path)){try{$pr.Refresh();if((!(Unlocked)) -or ($pr.MainWindowHandle -ne [IntPtr]::Zero -and $pr.Responding)){$ready=$true}}catch{}}
+ $ready=$false;foreach($pr in @(Get-WorkProcess $app.Path)){try{$pr.Refresh();if((!(Unlocked)) -or ($pr.MainWindowHandle -ne [IntPtr]::Zero -and $pr.Responding)){$ready=$true}}catch{}}
  if($app.Name -eq $c.CameraApp -and $script:popupResult -eq 'Unresolved'){$ready=$false}
  if($ready){if($null -eq $script:stable){$script:stable=Get-Date};return (((Get-Date)-$script:stable).TotalSeconds -ge $c.MinStable)};$script:stable=$null;return $false
  }
- if($r -eq 'Timeout' -and @(Proc $app.Path).Count -eq 0){for($retry=0;$retry -lt $c.RetryCount;$retry++){Say $row ('Nieuwe startpoging '+($retry+1));if((Get-Maintenance)){return};if(Test-LaunchBlocked $app.Path){throw (Get-LaunchText (Read-LaunchCode $app.Path))};$attempts++;Start-WorkProgram $app.Path;$r=WaitFor $c.MaxAppWait {@(Proc $app.Path).Count -gt 0};if($r -ne 'Timeout'){break}};if($r -eq 'Ready'){$r='ProcessOnly'}}
+ if($r -eq 'Timeout' -and @(Get-WorkProcess $app.Path).Count -eq 0){for($retry=0;$retry -lt $c.RetryCount;$retry++){Say $row ('Nieuwe startpoging '+($retry+1));if((Get-Maintenance)){return};if(Test-LaunchBlocked $app.Path){throw (Get-LaunchText (Read-LaunchCode $app.Path))};$attempts++;Start-WorkProgram $app.Path;$r=WaitFor $c.MaxAppWait {@(Get-WorkProcess $app.Path).Count -gt 0};if($r -ne 'Timeout'){break}};if($r -eq 'Ready'){$r='ProcessOnly'}}
  if($r -eq 'ProcessOnly'){Warn $row 'Proces na herstart actief; venster nog niet bevestigd'}elseif($r -eq 'Ready'){if(Unlocked){Say $row 'Reagerend venster gedetecteerd' '#21844A'}else{Say $row 'Proces actief; venstercontrole bij ontgrendeling beperkt' '#555555'}}elseif($r -eq 'Skipped'){Warn $row 'Wachttijd overgeslagen; gereedheid niet bevestigd'}else{Warn $row 'Gereedheid niet tijdig bevestigd'}
  }catch{$r='Failed';$startIssue=$_.Exception.Message;Warn $row "Startprobleem: $_"}
  $watch.Stop()
- $observed=@(Proc $app.Path).Count -gt 0
+ $observed=@(Get-WorkProcess $app.Path).Count -gt 0
  $outcome=if(!$observed -and $startIssue){$startIssue}elseif(!$observed){'Niet actief'}elseif($r -eq 'Ready' -and (Unlocked)){'Venster reageert'}elseif($r -eq 'Skipped'){'Controle overgeslagen'}else{'Proces actief, venster niet bevestigd'}
  $script:startupReport.Programs+=[pscustomobject]@{Name=$app.Name;Attempts=$attempts;Seconds=[Math]::Round($watch.Elapsed.TotalSeconds,1);Result=$outcome;Running=$observed}
  Save-StartupReport
  Progress ($row+1)
 }
 if(Unlocked){$pr=Popup;if($pr -eq 'Unresolved'){Warn ($labels.Count-1) 'Donatiemelding niet veilig gesloten'}}
-foreach($a in $c.Apps){if(@(Proc $a.Path).Count -eq 0){$script:warn++;Log "Niet actief: $($a.Name)"}}
+foreach($a in $c.Apps){if(@(Get-WorkProcess $a.Path).Count -eq 0){$script:warn++;Log "Niet actief: $($a.Name)"}}
 Say ($labels.Count-1) 'Apparaten en opslag controleren…'
 try{$checks=@(Wait-StartupProbe Basic 25)+$networkChecks;foreach($check in $checks){Log $check;if($check -match '^WAARSCHUWING'){$script:warn++}}}catch{Log "Controle: $_"};Progress $labels.Count;$ui.Countdown.Text='';$script:finished=$true
 if($script:warn){$ui.Headline.Text='Aandacht vereist';$ui.Status.Text='Controleer de meldingen. Details blijven beschikbaar via het systeemvak.';Say ($labels.Count-1) "$script:warn waarschuwing(en)" '#B45D00';$ui.Skip.Content='Sluiten en verdergaan';if(Unlocked){$null=WaitFor 30 {!(Unlocked) -or !$w.IsVisible}}}else{$ui.Headline.Text='Werkplek gereed';$ui.Status.Text='De opstartcontroles zijn afgerond.';Say ($labels.Count-1) 'Gereed' '#21844A';$null=WaitFor $c.CloseSeconds {$false}}

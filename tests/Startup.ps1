@@ -97,6 +97,21 @@ try{
   if(!$program.Running -or $program.Attempts -ne 1 -or $null -eq $program.Seconds){throw 'Invalid startup measurements'}
  }
  if(!@(Read-WorkEvents|Where-Object Category -eq 'Opstarten').Count){throw 'No startup history'}
+ $otherDir=New-Item -ItemType Directory "$base\other"
+ $otherExe=Join-Path $otherDir.FullName 'PWMTrial2.exe'
+ Copy-Item "$base\PWMTrial2.exe" $otherExe
+ $required=[pscustomobject]@{Dependencies=@('Trial2')}
+ if(!(DependenciesReady $required)){throw 'Running dependency missed'}
+ $c.Apps[1].Path=$otherExe
+ if(DependenciesReady $required){throw 'Same name satisfied wrong dependency'}
+ $c.Apps[1].Path="$base\PWMTrial2.exe"
+ $otherProcess=Start-Process $otherExe -PassThru
+ try{
+  $verified=@(Get-WorkProcess $c.Apps[1].Path -RequireAccess)
+  if($verified.Count -ne 1 -or $verified[0].Id -eq $otherProcess.Id){throw 'Wrong restart target'}
+  if((Get-WorkProcess $otherExe -VerifiedOnly).Id -ne $otherProcess.Id){throw 'Wrong focus target'}
+ }finally{if(!$otherProcess.HasExited){$otherProcess.Kill();$otherProcess.WaitForExit()};$otherProcess.Dispose()}
+ Write-Host 'Same executable name in separate folders isolated OK'
  Write-Host 'Startup status, process checks and timing OK'
  Write-Host 'Unlock first, concurrent Startup and duplicate Startup: three live test windows OK'
  $c.TrayEnabled=$true
