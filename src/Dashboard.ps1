@@ -30,6 +30,7 @@ function Get-DashboardRows($settings,$health,$folder,$update){
   if($folder.Active -gt 0){
    $level=0
    $value="$($folder.Removed) verwijderd   ·   $($folder.Time)"
+   if($folder.Blocked){$level=1;$value="Limiet overschreden · $($folder.Blocked) map(pen) overgeslagen · $value"}
    if($folder.Errors){$level=1;$value="$($folder.Errors) fouten   ·   $value"}
   }else{$value='Geen actieve regels'}
  }

@@ -141,7 +141,9 @@ $timer.Add_Tick({
    $rulePath=Join-Path $base 'Mapcontrole.json'
    if((Test-Path -LiteralPath $rulePath) -and !(Test-Path (Join-Path $base 'UpdateJournal.json'))){
     $reportPath=Join-Path $base 'Mapcontrole-status.json'
-    if(!(Test-Path $reportPath) -or (Get-Item $reportPath).LastWriteTime -le $now.AddHours(-1) -or (Get-Item $rulePath).LastWriteTime -gt (Get-Item $reportPath).LastWriteTime){
+    $period=(Read-LocalStatus 'Mapcontrole-status.json').Minutes
+    if($period -notin 15,30,60,180,360,720,1440){$period=60}
+    if(!(Test-Path $reportPath) -or (Get-Item $reportPath).LastWriteTime -le $now.AddMinutes(-[int]$period) -or (Get-Item $rulePath).LastWriteTime -gt (Get-Item $reportPath).LastWriteTime){
      Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Cleanup')
     }
    }

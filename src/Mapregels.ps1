@@ -92,7 +92,14 @@ public sealed class PWMFolderFile {
 }
 '@
 }
-function New-FolderRule([string]$Path,[string]$Days,[string]$Filters,[bool]$Recursive,[bool]$Enabled){
+function New-FolderRule([string]$Path,[string]$Days,[string]$Filters,[bool]$Recursive,[bool]$Enabled,[string]$Limit='100',[string]$Exclude='',[string]$ExcludeDirs=''){
+ if($Limit -notmatch '^[1-9][0-9]{0,3}$'){throw 'Kies een limiet van 1 tot 9999 bestanden.'}
+ foreach($group in $Exclude,$ExcludeDirs){
+  if(!$group){continue}
+  foreach($mask in $group.Split(';')){
+   if(!$mask.Trim() -or $mask -match '[\\/:<>"|\x00-\x1f]'){throw 'Gebruik uitsluitingen op naam, gescheiden door een puntkomma.'}
+  }
+ }
  if($Days -notmatch '^[1-9][0-9]{0,4}$' -or [int]$Days -gt 36500){throw 'Kies 1 tot 36500 hele dagen.'}
  $patterns=@(foreach($pattern in ($Filters -split ';')){
   $mask=$pattern.Trim()
@@ -100,34 +107,57 @@ function New-FolderRule([string]$Path,[string]$Days,[string]$Filters,[bool]$Recu
   $mask
  })
  $dir=Get-CheckedDirectory $Path
- [pscustomobject]@{Path=$dir.FullName;Days=[int]$Days;Filters=($patterns -join ';');Recursive=$Recursive;Enabled=$Enabled}
+ [pscustomobject]@{Path=$dir.FullName;Days=[int]$Days;Filters=($patterns -join ';');Recursive=$Recursive;Enabled=$Enabled;Limit=[int]$Limit;Exclude=$Exclude;ExcludeDirs=$ExcludeDirs}
 }
 function Read-FolderRules($file){
  if(![IO.File]::Exists($file)){return}
  $data=Get-Content -LiteralPath $file -Raw -Encoding UTF8|ConvertFrom-Json
- if($data.Schema -ne 1 -or $data.Rules -isnot [array]){throw 'Ongeldige mapinstellingen. Er wordt niets opgeruimd.'}
+ if($data.Schema -notin 1,2 -or $data.Rules -isnot [array]){throw 'Ongeldige mapinstellingen. Er wordt niets opgeruimd.'}
  foreach($entry in $data.Rules){
   if($entry.Enabled -isnot [bool] -or $entry.Recursive -isnot [bool] -or $entry.Path -isnot [string] -or $entry.Filters -isnot [string] -or $entry.Days -isnot [int] -and $entry.Days -isnot [long]){throw 'Ongeldige mapregel.'}
+  if($data.Schema -eq 1){
+   $entry|Add-Member NoteProperty Limit 100
+   $entry|Add-Member NoteProperty Exclude ''
+   $entry|Add-Member NoteProperty ExcludeDirs ''
+  }
+  if($entry.Limit -notmatch '^[1-9][0-9]{0,3}$' -or $entry.Exclude -isnot [string] -or $entry.ExcludeDirs -isnot [string]){throw 'Ongeldige mapbeveiliging.'}
   $entry
  }
 }
-function Save-FolderRules($file,[array]$rules){
+function Get-FolderInterval($file){
+ if(![IO.File]::Exists($file)){return 60}
+ $data=Get-Content -LiteralPath $file -Raw -Encoding UTF8|ConvertFrom-Json
+ if($data.Schema -eq 1){return 60}
+ if($data.Minutes -notin 15,30,60,180,360,720,1440){throw 'Ongeldig controle-interval.'}
+ return [int]$data.Minutes
+}
+function Save-FolderRules($file,[array]$rules,[int]$minutes=60){
+ if($minutes -notin 15,30,60,180,360,720,1440){throw 'Ongeldig controle-interval.'}
  $tmp=$file+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
- [ordered]@{Schema=1;Rules=@($rules)}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $tmp -Encoding UTF8
+ [ordered]@{Schema=2;Minutes=$minutes;Rules=@($rules)}|ConvertTo-Json -Depth 5|Set-Content -LiteralPath $tmp -Encoding UTF8
  if([IO.File]::Exists($file)){[IO.File]::Replace($tmp,$file,[System.Management.Automation.Language.NullString]::Value)}
  else{[IO.File]::Move($tmp,$file)}
 }
 function Invoke-FolderRule($Rule,[switch]$Automatic){
  if($Automatic -and ($Rule.Enabled -isnot [bool] -or !$Rule.Enabled)){throw 'Regel is niet ingeschakeld.'}
  if($Rule.Recursive -isnot [bool]){throw 'Ongeldige optie voor submappen.'}
- $checked=New-FolderRule $Rule.Path $Rule.Days $Rule.Filters $Rule.Recursive $Rule.Enabled
+ $checked=New-FolderRule $Rule.Path $Rule.Days $Rule.Filters $Rule.Recursive $Rule.Enabled $Rule.Limit $Rule.Exclude $Rule.ExcludeDirs
  if($checked.Path -ine $Rule.Path){throw 'Het stationspad is gewijzigd. Sla de regel opnieuw op.'}
  $cutoff=[datetime]::UtcNow.AddDays(-$checked.Days)
- $result=[pscustomobject]@{Found=0;Removed=0;Skipped=0;Errors=0;Bytes=[long]0;Sample=[Collections.Generic.List[string]]::new()}
+ $result=[pscustomobject]@{Found=0;Removed=0;Blocked=0;Skipped=0;Errors=0;Bytes=[long]0;Sample=[Collections.Generic.List[string]]::new()}
  $masks=@(foreach($pattern in ($checked.Filters -split ';')){
   $escaped=[regex]::Escape($pattern).Replace('\*','.*').Replace('\?','.')
   [regex]::new(('\A'+$escaped+'\z'),[Text.RegularExpressions.RegexOptions]::IgnoreCase,[timespan]::FromMilliseconds(100))
  })
+ $pending=[Collections.Generic.List[object]]::new()
+ $omit=@{}
+ foreach($field in 'Exclude','ExcludeDirs'){
+  $omit[$field]=@(foreach($mask in $checked.$field.Split(';')){
+   if(!$mask){continue}
+   $escaped=[regex]::Escape($mask.Trim()).Replace('\*','.*').Replace('\?','.')
+   [regex]::new(('\A'+$escaped+'\z'),[Text.RegularExpressions.RegexOptions]::IgnoreCase,[timespan]::FromMilliseconds(100))
+  })
+ }
  $stack=[Collections.Generic.Stack[string]]::new()
  $stack.Push($checked.Path)
  while($stack.Count){
@@ -137,6 +167,10 @@ function Invoke-FolderRule($Rule,[switch]$Automatic){
    foreach($entry in $dir.EnumerateFileSystemInfos()){
     try{
      if($entry.Attributes -band ([IO.FileAttributes]::Hidden -bor [IO.FileAttributes]::System -bor [IO.FileAttributes]::ReparsePoint -bor [IO.FileAttributes]::Offline)){$result.Skipped++;continue}
+     $field=if($entry -is [IO.DirectoryInfo]){'ExcludeDirs'}else{'Exclude'}
+     $excluded=$false
+     foreach($pattern in $omit[$field]){if($pattern.IsMatch($entry.Name)){$excluded=$true;break}}
+     if($excluded){$result.Skipped++;continue}
      if($entry -is [IO.DirectoryInfo]){
       if($checked.Recursive){$stack.Push($entry.FullName)}
       continue
@@ -150,14 +184,23 @@ function Invoke-FolderRule($Rule,[switch]$Automatic){
      $result.Found++
      $result.Bytes+=$file.Length
      if($Automatic){
-      if((Get-Maintenance)){return $result}
-      if($file.DeleteIfUnchanged($cutoff)){$result.Removed++}else{$result.Skipped++}
+      if($result.Found -le $checked.Limit){$pending.Add($file)}
      }elseif($result.Sample.Count -lt 100){
       $result.Sample.Add(('{0:dd-MM-yyyy HH:mm}     {1}' -f $file.LastWriteTimeUtc.ToLocalTime(),$file.FullName.Substring($checked.Path.Length+1)))
      }
     }catch{$result.Errors++}
    }
   }catch{$result.Errors++}
+ }
+ # Never delete while walking a tree. A partial scan cannot establish the limit.
+ if($result.Found -gt $checked.Limit){$result.Blocked=1;return $result}
+ if($Automatic -and !$result.Errors){
+  foreach($candidate in $pending){
+   if((Get-Maintenance)){break}
+   try{
+    if($candidate.DeleteIfUnchanged($cutoff)){$result.Removed++}else{$result.Skipped++}
+   }catch{$result.Errors++}
+  }
  }
  return $result
 }

@@ -116,3 +116,26 @@ try{
 $report=Run-Worker
 if($report.Errors -ne 1 -or $report.Removed){throw "Missing share $report"}
 Write-Output 'Disconnected share skipped OK'
+
+# Legacy limits, all-or-none decision, masks, reporting, and removal at the exact limit.
+$cap=Join-Path $env:LOCALAPPDATA 'cap'
+[void][IO.Directory]::CreateDirectory("$cap\KeepMe")
+foreach($name in 'a.jpg','b.jpg','private.jpg','KeepMe\c.jpg'){Fixture "$cap\$name"}
+$oldRule=New-FolderRule $cap 30 '*.jpg' $true $true
+@{Schema=1;Rules=@($oldRule|Select-Object Path,Days,Filters,Recursive,Enabled)}|ConvertTo-Json -Depth 5|Set-Content $ruleFile
+$legacy=Read-FolderRules $ruleFile
+if($legacy.Limit -ne 100 -or (Get-FolderInterval $ruleFile) -ne 60){throw 'Legacy defaults'}
+$guard=New-FolderRule $cap 30 '*.jpg' $true $true 1 'priv*' 'keep*'
+Save-FolderRules $ruleFile @($guard) 30
+$report=Run-Worker
+if($report.Found -ne 2 -or $report.Blocked -ne 1 -or $report.Removed -or $report.Minutes -ne 30){throw "Limit failed $report"}
+foreach($name in 'a.jpg','b.jpg','private.jpg','KeepMe\c.jpg'){
+ if(![IO.File]::Exists("$cap\$name")){throw 'Partial deletion above limit'}
+}
+$guard.Limit=2
+Save-FolderRules $ruleFile @($guard) 30
+$report=Run-Worker
+if($report.Removed -ne 2 -or $report.Errors -or ![IO.File]::Exists("$cap\private.jpg") -or ![IO.File]::Exists("$cap\KeepMe\c.jpg")){throw 'Exact limit or exclusions failed'}
+$historyText=Get-Content "$base\Mapcontrole-historie.json" -Raw
+if($historyText -match 'private|KeepMe|\.jpg|photos' -or ($historyText|ConvertFrom-Json).Rounds.Count -lt 2){throw 'History failed'}
+Write-Output 'Limits, exclusions, legacy defaults and aggregate history OK'

@@ -6,21 +6,28 @@ if($Automatic -and (Get-Maintenance)){return}
 $ruleFile=Join-Path $base 'Mapcontrole.json'
 $reportFile=Join-Path $base 'Mapcontrole-status.json'
 . (Join-Path $PSScriptRoot 'Mapregels.ps1')
+$minutes=Get-FolderInterval $ruleFile
+$historyFile=Join-Path $base 'Mapcontrole-historie.json'
 $rules=[Collections.ArrayList]::new()
 foreach($saved in (Read-FolderRules $ruleFile)){[void]$rules.Add($saved)}
 
 if($Automatic){
- $totals=[ordered]@{Time=(Get-Date).ToString('yyyy-MM-dd HH:mm');Active=0;Found=0;Removed=0;Skipped=0;Errors=0}
+ $totals=[ordered]@{Time=(Get-Date).ToString('yyyy-MM-dd HH:mm');Active=0;Blocked=0;Minutes=$minutes;Found=0;Removed=0;Skipped=0;Errors=0}
  foreach($saved in $rules){
   if(!$saved.Enabled){continue}
   $totals.Active++
   try{
    $run=Invoke-FolderRule $saved -Automatic
-   foreach($key in 'Found','Removed','Skipped','Errors'){$totals[$key]+=$run.$key}
+   foreach($key in 'Blocked','Found','Removed','Skipped','Errors'){$totals[$key]+=$run.$key}
   }catch{$totals.Errors++}
  }
  if((Get-Maintenance)){return}
  $totals|ConvertTo-Json|Set-Content -LiteralPath $reportFile -Encoding UTF8
+ $previous=@()
+ if(Test-Path -LiteralPath $historyFile){
+  try{$previous=@((Get-Content -LiteralPath $historyFile -Raw|ConvertFrom-Json).Rounds|Select-Object -First 49)}catch{$previous=@()}
+ }
+ @{Rounds=(@($totals)+$previous)}|ConvertTo-Json -Depth 4|Set-Content -LiteralPath $historyFile -Encoding UTF8
  return
 }
 
@@ -34,6 +41,9 @@ $body=@'
   <TextBlock Text="Opgeslagen mappen" Style="{StaticResource Section}"/>
  </DockPanel>
  <ListBox Name="RuleList" MaxHeight="120" MinHeight="42" Margin="0,6" BorderBrush="#DDDDDD"/>
+ <DockPanel><Button Name="History" Content="Historie" DockPanel.Dock="Right"/>
+  <ComboBox Name="Interval" Width="100" DockPanel.Dock="Right"/>
+  <TextBlock Text="Interval in minuten voor alle mappen" VerticalAlignment="Center"/></DockPanel>
  <TextBlock Name="LastRun" Style="{StaticResource Hint}"/>
 </StackPanel></Border>
 <Border Style="{StaticResource Card}"><StackPanel>
@@ -45,8 +55,11 @@ $body=@'
   <StackPanel Grid.Column="2"><TextBlock Text="Bestandsfilters (bijvoorbeeld *.jpg;*.png of * voor alles)"/><TextBox Name="Filters"/></StackPanel>
  </Grid>
  <TextBlock Text="De laatste wijziging telt. Ook een pas gekopieerd bestand kan al oud genoeg zijn." Style="{StaticResource Hint}"/>
+ <DockPanel><TextBox Name="Limit" DockPanel.Dock="Right" Width="92"/><TextBlock VerticalAlignment="Center" Text="Maximum per ronde (bij meer blijft de hele map staan)"/></DockPanel>
+ <TextBlock Text="Bestanden uitsluiten (bijv. bewaar*;*.bak)"/><TextBox Name="Exclude"/>
+ <TextBlock Text="Submappen uitsluiten op naam (bijv. Archief;Privé*)"/><TextBox Name="ExcludeDirs"/>
  <CheckBox Name="Recursive" Content="Ook bestanden in submappen controleren"/>
- <CheckBox Name="Enabled" Foreground="#AD1922" FontWeight="SemiBold" Content="Elk uur automatisch definitief verwijderen, zonder prullenbak"/>
+ <CheckBox Name="Enabled" Foreground="#AD1922" FontWeight="SemiBold" Content="Automatisch definitief verwijderen, zonder prullenbak"/>
  <TextBlock Text="Alleen zolang het systeemvak draait. Een rollback herstelt geen bestanden." Style="{StaticResource Hint}"/>
 </StackPanel></Border>
 '@
@@ -59,11 +72,26 @@ $filters=$f.FindName('Filters')
 $recursive=$f.FindName('Recursive')
 $enabled=$f.FindName('Enabled')
 $feedback=$f.FindName('Feedback')
+$intervalBox=$f.FindName('Interval')
+foreach($n in 15,30,60,180,360,720,1440){[void]$intervalBox.Items.Add($n)}
+$intervalBox.SelectedItem=$minutes
+$f.FindName('History').Add_Click({
+ try{
+  $lines=@('Laatste 50 rondes · alle mappen samen')
+  if(Test-Path -LiteralPath $historyFile){
+   foreach($item in (Get-Content -LiteralPath $historyFile -Raw|ConvertFrom-Json).Rounds){
+    $lines+="$($item.Time)   ·   $($item.Removed) verwijderd   ·   $($item.Blocked) boven limiet   ·   $($item.Errors) fouten"
+   }
+  }
+  Show-ManagerReport $c 'Maphistorie' $lines
+ }catch{Show-ManagerError $f 'Historie niet leesbaar.'}
+})
 $last='Nog geen automatische controle uitgevoerd.'
 if(Test-Path -LiteralPath $reportFile){
  try{
   $r=Get-Content -LiteralPath $reportFile -Raw|ConvertFrom-Json
   $last="Laatste controle  ·  $($r.Time)  ·  $($r.Removed) verwijderd  ·  $($r.Skipped) overgeslagen  ·  $($r.Errors) fouten"
+  if($r.Blocked){$last+=" · Limiet overschreden bij $($r.Blocked) map(pen), niets verwijderd in die mappen."}
  }catch{$last='Resultaat van laatste controle niet leesbaar.'}
 }
 $f.FindName('LastRun').Text=$last
@@ -76,6 +104,9 @@ function Set-Editor {
   $f.FindName('EditTitle').Text='Nieuwe map'
   $folder.Text=''
   $days.Text='30'
+  $f.FindName('Limit').Text='100'
+  $f.FindName('Exclude').Text=''
+  $f.FindName('ExcludeDirs').Text=''
   $filters.Text='*.jpg;*.jpeg'
   $recursive.IsChecked=$false
   $enabled.IsChecked=$false
@@ -84,6 +115,7 @@ function Set-Editor {
   $f.FindName('EditTitle').Text='Mapregel bewerken'
   $folder.Text=$entry.Path
   $days.Text=[string]$entry.Days
+  foreach($field in 'Limit','Exclude','ExcludeDirs'){$f.FindName($field).Text=[string]$entry.$field}
   $filters.Text=$entry.Filters
   $recursive.IsChecked=$entry.Recursive
   $enabled.IsChecked=$entry.Enabled
@@ -103,10 +135,10 @@ function Show-Rules([int]$index){
  Set-Editor
 }
 function Read-Editor {
- New-FolderRule $folder.Text $days.Text $filters.Text ([bool]$recursive.IsChecked) ([bool]$enabled.IsChecked)
+ New-FolderRule $folder.Text $days.Text $filters.Text ([bool]$recursive.IsChecked) ([bool]$enabled.IsChecked) ($f.FindName('Limit').Text) ($f.FindName('Exclude').Text) ($f.FindName('ExcludeDirs').Text)
 }
 function Save-List($items,$index){
- Save-FolderRules $ruleFile ($items.ToArray())
+ Save-FolderRules $ruleFile ($items.ToArray()) $intervalBox.SelectedItem
  $rules.Clear()
  $rules.AddRange($items)
  Show-Rules $index
@@ -128,6 +160,7 @@ $f.FindName('Check').Add_Click({
   $scan=Invoke-FolderRule $rule
   $lines=@("Geen bestanden verwijderd. Er voldoen $($scan.Found) bestanden aan de regel.",
    "Overgeslagen: $($scan.Skipped)  ·  Fouten: $($scan.Errors)  ·  Maximaal 100 voorbeelden")
+  if($scan.Blocked){$lines+='WAARSCHUWING: boven de limiet. De hele map wordt overgeslagen.'}
   $lines+=@($scan.Sample)
   if($Preview){$f.Tag=$scan}else{Show-ManagerReport $c 'Proefcontrole' $lines}
  }catch{Show-ManagerError $f $_.Exception.Message}
@@ -147,6 +180,7 @@ $f.FindName('Save').Add_Click({
    $child=if($rule.Recursive){'Inclusief submappen'}else{'Zonder submappen'}
    $question="Automatisch definitief verwijderen zonder prullenbak?"+[Environment]::NewLine+[Environment]::NewLine+
     "$($rule.Path)"+[Environment]::NewLine+"$($rule.Filters)  ·  $child"+[Environment]::NewLine+
+    "Limiet $($rule.Limit) · elke $($intervalBox.SelectedItem) minuten. Uitgesloten bestanden: $($rule.Exclude) · submappen: $($rule.ExcludeDirs)"+[Environment]::NewLine+
     "Vanaf $($rule.Days) dagen sinds de laatste wijziging. Ook op netwerkstations. Dit kan niet ongedaan worden gemaakt."
    if([Windows.MessageBox]::Show($f,$question,'Mapcontrole inschakelen','YesNo','Warning','No') -ne 'Yes'){return}
   }
