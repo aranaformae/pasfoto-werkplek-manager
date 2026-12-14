@@ -1,6 +1,6 @@
 # Changelog
 
-## 3.2.0-beta.8 (in ontwikkeling)
+## 3.2.0-beta.8
 
 - Bestandslimiet per map, uitsluitingen, controle-interval en historie met alleen aantallen. De volledige map wordt overgeslagen boven de limiet.
 - Tien lokale configuratieback-ups, import en export. Herstel van instellingen vereist bevestiging.
