@@ -108,6 +108,8 @@ using System;
 using System.Runtime.InteropServices;
 public static class TrialDesktop {
  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+ [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr window,int command);
+ [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
 }
 '@
  $expectedWindow=(Get-Process -Name PWMTrial2).MainWindowHandle
@@ -115,6 +117,20 @@ public static class TrialDesktop {
   throw "Wrong foreground after startup: $($diagnosis.Focus)"
  }
  Write-Host 'Foreground verified against live main window after startup host exit OK'
+ # Exercise the Unlock task on the runner desktop, without locking Windows itself.
+ [void][TrialDesktop]::ShowWindowAsync($expectedWindow,6)
+ $deadline=(Get-Date).AddSeconds(5)
+ while(![TrialDesktop]::IsIconic($expectedWindow) -and (Get-Date) -lt $deadline){Start-Sleep -Milliseconds 100}
+ if(![TrialDesktop]::IsIconic($expectedWindow)){throw 'Test window did not minimize'}
+ $laterUnlock=Start-Trial Unlock
+ if(!$laterUnlock.WaitForExit(15000) -or $laterUnlock.ExitCode -ne 0 -or ![TrialDesktop]::IsIconic($expectedWindow)){throw 'Second unlock stole focus'}
+ Set-Content "$base\Foreground.txt" 'stale' -Encoding UTF8
+ $firstUnlock=Start-Trial Unlock
+ if(!$firstUnlock.WaitForExit(40000) -or $firstUnlock.ExitCode -ne 0){throw 'Unlock focus timeout'}
+ if([TrialDesktop]::IsIconic($expectedWindow) -or [TrialDesktop]::GetForegroundWindow() -ne $expectedWindow){throw 'Unlock did not restore requested foreground'}
+ Wait-Log '[Unlock] Voorgrond Trial2'
+ if((Get-Content "$base\Foreground.txt" -Raw).Trim() -ne ($diagnosis.Token+'|Trial2')){throw 'Wrong focus confirmation'}
+ Write-Host 'Unlock task restored minimized foreground and respected prior confirmation OK'
  foreach($program in $diagnosis.Programs){
   if(!$program.Running -or $program.Attempts -ne 1 -or $null -eq $program.Seconds){throw 'Invalid startup measurements'}
  }
