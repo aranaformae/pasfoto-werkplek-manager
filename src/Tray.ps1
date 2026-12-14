@@ -42,6 +42,12 @@ function AddTrayItem([int]$icon,[string]$text,[scriptblock]$action){
  $it.AutoSize=$false
  $it.Size=[Drawing.Size]::new(342,33)
  $it.Margin=[Windows.Forms.Padding]::new(0,0,12,0)
+ if($icon -in 0xe713,0xe8b7,0xe895,0xe721,0xe896,0xe74e,0xe768,0xe7a7){
+  $it.Add_Click({
+   $label=$this.Text.TrimEnd('.')
+   if(!$Preview){$tray.ShowBalloonTip(1500,'Pasfoto Werkplek',"$label…",[Windows.Forms.ToolTipIcon]::Info)}
+  })
+ }
  $it.Add_Click($action)
 }
 $script:localSlot=@{}
@@ -80,10 +86,15 @@ function Fail-Scan {
  $tray.Icon=[Drawing.SystemIcons]::Warning
  if(!$script:dashboard.Count){$script:dashboard=@(New-StatusRow 'Scan' 'Controle' 'Geen resultaat' (-1))}
  Paint-Dashboard
+ if($script:pendingExport){
+  $script:pendingExport=$false
+  [void][Windows.Forms.MessageBox]::Show($script:notice)
+ }
  Log 'Diagnose mislukt.'
 }
 function Scan([switch]$Connect,[switch]$Auto) {
  if($script:busy){
+  if(!$Auto){$script:autoScan=$false}
   if($Connect){$script:pendingConnect=$true}
   return
  }
@@ -178,6 +189,10 @@ function Receive-Scan {
   $script:busy=$false
   if($script:livePanel){Set-DashboardRows $script:livePanel $script:dashboard}
   Paint-Dashboard
+  if($script:pendingExport){
+   $script:pendingExport=$false
+   Export-Report
+  }
   if($script:pendingConnect){
    $script:pendingConnect=$false
    Scan -Connect
@@ -231,7 +246,13 @@ AddTrayItem 0xe722 'Camera, printer en USB controleren' {ShowStatus}
 AddTrayItem 0xe713 'Instellingen...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Settings')}
 AddTrayItem 0xe8b7 'Mapcontrole...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Folders')}
 AddTrayItem 0xe8a5 'Logboek openen' {if(Test-Path $log){Start-Process notepad.exe -ArgumentList ('"'+$log+'"')}}
-AddTrayItem 0xe74e 'Diagnostisch ZIP exporteren' {try{Scan;$save=New-Object Windows.Forms.SaveFileDialog;$save.Filter='ZIP (*.zip)|*.zip';$save.FileName='Pasfoto-diagnose.zip';if($save.ShowDialog() -eq 'OK'){$tmp=Join-Path $env:TEMP ([guid]::NewGuid().ToString());New-Item -ItemType Directory $tmp|Out-Null;try{$script:last|Set-Content (Join-Path $tmp 'Status.txt') -Encoding UTF8;if(Test-Path $log){Copy-Item $log $tmp};Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $save.FileName -Force}finally{Remove-Item $tmp -Recurse -Force}}}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}}
+AddTrayItem 0xe74e 'Diagnostisch ZIP exporteren' {
+ $script:pendingExport=$true
+ Scan
+}
+function Export-Report {
+ try{$save=New-Object Windows.Forms.SaveFileDialog;$save.Filter='ZIP (*.zip)|*.zip';$save.FileName='Pasfoto-diagnose.zip';if($save.ShowDialog() -eq 'OK'){$tmp=Join-Path $env:TEMP ([guid]::NewGuid().ToString());New-Item -ItemType Directory $tmp|Out-Null;try{$script:last|Set-Content (Join-Path $tmp 'Status.txt') -Encoding UTF8;if(Test-Path $log){Copy-Item $log $tmp};Compress-Archive -Path (Join-Path $tmp '*') -DestinationPath $save.FileName -Force}finally{Remove-Item $tmp -Recurse -Force}}}catch{[void][Windows.Forms.MessageBox]::Show($_.Exception.Message)}
+}
 function RunUpdate($mode){Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $base 'UpdateHost.vbs')+'" '+$mode)}
 [void]$menu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
 AddTrayItem 0xe895 'Software-updates...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $base 'Bootstrap.vbs')+'" Updates')}

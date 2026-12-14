@@ -7,13 +7,13 @@ $log=Join-Path $base 'Opstart.log'
 function Log($message){Write-Verbose $message}
 . (Join-Path $PSScriptRoot 'Beheer.ps1')
 . (Join-Path $PSScriptRoot 'Configuratie.ps1')
-while($null -ne ($action=[Console]::In.ReadLine())){
+$reader=[IO.StreamReader]::new([Console]::OpenStandardInput(),[Text.Encoding]::UTF8,$true)
+while($null -ne ($action=$reader.ReadLine())){
  try{
   $c=Read-WorkConfig (Join-Path $PSScriptRoot 'config.json')
   $summary=@{}
   $lines=@()
   $choices=@()
-  $action=$action.TrimStart([char]0xfeff)
   switch($action){
    'Health' {$lines=@(CheckHealth -Summary $summary -WithoutNetwork)}
    'Basic' {$lines=@(CheckHealth -Summary $summary -Basic -WithoutNetwork)}

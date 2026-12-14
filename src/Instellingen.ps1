@@ -237,13 +237,13 @@ $f.FindName('Browse').Add_Click({
 function Show-DeviceChoices($kind,$title){
  try{
   $field=$f.FindName($kind)
-  $choices=@(Get-DeviceChoices $kind|Sort-Object Label,Value -Unique)
   $layout=@'
 <Border Style="{StaticResource Card}"><StackPanel>
  <TextBlock Text="Vink aan wat je wilt toevoegen. Bestaande regels blijven staan."/>
  <TextBlock Text="Zoeken op naam of pad" Margin="0,10,0,0"/>
  <TextBox Name="Search" ToolTip="Zoeken op naam of pad" Margin="0,3,0,8"/>
  <TextBlock Name="Empty" Style="{StaticResource Hint}" Visibility="Collapsed"/>
+ <ProgressBar Name="Finding" Height="4" IsIndeterminate="True" Foreground="#DA232C"/>
  <StackPanel Name="Choices"/>
 </StackPanel></Border>
 '@
@@ -253,6 +253,11 @@ function Show-DeviceChoices($kind,$title){
   $list=$dialog.FindName('Choices')
   $search=$dialog.FindName('Search')
   $existing=@(Read-Lines $kind)
+  $empty=$dialog.FindName('Empty')
+  $finding=$dialog.FindName('Finding')
+  function Fill-Choices($choices){
+  $finding.Visibility='Collapsed'
+  $search.IsEnabled=$true
   foreach($choice in $choices){
    $box=[Windows.Controls.CheckBox]::new()
    $box.Tag=$choice
@@ -276,9 +281,9 @@ function Show-DeviceChoices($kind,$title){
    })
    [void]$list.Children.Add($box)
   }
-  $empty=$dialog.FindName('Empty')
   $empty.Text='Geen resultaten. Sluit dit venster om handmatig een regel in te vullen.'
   if(!$choices.Count){$empty.Visibility='Visible'}
+  }
   $search.Add_TextChanged({
    $count=0
    foreach($box in $list.Children){
@@ -302,7 +307,36 @@ function Show-DeviceChoices($kind,$title){
    $field.Text=$lines -join [Environment]::NewLine
    $dialog.Close()
   })
-  if($Preview -and $TestDevices){& $TestDevices $dialog $kind}else{[void]$dialog.ShowDialog()}
+  if($Preview){
+   Fill-Choices @(Get-DeviceChoices $kind|Sort-Object Label,Value -Unique)
+   if($TestDevices){& $TestDevices $dialog $kind}
+   return
+  }
+  $search.IsEnabled=$false
+  $empty.Text='Beschikbare items zoeken…'
+  $empty.Visibility='Visible'
+  $lookup=@{}
+  $poll=[Windows.Threading.DispatcherTimer]::new()
+  $poll.Interval=[TimeSpan]::FromMilliseconds(120)
+  $poll.Add_Tick({
+   $answer=Receive-Probe $lookup
+   if(!$answer){return}
+   $poll.Stop()
+   $empty.Visibility='Collapsed'
+   try{
+    if($answer.Failure){throw $answer.Failure}
+    Fill-Choices $answer.Choices
+    [void]$search.Focus()
+   }catch{
+    $finding.Visibility='Collapsed'
+    Show-ManagerError $dialog "$($_.Exception.Message). Sluit dit venster om handmatig in te vullen."
+   }
+  })
+  try{
+   Start-Probe $lookup $kind 15
+   $poll.Start()
+   [void]$dialog.ShowDialog()
+  }finally{$poll.Stop();Close-Probe $lookup}
  }catch{Show-ManagerError $f "Lijst niet beschikbaar. Handmatig invullen blijft mogelijk. $($_.Exception.Message)"}
 }
 $f.FindName('USB').Add_Click({Show-DeviceChoices 'Camera' 'Camera of USB-apparaat kiezen'})

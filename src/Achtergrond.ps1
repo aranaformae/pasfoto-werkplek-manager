@@ -30,8 +30,10 @@ function Start-Probe($slot,[ValidateSet('Health','Basic','Network','Connect','Ca
   $slot.Seconds=$seconds
   $slot.Clock=[Diagnostics.Stopwatch]::StartNew()
   $slot.Pending=$slot.Process.StandardOutput.ReadLineAsync()
-  $slot.Process.StandardInput.WriteLine($action)
-  $slot.Process.StandardInput.Flush()
+  # Use an ASCII frame even when Windows configures UTF-8 with a preamble.
+  $bytes=[Text.Encoding]::ASCII.GetBytes($action+"`n")
+  $slot.Process.StandardInput.BaseStream.Write($bytes,0,$bytes.Length)
+  $slot.Process.StandardInput.BaseStream.Flush()
  }catch{Close-Probe $slot;throw 'Controle kon niet starten.'}
 }
 function Receive-Probe($slot){
@@ -51,7 +53,7 @@ function Receive-Probe($slot){
   return $result
  }catch{
   if($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted'){
-   Write-Host "Protocol error at $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.GetType().Name), length $($raw.Length)"
+   Write-Host "Protocol error at $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.GetType().Name), length $($raw.Length), type $($result.GetType().Name), action length $($result.Action.Length), expected $($slot.Action.Length)"
    if($slot.Errors.IsCompleted){Write-Host ($slot.Errors.Result -split '\r?\n'|Where-Object {$_ -match 'FullyQualifiedErrorId'}|Select-Object -First 1)}
   }
   Close-Probe $slot
