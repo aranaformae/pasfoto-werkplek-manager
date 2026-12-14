@@ -22,11 +22,11 @@ try {
   }
  }catch [Threading.AbandonedMutexException]{$owned=$true}
  if(!$owned){Log 'Time-out na 120 seconden. Start zo nodig App\Start.vbs.';exit 1}
- Log 'Taak gestart.'
 $c=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'config.json') -Raw | ConvertFrom-Json
  . (Join-Path $PSScriptRoot 'Beheer.ps1')
 $c=MergeConfig $c
 if((Get-Maintenance)){Log 'Onderhoud actief. Automatische taak overgeslagen.';return}
+Log 'Taak gestart.'
 $sid=(Get-Process -Id $PID).SessionId
 $boot=(Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToUniversalTime().ToString('o')
 $token="$boot|$sid"

@@ -53,6 +53,16 @@ function Wait-Log($pattern){
  throw "Missing $pattern"
 }
 try{
+ . "$app\Beheer.ps1"
+ Set-Maintenance '15'
+ foreach($taskName in 'Startup','Unlock','Donation'){
+  $pausedProcess=Start-Trial $taskName
+  if(!$pausedProcess.WaitForExit(15000) -or $pausedProcess.ExitCode -ne 0){throw 'Maintenance task timeout'}
+  Wait-Log "[$taskName] Onderhoud actief"
+ }
+ if(Get-Process -Name 'PWMTrial*' -ErrorAction SilentlyContinue){throw 'Program launched during maintenance'}
+ Set-Maintenance Resume
+ Write-Host 'Startup, unlock and donation tasks paused OK'
  $unlock=Start-Trial Unlock
  Wait-Log '[Unlock] Taak gestart.'
  $startup=Start-Trial Startup

@@ -227,25 +227,25 @@ Show-ManagerReport $fixture 'Werkplekstatus' @('OK  digiCamControl','OK  ID Phot
  if(!(Test-QuietTime $quiet $clock) -or (Test-QuietTime $quiet $clock.AddHours(7)) -or !(Test-QuietTime $quiet $clock.AddHours(22))){throw 'Quiet hours failed'}
  $memory=@{}
  $nas=New-StatusRow 'NAS' 'Netwerkstations' 'Offline' 1
- function Expect-Change($sec,$silent,$expected){
+ function Expect-Change([int]$sec,[bool]$silent,[int]$expected){
   $changes=@(Get-StatusChanges $memory @($nas) $clock.AddSeconds($sec) $silent)
   if($expected -lt 0){if($changes.Count){throw "Unexpected alert at $sec"}}
-  elseif($changes.Count -ne 1 -or $changes[0].Level -ne $expected){throw "Missing change at $sec"}
+  elseif($changes.Count -ne 1 -or $changes[0].Level -ne $expected){throw "Expected level $expected at $sec, got $($changes.Count) events, levels $($changes.Level)"}
  }
- Expect-Change 0 $false -1
+ Expect-Change 0 $false (-1)
  $nas.Level=0
- Expect-Change 10 $false -1
+ Expect-Change 10 $false (-1)
  $nas.Level=1
- Expect-Change 20 $false -1
- Expect-Change 40 $false -1
- Expect-Change 55 $true -1
+ Expect-Change 20 $false (-1)
+ Expect-Change 40 $false (-1)
+ Expect-Change 55 $true (-1)
  Expect-Change 60 $false 1
- Expect-Change 90 $false -1
+ Expect-Change 90 $false (-1)
  $nas.Level=-1
- Expect-Change 95 $false -1
+ Expect-Change 95 $false (-1)
  $nas.Level=0
  Expect-Change 100 $false 0
- Expect-Change 120 $false -1
+ Expect-Change 120 $false (-1)
  $health.Critical=$true
  $disk=Get-DashboardRows $fixture $health $null $null|Where-Object Key -eq 'Disk'
  if($disk.Level -ne 2){throw 'Critical storage warning missing'}
