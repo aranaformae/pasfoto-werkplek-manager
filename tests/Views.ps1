@@ -328,6 +328,44 @@ Write-Host 'All manager views rendered, action count, validation and settings ro
  Write-Host 'Device selection, manual entries, duplicate names, hardware states and NotifyIcon tooltip OK'
 }
 
+# Restore/import tests use the same validated write path as the confirmed UI action.
+& {
+ . "$app\Beheer.ps1"
+ . "$app\Configuratie.ps1"
+ $file="$app\config.json"
+ $original=Read-WorkConfig $file
+ if(@(Get-ConfigArchive).Count -lt 3){throw 'Settings or update backup missing'}
+ foreach($i in 1..12){
+  $original.InitialWait=$i
+  Save-WorkConfig $file $original
+ }
+ $copies=@(Get-ConfigArchive)
+ if($copies.Count -ne 10){throw 'Incorrect retention'}
+ $before=Read-WorkConfig $copies[0].FullName
+ if($before.InitialWait -ne 11){throw 'Most recent copy incorrect'}
+ $transfer=Join-Path $env:LOCALAPPDATA 'transfer.json'
+ [IO.File]::Copy($file,$transfer)
+ if((Read-WorkConfig $transfer).InitialWait -ne 12){throw 'Export failed'}
+ Set-Content -LiteralPath $file -Value '{invalid' -Encoding UTF8
+ $damaged=(Get-FileHash $file).Hash
+ & "$app\Instellingen.ps1" -Preview {
+  param($panel)
+  $panel.Show()
+  if($panel.FindName('Export').IsEnabled -or !$panel.FindName('Restore').IsEnabled){throw 'Recovery controls missing'}
+  $panel.FindName('Copies').SelectedIndex=$panel.FindName('Copies').Items.Count-1
+  Render-Page $panel 'configuratieherstel'
+  $panel.Close()
+ }
+ $blocked=$false
+ try{Save-WorkConfig $file $before}catch{$blocked=$true}
+ if(!$blocked -or (Get-FileHash $file).Hash -ne $damaged){throw 'Silent recovery'}
+ Save-WorkConfig $file $before -ConfirmedRecovery
+ if((Read-WorkConfig $file).InitialWait -ne 11){throw 'Restore failed'}
+ Save-WorkConfig $file (Read-WorkConfig $transfer) -ConfirmedRecovery
+ if((Read-WorkConfig $file).InitialWait -ne 12){throw 'Import failed'}
+ Write-Host 'Saved settings and update history, ten backups, damaged config, cancel, restore and import OK'
+}
+
 # Run the real five-second timer. Substitute only the update host so no release is fetched.
 & {
  $env:LOCALAPPDATA=Join-Path $env:RUNNER_TEMP 'PausedTray'

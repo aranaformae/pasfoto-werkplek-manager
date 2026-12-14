@@ -14,12 +14,24 @@ try{
  if(Test-Path (Join-Path $base 'UpdatePause.flag')){Log 'Update bezig; systeemvak wacht.';return}
  Add-Type -AssemblyName System.Windows.Forms,System.Drawing
  . (Join-Path $PSScriptRoot 'Beheer.ps1')
-function LoadConfig{$script:c=MergeConfig (Get-Content $config -Raw|ConvertFrom-Json)}
-LoadConfig
+. (Join-Path $PSScriptRoot 'Configuratie.ps1')
+function LoadConfig{
+ try{$script:c=Read-WorkConfig $config;$script:invalidConfig=$false}
+ catch{
+  if(!$script:invalidConfig){Log 'Configuratie beschadigd. Kies Instellingen voor herstel.'}
+  $script:invalidConfig=$true
+  throw 'Configuratie beschadigd. Kies Instellingen voor herstel.'
+ }
+}
+try{LoadConfig}catch{
+ # Keep the settings entry reachable, with all automatic actions blocked.
+ $script:c=Read-WorkConfig (Join-Path $PSScriptRoot 'defaults.json')
+}
 if(-not $c.TrayEnabled){Log 'Systeemvak uitgeschakeld in config.json.';return}
 . (Join-Path $PSScriptRoot 'ManagerUI.ps1')
 $context=New-Object Windows.Forms.ApplicationContext
 $tray=New-Object Windows.Forms.NotifyIcon;$tray.Text='Pasfoto Werkplek · Eerste controle volgt';$tray.Icon=[Drawing.SystemIcons]::Information;$tray.Visible=$false
+if($script:invalidConfig){$tray.Text='Configuratie beschadigd · Open Instellingen';$tray.Icon=[Drawing.SystemIcons]::Warning}
 $menu=New-Object Windows.Forms.ContextMenuStrip;$tray.ContextMenuStrip=$menu
 $script:last=@();$script:alerts=@{};$script:dashboard=@();$script:busy=$false;$script:lastCheck=Get-Date
 . (Join-Path $PSScriptRoot 'Dashboard.ps1')
@@ -71,6 +83,7 @@ function Scan {
 function ShowStatus {
  do{
   Scan
+  if($script:invalidConfig){[void][Windows.MessageBox]::Show('Open Instellingen om de configuratie te herstellen.');return}
   $choice=Show-Dashboard $c $script:dashboard (Get-Maintenance)
   switch($choice){
    'Details' {Show-ManagerReport $c 'Werkplekstatus' $script:last}
@@ -85,9 +98,9 @@ function CheckDonation {
   Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Donation')
  }
 }
-function StartMissing([switch]$Manual) {LoadConfig;$cameraStarted=$false;foreach($app in $c.Apps){if($app.Enabled -eq $false){continue};if(!(DependenciesReady $app)){continue};$p=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($app.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId);if(!$p.Count -and (Test-Path -LiteralPath $app.Path)){try{Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path $app.Path);if($app.Name -eq $c.CameraApp){$cameraStarted=$true};Log "Herstel: $($app.Name)"}catch{Log "Herstel mislukt: $_"}}};if($Manual -or $cameraStarted){CheckDonation}}
+function StartMissing([switch]$Manual) {try{LoadConfig}catch{return};$cameraStarted=$false;foreach($app in $c.Apps){if($app.Enabled -eq $false){continue};if(!(DependenciesReady $app)){continue};$p=@(Get-Process -Name ([IO.Path]::GetFileNameWithoutExtension($app.Path)) -ErrorAction SilentlyContinue|Where-Object SessionId -eq (Get-Process -Id $PID).SessionId);if(!$p.Count -and (Test-Path -LiteralPath $app.Path)){try{Start-Process -FilePath $app.Path -WorkingDirectory (Split-Path $app.Path);if($app.Name -eq $c.CameraApp){$cameraStarted=$true};Log "Herstel: $($app.Name)"}catch{Log "Herstel mislukt: $_"}}};if($Manual -or $cameraStarted){CheckDonation}}
 function RestartApp {
- LoadConfig
+ try{LoadConfig}catch{return}
  $form=New-ManagerWindow $c 'Programma herstellen' '<Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="Kies een programma en sla openstaande bestanden op."/><ComboBox Name="Program"/></StackPanel></Border>' '<Button Content="Annuleren" IsCancel="True"/><Button Name="Restart" Content="Herstarten" Style="{StaticResource Primary}"/>' 680 400
  $list=$form.FindName('Program')
  foreach($a in $c.Apps){[void]$list.Items.Add($a.Name)}
@@ -99,7 +112,7 @@ AddTrayItem 0xe90f 'Onderhoudsmodus...' {Show-Maintenance}
 $maintenanceItem=$menu.Items[$menu.Items.Count-1]
 AddTrayItem 0xe768 'Ontbrekende programma''s starten' {StartMissing -Manual;Scan}
 AddTrayItem 0xe72c 'Programma veilig herstarten...' {RestartApp;Scan}
-AddTrayItem 0xe968 'NAS opnieuw verbinden' {LoadConfig;ReconnectShares;ShowStatus}
+AddTrayItem 0xe968 'NAS opnieuw verbinden' {try{LoadConfig;ReconnectShares;ShowStatus}catch{Log "NAS: $_"}}
 AddTrayItem 0xe722 'Camera, printer en USB controleren' {ShowStatus}
 [void]$menu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
 AddTrayItem 0xe713 'Instellingen...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Settings')}
@@ -135,7 +148,7 @@ $timer.Add_Tick({
   $paused=Get-Maintenance
   if($paused){$tray.Text="Onderhoud · $paused";$script:lastCheck=[datetime]::MinValue;return}
   if(StartupBusy){return}
-  LoadConfig
+  try{LoadConfig}catch{$tray.Text='Configuratie beschadigd · Open Instellingen';$tray.Icon=[Drawing.SystemIcons]::Warning;return}
   if($now -ge $script:nextCleanup){
    $script:nextCleanup=$now.AddMinutes(1)
    $rulePath=Join-Path $base 'Mapcontrole.json'

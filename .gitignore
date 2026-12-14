@@ -24,3 +24,6 @@ UpdatePause.flag
 Legacy-*/
 Mapcontrole*.json*
 Onderhoud.json*
+Configuraties/
+PWM-instellingen*.json
+Opstartstatus.json*

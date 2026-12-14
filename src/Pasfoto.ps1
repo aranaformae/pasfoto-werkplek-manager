@@ -22,9 +22,13 @@ try {
   }
  }catch [Threading.AbandonedMutexException]{$owned=$true}
  if(!$owned){Log 'Time-out na 120 seconden. Start zo nodig App\Start.vbs.';exit 1}
-$c=Get-Content -LiteralPath (Join-Path $PSScriptRoot 'config.json') -Raw | ConvertFrom-Json
- . (Join-Path $PSScriptRoot 'Beheer.ps1')
-$c=MergeConfig $c
+. (Join-Path $PSScriptRoot 'Beheer.ps1')
+. (Join-Path $PSScriptRoot 'Configuratie.ps1')
+try{$c=Read-WorkConfig (Join-Path $PSScriptRoot 'config.json')}catch{
+ Log 'Configuratie ongeldig. Open Instellingen voor herstel.'
+ if($Mode -eq 'Startup'){Add-Type -AssemblyName PresentationFramework;[void][Windows.MessageBox]::Show('Configuratie ongeldig. Kies Instellingen via het systeemvak voor herstel.')}
+ return
+}
 if((Get-Maintenance)){Log 'Onderhoud actief. Automatische taak overgeslagen.';return}
 Log 'Taak gestart.'
 $sid=(Get-Process -Id $PID).SessionId

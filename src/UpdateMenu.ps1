@@ -3,8 +3,9 @@ $ErrorActionPreference='Stop'
 $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
 . (Join-Path $PSScriptRoot 'Beheer.ps1')
 . (Join-Path $PSScriptRoot 'ManagerUI.ps1')
+. (Join-Path $PSScriptRoot 'Configuratie.ps1')
 $path=Join-Path $PSScriptRoot 'config.json'
-$c=MergeConfig (Get-Content -LiteralPath $path -Raw|ConvertFrom-Json)
+$c=Read-WorkConfig $path
 $body=@'
 <Border Style="{StaticResource Card}" BorderBrush="#DA232C" BorderThickness="4,0,0,0"><StackPanel>
  <TextBlock Name="Installed" FontSize="17" FontWeight="SemiBold"/>
@@ -68,8 +69,8 @@ function SaveUpdate {
  if($repo.Text -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' -or $repo.Text -match '\.\.') {throw 'Ongeldige repository'}
  $h=0;$m=0;if(![int]::TryParse($interval.Text,[ref]$h) -or $h -lt 1 -or $h -gt 168){throw 'Interval: 1-168 uur'};if(![int]::TryParse($idle.Text,[ref]$m) -or $m -lt 1 -or $m -gt 120){throw 'Inactiviteit: 1-120 minuten'}
  $s='';$e='';if($window.Text){if($window.Text -notmatch '^([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d$'){throw 'Gebruik HH:mm-HH:mm'};$s=$window.Text.Substring(0,5);$e=$window.Text.Substring(6,5);if($s -eq $e){throw 'Begin en einde mogen niet gelijk zijn'}}
- $c=MergeConfig (Get-Content -LiteralPath $path -Raw|ConvertFrom-Json);$c.UpdateRepo=$repo.Text;$c.UpdateChannel=[string]$channel.SelectedValue;$c.UpdateMode=[string]$mode.SelectedValue;$c.UpdateIntervalHours=$h;$c.UpdateIdleMinutes=$m;$c.UpdateWindowStart=$s;$c.UpdateWindowEnd=$e;$c.UpdateNotify=$notify.IsChecked
- $tmp=$path+'.update.tmp';$c|ConvertTo-Json -Depth 20|Set-Content -LiteralPath $tmp -Encoding UTF8;[IO.File]::Replace($tmp,$path,[System.Management.Automation.Language.NullString]::Value)
+ $c=Read-WorkConfig $path;$c.UpdateRepo=$repo.Text;$c.UpdateChannel=[string]$channel.SelectedValue;$c.UpdateMode=[string]$mode.SelectedValue;$c.UpdateIntervalHours=$h;$c.UpdateIdleMinutes=$m;$c.UpdateWindowStart=$s;$c.UpdateWindowEnd=$e;$c.UpdateNotify=$notify.IsChecked
+ Save-WorkConfig $path $c
 }
 function Go($m){
  try{

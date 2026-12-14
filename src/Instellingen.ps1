@@ -3,7 +3,11 @@ $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Beheer.ps1')
 . (Join-Path $PSScriptRoot 'ManagerUI.ps1')
 $path=Join-Path $PSScriptRoot 'config.json'
-$c=MergeConfig (Get-Content -LiteralPath $path -Raw|ConvertFrom-Json)
+. (Join-Path $PSScriptRoot 'Configuratie.ps1')
+try{$c=Read-WorkConfig $path}catch{
+ $null=Show-ConfigArchive $path $Preview
+ return
+}
 $numbers=[ordered]@{
  InitialWait='Wachttijd bij start (sec.)'
  MaxAppWait='Wachten per programma (sec.)'
@@ -96,7 +100,7 @@ $body=@"
  </StackPanel></Border></TabItem>
 </TabControl>
 "@
-$actions='<Button Content="Annuleren" IsCancel="True"/><Button Name="Save" Content="Opslaan" Style="{StaticResource Primary}"/>'
+$actions='<Button Name="Archive" Content="Back-ups en herstel"/><Button Content="Annuleren" IsCancel="True"/><Button Name="Save" Content="Opslaan" Style="{StaticResource Primary}"/>'
 $f=New-ManagerWindow $c 'Instellingen' $body $actions 888 790
 foreach($name in $numbers.Keys){$f.FindName($name).Text=[string]$c.$name}
 foreach($name in $checks.Keys){$f.FindName($name).Content=$checks[$name];$f.FindName($name).IsChecked=[bool]$c.$name}
@@ -353,6 +357,9 @@ $f.FindName('DriveList').Add_Click({Show-DeviceChoices 'Shares' 'Netwerkstations
 function Read-Lines($name){
  $f.FindName($name).Text -split '\r?\n'|Where-Object {$_}
 }
+$f.FindName('Archive').Add_Click({
+ try{if(Show-ConfigArchive $path){$f.Close()}}catch{Show-ManagerError $f 'Herstelvenster niet beschikbaar.'}
+})
 $f.FindName('Save').Add_Click({
  try{
   Commit-Program
@@ -394,9 +401,7 @@ $f.FindName('Save').Add_Click({
    if($parts.Count -ne 2 -or $parts[0] -notmatch '^[A-Za-z]:$' -or $parts[1] -notmatch '^\\\\'){throw 'NAS-regel ongeldig.'}
    [pscustomobject]@{Drive=$parts[0];Path=$parts[1]}
   })
-  $tmp=$path+'.tmp'
-  $c|ConvertTo-Json -Depth 20|Set-Content -LiteralPath $tmp -Encoding UTF8
-  [IO.File]::Replace($tmp,$path,($path+'.bak'))
+  Save-WorkConfig $path $c
   $f.Close()
  }catch{Show-ManagerError $f $_.Exception.Message}
 })
