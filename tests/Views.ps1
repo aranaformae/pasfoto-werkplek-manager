@@ -53,12 +53,17 @@ function Press-Button($dialog,$name){
  Press-Button $dialog 'Save'
  if(!$dialog.IsVisible -or !$dialog.FindName('Feedback').Text){throw 'Invalid threshold accepted'}
  $dialog.FindName('LowPercent').Text='10'
+ $dialog.FindName('QuietStart').Text='25:00'
+ Press-Button $dialog 'Save'
+ if(!$dialog.IsVisible -or $dialog.FindName('Feedback').Text -notmatch 'tijden'){throw 'Invalid quiet time accepted'}
+ $dialog.FindName('QuietStart').Text='22:00'
+ $dialog.FindName('QuietEnd').Text='07:00'
  $dialog.FindName('Camera').Text='Test*'
  Press-Button $dialog 'Save'
  if($dialog.IsVisible){throw $dialog.FindName('Feedback').Text}
 }
 $saved=Get-Content "$app\config.json" -Raw|ConvertFrom-Json
-if($saved.CameraPatterns[0] -ne 'Test*' -or $saved.Apps.Count -ne $fixture.Apps.Count){throw 'Settings round trip failed'}
+if($saved.QuietStart -ne '22:00' -or $saved.QuietEnd -ne '07:00' -or $saved.CameraPatterns[0] -ne 'Test*' -or $saved.Apps.Count -ne $fixture.Apps.Count){throw 'Settings round trip failed'}
 for($index=0;$index -lt $fixture.Apps.Count;$index++){
  foreach($field in 'Name','Path','Enabled','Dependencies'){
   if((ConvertTo-Json -InputObject $saved.Apps[$index].$field) -cne (ConvertTo-Json -InputObject $fixture.Apps[$index].$field)){throw "Program $index mismatch in $field"}
@@ -183,7 +188,68 @@ Show-ManagerReport $fixture 'Werkplekstatus' @('OK  digiCamControl','OK  ID Phot
 }
 & "$app\Tray.ps1" -Preview {
  param($popup)
- if($popup.Items.Count -ne 19){throw 'Missing menu actions'}
+ if($popup.Items.Count -ne 20){throw 'Missing menu actions'}
+ $health=@{Programs=@{};USB='OK';Print='Fout';NAS='OK';Disk='OK';Space=@('C:\ 184 GB vrij')}
+ foreach($program in $fixture.Apps){$health.Programs[$program.Name]='Actief'}
+ $rows=@(Get-DashboardRows $fixture $health @{Active=1;Removed=12;Time='10:00'} @{Status='Current';Version='3.2.0-beta.7'})
+ if($rows.Count -ne 9){throw 'Dashboard incomplete'}
+ $action=Show-Dashboard $fixture $rows '' {
+  param($panel)
+  $panel.Show()
+  Render-Page $panel 'dashboard'
+  Press-Button $panel Refresh
+ }
+ if($action -ne 'Refresh'){throw 'Dashboard action failed'}
+ Show-Maintenance {
+  param($panel)
+  $panel.Show()
+  Render-Page $panel 'onderhoud'
+  Press-Button $panel Short
+ }
+ if(!(Get-Maintenance)){throw 'Maintenance not saved'}
+ Show-Maintenance {
+  param($panel)
+  $panel.Show()
+  Press-Button $panel Resume
+ }
+ if(Get-Maintenance){throw 'Resume failed'}
+ Set-Maintenance '60'
+ if(!(Get-Maintenance)){throw 'Hour failed'}
+ Set-Maintenance Boot
+ if(!(Get-Maintenance)){throw 'Boot failed'}
+ @{Boot=1}|ConvertTo-Json|Set-Content "$base\Onderhoud.json"
+ if(Get-Maintenance){throw 'Boot expiry failed'}
+ @{Until=[datetime]::UtcNow.AddMinutes(-1).Ticks}|ConvertTo-Json|Set-Content "$base\Onderhoud.json"
+ if(Get-Maintenance){throw 'Expiry failed'}
+ Set-Maintenance Resume
+ $clock=[datetime]::Today
+ $quiet=@{QuietStart='22:00';QuietEnd='07:00'}
+ if(!(Test-QuietTime $quiet $clock) -or (Test-QuietTime $quiet $clock.AddHours(7)) -or !(Test-QuietTime $quiet $clock.AddHours(22))){throw 'Quiet hours failed'}
+ $memory=@{}
+ $nas=New-StatusRow 'NAS' 'Netwerkstations' 'Offline' 1
+ function Expect-Change($sec,$silent,$expected){
+  $changes=@(Get-StatusChanges $memory @($nas) $clock.AddSeconds($sec) $silent)
+  if($expected -lt 0){if($changes.Count){throw "Unexpected alert at $sec"}}
+  elseif($changes.Count -ne 1 -or $changes[0].Level -ne $expected){throw "Missing change at $sec"}
+ }
+ Expect-Change 0 $false -1
+ $nas.Level=0
+ Expect-Change 10 $false -1
+ $nas.Level=1
+ Expect-Change 20 $false -1
+ Expect-Change 40 $false -1
+ Expect-Change 55 $true -1
+ Expect-Change 60 $false 1
+ Expect-Change 90 $false -1
+ $nas.Level=-1
+ Expect-Change 95 $false -1
+ $nas.Level=0
+ Expect-Change 100 $false 0
+ Expect-Change 120 $false -1
+ $health.Critical=$true
+ $disk=Get-DashboardRows $fixture $health $null $null|Where-Object Key -eq 'Disk'
+ if($disk.Level -ne 2){throw 'Critical storage warning missing'}
+ Write-Host 'Dashboard actions, maintenance, expiry, quiet hours, NAS debounce, recovery and critical level OK'
  $popup.Show(20,20)
  $popup.Update()
  $bmp=[Drawing.Bitmap]::new($popup.Width,$popup.Height)

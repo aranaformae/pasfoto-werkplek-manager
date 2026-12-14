@@ -68,8 +68,13 @@ try{
  $rule=Read-FolderRules $ruleFile
  if(!$rule -or $rule.Enabled -or (Run-Worker).Active -or ![IO.File]::Exists("$work\old.JPG")){throw 'Disabled rule failed'}
  Reject {Invoke-FolderRule $rule -Automatic}
+ . "$app\Beheer.ps1"
  $rule.Enabled=$true
  Save-FolderRules $ruleFile @($rule)
+ Set-Maintenance '15'
+ & cscript.exe //NoLogo "$app\TaskHost.vbs" Cleanup
+ if($LASTEXITCODE -or ![IO.File]::Exists("$work\old.JPG")){throw 'Cleanup during maintenance'}
+ Set-Maintenance Resume
  $report=Run-Worker
  if($report.Removed -ne 1 -or $report.Errors -or [IO.File]::Exists("$work\old.JPG") -or ![IO.File]::Exists("$sub\a.png")){throw "Direct selection $report"}
  $rule.Recursive=$true
