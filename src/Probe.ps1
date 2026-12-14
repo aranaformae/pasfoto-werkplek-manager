@@ -11,10 +11,17 @@ $reader=[IO.StreamReader]::new([Console]::OpenStandardInput(),[Text.Encoding]::U
 while($null -ne ($action=$reader.ReadLine())){
  try{
   $c=Read-WorkConfig (Join-Path $PSScriptRoot 'config.json')
+  $scan=$null
   $summary=@{}
   $lines=@()
   $choices=@()
   switch($action){
+   'PreviewFolder' {
+    . (Join-Path $PSScriptRoot 'Mapregels.ps1')
+    $data=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($reader.ReadLine()))|ConvertFrom-Json
+    $rule=New-FolderRule $data.Path $data.Days $data.Filters ([bool]$data.Recursive) $false $data.Limit $data.Exclude $data.ExcludeDirs
+    $scan=Invoke-FolderRule $rule
+   }
    'Health' {$lines=@(CheckHealth -Summary $summary -WithoutNetwork)}
    'Basic' {$lines=@(CheckHealth -Summary $summary -Basic -WithoutNetwork)}
    'Network' {$lines=@(Get-ShareHealth $summary)}
@@ -22,8 +29,11 @@ while($null -ne ($action=$reader.ReadLine())){
    {$_ -in 'Camera','Printers','Shares'} {$choices=@(Get-DeviceChoices $action|Sort-Object Label,Value -Unique)}
    default {throw 'Onbekende controle.'}
   }
-  $answer=@{Action=$action;Summary=$summary;Lines=$lines;Choices=$choices}
- }catch{$answer=@{Action=$action;Failure='Controle mislukt'}}
+  $answer=@{Action=$action;Summary=$summary;Lines=$lines;Choices=$choices;Scan=$scan}
+ }catch{
+  $answer=@{Action=$action;Failure='Controle mislukt'}
+  if($action -eq 'PreviewFolder'){$answer.Failure=$_.Exception.Message}
+ }
  $xml=[Management.Automation.PSSerializer]::Serialize($answer,10)
  [Console]::Out.WriteLine('PWM:'+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($xml)))
  [Console]::Out.Flush()

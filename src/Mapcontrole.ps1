@@ -164,8 +164,28 @@ $f.FindName('Browse').Add_Click({
 })
 $f.FindName('Check').Add_Click({
  try{
-  $rule=Read-Editor
-  $scan=Invoke-FolderRule $rule
+  $request=@{
+   Path=$folder.Text;Days=$days.Text;Filters=$filters.Text;Recursive=[bool]$recursive.IsChecked
+   Limit=$f.FindName('Limit').Text;Exclude=$f.FindName('Exclude').Text;ExcludeDirs=$f.FindName('ExcludeDirs').Text
+  }
+  $wait=New-ManagerWindow $c 'Proefcontrole' '<StackPanel><TextBlock Text="Bestanden controleren… Er wordt niets verwijderd."/><ProgressBar Height="5" Margin="0,14" IsIndeterminate="True" Foreground="#DA232C"/></StackPanel>' '<Button Content="Annuleren" IsCancel="True"/>' 650 350
+  $wait.Owner=$f
+  $slot=@{}
+  $poll=[Windows.Threading.DispatcherTimer]::new()
+  $poll.Interval=[TimeSpan]::FromMilliseconds(150)
+  $poll.Add_Tick({
+   $answer=Receive-Probe $slot
+   if($answer){$poll.Stop();$wait.Tag=$answer;$wait.Close()}
+  })
+  try{
+   Start-Probe $slot PreviewFolder 120 $request
+   $poll.Start()
+   [void]$wait.ShowDialog()
+  }finally{$poll.Stop();Close-Probe $slot}
+  if(!$wait.Tag){return}
+  if($wait.Tag.Failure){throw $wait.Tag.Failure}
+  $scan=$wait.Tag.Scan
+  if(!$scan -or $scan.Removed -ne 0){throw 'Ongeldige proefcontrole.'}
   $lines=@("Geen bestanden verwijderd. Er voldoen $($scan.Found) bestanden aan de regel.",
    "Overgeslagen: $($scan.Skipped)  ·  Fouten: $($scan.Errors)  ·  Maximaal 100 voorbeelden")
   if($scan.Blocked){$lines+='WAARSCHUWING: boven de limiet. De hele map wordt overgeslagen.'}

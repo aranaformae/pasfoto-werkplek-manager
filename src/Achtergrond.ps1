@@ -5,7 +5,7 @@ function Close-Probe($slot){
  try{if(!$child.HasExited){$child.Kill()}}catch{Write-Verbose 'Controleproces al gestopt.'}
  finally{$child.Dispose();$slot.Clear()}
 }
-function Start-Probe($slot,[ValidateSet('Health','Basic','Network','Connect','Camera','Printers','Shares')][string]$action,[int]$seconds=20){
+function Start-Probe($slot,[ValidateSet('Health','Basic','Network','Connect','Camera','Printers','Shares','PreviewFolder')][string]$action,[int]$seconds=20,$request=$null){
  if($slot.Pending){return}
  try{
   if($slot.Process -and ($slot.Process.HasExited -or $slot.Calls -ge 60)){Close-Probe $slot}
@@ -22,7 +22,7 @@ function Start-Probe($slot,[ValidateSet('Health','Basic','Network','Connect','Ca
    $info.RedirectStandardOutput=$true
    $info.RedirectStandardError=$true
    if(!$child.Start()){throw 'Controle kon niet starten.'}
-   $slot.Errors=$child.StandardError.ReadToEndAsync()
+   $child.BeginErrorReadLine()
    $slot.Calls=0
   }
   $slot.Action=$action
@@ -31,13 +31,18 @@ function Start-Probe($slot,[ValidateSet('Health','Basic','Network','Connect','Ca
   $slot.Clock=[Diagnostics.Stopwatch]::StartNew()
   $slot.Pending=$slot.Process.StandardOutput.ReadLineAsync()
   # Use an ASCII frame even when Windows configures UTF-8 with a preamble.
-  $bytes=[Text.Encoding]::ASCII.GetBytes($action+"`n")
-  $slot.Process.StandardInput.BaseStream.Write($bytes,0,$bytes.Length)
-  $slot.Process.StandardInput.BaseStream.Flush()
+  $frame=$action+"`n"
+  if($action -eq 'PreviewFolder'){
+   $json=ConvertTo-Json -InputObject $request -Compress
+   $frame+=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))+"`n"
+  }
+  $bytes=[Text.Encoding]::ASCII.GetBytes($frame)
+  $slot.WriteTask=$slot.Process.StandardInput.BaseStream.WriteAsync($bytes,0,$bytes.Length)
  }catch{Close-Probe $slot;throw 'Controle kon niet starten.'}
 }
 function Receive-Probe($slot){
  if(!$slot.Pending){return}
+ if($slot.WriteTask.IsFaulted){Close-Probe $slot;return @{Failure='Controle onderbroken'}}
  if(!$slot.Pending.IsCompleted){
   if($slot.Clock.Elapsed.TotalSeconds -lt $slot.Seconds){return}
   Close-Probe $slot
@@ -52,10 +57,6 @@ function Receive-Probe($slot){
   if($result -isnot [hashtable] -or $result.Action -ne $slot.Action){throw 'Ongeldig antwoord.'}
   return $result
  }catch{
-  if($env:GITHUB_ACTIONS -eq 'true' -and $env:RUNNER_ENVIRONMENT -eq 'github-hosted'){
-   Write-Host "Protocol error at $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.GetType().Name), length $($raw.Length), type $($result.GetType().Name), action length $($result.Action.Length), expected $($slot.Action.Length)"
-   if($slot.Errors.IsCompleted){Write-Host ($slot.Errors.Result -split '\r?\n'|Where-Object {$_ -match 'FullyQualifiedErrorId'}|Select-Object -First 1)}
-  }
   Close-Probe $slot
   return @{Failure='Controle onderbroken'}
  }

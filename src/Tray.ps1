@@ -71,7 +71,7 @@ function Paint-Dashboard {
  $panel.FindName('ActionText').Text=$script:notice
  $panel.FindName('ActionText').Foreground=if($script:failed){'#A04A00'}else{'#525252'}
  $panel.FindName('Stamp').Text=if($script:lastResult){'Meting van '+$script:lastResult.ToString('HH:mm:ss')}else{'Eerste meting'}
- if(!$script:dashboard.Count){$panel.FindName('Overview').Text='Status ophalen…'}
+ if($script:busy){$panel.FindName('Overview').Text=if($script:partial){'Lokale meting beschikbaar'}elseif($script:lastResult){'Vorige meting'}else{'Status ophalen…'}}
  elseif($script:failed){$panel.FindName('Overview').Text='Controle onvolledig'}
 }
 function Fail-Scan {
@@ -169,7 +169,7 @@ function Receive-Scan {
   $script:dashboard=@(Get-DashboardRows $c $summary $folderState $updateState)
   $tray.Text=if($paused){"Onderhoud · $paused"}else{Get-HealthTip $summary}
   $bad=@($script:dashboard|Where-Object {$_.Level -gt 0})
-  $tray.Icon=if($bad.Count){[Drawing.SystemIcons]::Warning}else{[Drawing.SystemIcons]::Information}
+  $tray.Icon=if($bad.Count -or $script:failed){[Drawing.SystemIcons]::Warning}else{[Drawing.SystemIcons]::Information}
   $now=Get-Date
   if(!$paused){
    try{Save-ObservedChanges $script:dashboard $updateState $now}catch{Log 'Werkplekhistorie niet beschikbaar.'}

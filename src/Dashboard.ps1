@@ -127,7 +127,7 @@ function Show-Dashboard($settings,$rows,$paused,[scriptblock]$Inspect,[switch]$L
 <Button Name="Missing" Content="Ontbrekende apps starten"/>
 <Button Name="Connect" Content="NAS verbinden"/>
 <Button Name="Maintenance" Content="Onderhoud"/>
-<Button Name="Refresh" Content="Vernieuwen" Style="{StaticResource Primary}"/>
+<Button Name="Refresh" MinWidth="117" Content="Vernieuwen" Style="{StaticResource Primary}"/>
 '@
  $window=New-ManagerWindow $settings 'Werkplekdashboard' $body $buttons 870 820
  Set-DashboardRows $window $rows
