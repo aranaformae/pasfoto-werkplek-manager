@@ -74,6 +74,11 @@ $body=@"
     <DataGridCheckBoxColumn Header="Actief" Binding="{Binding Enabled}" Width="64"/>
    </DataGrid.Columns>
   </DataGrid></StackPanel>
+  <WrapPanel Margin="0,6,0,0">
+   <Button Name="ChooseFocus" Content="Op voorgrond na aanmelden"/>
+   <Button Name="ClearFocus" Content="Geen voorkeur"/>
+   <TextBlock Name="FocusChoice" VerticalAlignment="Center" Margin="8,0"/>
+  </WrapPanel>
  </StackPanel></Border>
  <Border Style="{StaticResource Card}"><StackPanel>
   <TextBlock Name="RequiresTitle" Style="{StaticResource Section}"/>
@@ -127,12 +132,25 @@ $table=[Data.DataTable]::new()
 foreach($name in 'Name','Path','Dependencies'){[void]$table.Columns.Add($name,[string])}
 $enabled=$table.Columns.Add('Enabled',[bool])
 $enabled.DefaultValue=$true
-foreach($app in $c.Apps){[void]$table.Rows.Add($app.Name,$app.Path,($app.Dependencies -join [Environment]::NewLine),[bool]$app.Enabled)}
+$focusColumn=$table.Columns.Add('IsFocus',[bool])
+$focusColumn.DefaultValue=$false
+$unmatched=@{Name=''}
+if($c.FocusApp -and $c.FocusApp -notin @($c.Apps.Name)){$unmatched.Name=$c.FocusApp}
+foreach($app in $c.Apps){[void]$table.Rows.Add($app.Name,$app.Path,($app.Dependencies -join [Environment]::NewLine),[bool]$app.Enabled,($app.Name -eq $c.FocusApp))}
 $grid.ItemsSource=$table.DefaultView
 function Commit-Program {
  if(!$grid.CommitEdit([Windows.Controls.DataGridEditingUnit]::Cell,$true) -or !$grid.CommitEdit([Windows.Controls.DataGridEditingUnit]::Row,$true)){throw 'Controleer de gewijzigde rij.'}
 }
+function Get-FocusChoice {
+ foreach($entry in $table.DefaultView){
+  if($entry['IsFocus'] -eq $true){return [string]$entry['Name']}
+ }
+ return $unmatched.Name
+}
 function Update-Requirements {
+ $choice=Get-FocusChoice
+ $f.FindName('FocusChoice').Text=if($unmatched.Name){"Niet gevonden · $choice"}elseif($choice){"Voorgrond · $choice"}else{'Geen voorkeur'}
+ $f.FindName('ClearFocus').IsEnabled=[bool]$choice
  $panel=$f.FindName('Requirements')
  $title=$f.FindName('RequiresTitle')
  $hint=$f.FindName('RequiresHint')
@@ -142,6 +160,7 @@ function Update-Requirements {
  $f.FindName('Up').IsEnabled=$valid -and $index -gt 0
  $f.FindName('Down').IsEnabled=$valid -and $index -lt ($table.DefaultView.Count-1)
  $f.FindName('ChangeExe').IsEnabled=$valid
+ $f.FindName('ChooseFocus').IsEnabled=$valid -and $table.DefaultView[$index]['Enabled'] -eq $true
  if(!$valid){
   $title.Text='Startvoorwaarden'
   $hint.Text=if(!$table.DefaultView.Count){"Er zijn nog geen programma's ingesteld. Kies Programma toevoegen of laat de lijst leeg voor alleen werkplekcontroles."}else{'Selecteer een programma om te kiezen wat er al moet draaien.'}
@@ -219,6 +238,17 @@ function Choose-Program([bool]$add){
 }
 $f.FindName('AddExe').Add_Click({Choose-Program $true})
 $f.FindName('ChangeExe').Add_Click({Choose-Program $false})
+function Set-FocusChoice([int]$index){
+ try{
+  Commit-Program
+  if($index -ge 0 -and !$table.DefaultView[$index]['Enabled']){throw 'Kies een actief programma.'}
+  $unmatched.Name=''
+  for($i=0;$i -lt $table.DefaultView.Count;$i++){$table.DefaultView[$i]['IsFocus']=($i -eq $index)}
+  Update-Requirements
+ }catch{Show-ManagerError $f $_.Exception.Message}
+}
+$f.FindName('ChooseFocus').Add_Click({Set-FocusChoice $grid.SelectedIndex})
+$f.FindName('ClearFocus').Add_Click({Set-FocusChoice -1})
 $grid.Add_SelectionChanged({Update-Requirements})
 $grid.Add_RowEditEnding({
  [void]$grid.Dispatcher.BeginInvoke([Action]{Update-Requirements},[Windows.Threading.DispatcherPriority]::Background)
@@ -391,6 +421,7 @@ $f.FindName('Save').Add_Click({
   foreach($name in $checks.Keys){$c.$name=[bool]$f.FindName($name).IsChecked}
   if($c.MaxAppWait -lt 1 -or $c.MinStable -gt $c.MaxAppWait -or $c.CriticalGB -gt $c.LowGB -or $c.LowPercent -gt 100){throw 'Controleer de wachttijden en schijfgrenzen.'}
   $c.Apps=$apps
+  $c.FocusApp=Get-FocusChoice
   if(!$c.CameraApp){
    $camera=$apps|Where-Object {[IO.Path]::GetFileName($_.Path) -ieq 'CameraControl.exe'}|Select-Object -First 1
    if($camera){$c.CameraApp=$camera.Name}

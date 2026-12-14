@@ -85,6 +85,7 @@ $fixture|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
  if($dialog.IsVisible){throw $dialog.FindName('Feedback').Text}
 }
 $saved=Get-Content "$app\config.json" -Raw|ConvertFrom-Json
+if($saved.FocusApp -ne $fixture.FocusApp){throw 'Focus lost after reordering'}
 if($saved.QuietStart -ne '22:00' -or $saved.QuietEnd -ne '07:00' -or $saved.CameraPatterns[0] -ne 'Test*' -or $saved.Apps.Count -ne $fixture.Apps.Count){throw 'Settings round trip failed'}
 for($index=0;$index -lt $fixture.Apps.Count;$index++){
  foreach($field in 'Name','Path','Enabled','Dependencies'){
@@ -164,6 +165,9 @@ $pickQueue.Enqueue($otherExe)
  Press-Button $dialog 'AddExe'
  if($grid.SelectedIndex -ne 3 -or $grid.SelectedItem['Path'] -ne $dummy){throw ('Add EXE failed '+$dialog.FindName('Feedback').Text)}
  if($panel.Children.Count -ne 3){throw 'New program choices failed'}
+ Press-Button $dialog 'ClearFocus'
+ if($dialog.FindName('ClearFocus').IsEnabled){throw 'Clearing foreground failed'}
+ Press-Button $dialog 'ChooseFocus'
  $box=$panel.Children[2]
  $box.IsChecked=$true
  $box.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
@@ -177,6 +181,8 @@ $pickQueue.Enqueue($otherExe)
  if($dialog.IsVisible){throw $dialog.FindName('Feedback').Text}
 }
 $roundTrip=Get-Content "$app\config.json" -Raw|ConvertFrom-Json
+if($roundTrip.FocusApp -ne $roundTrip.Apps[3].Name){throw 'Foreground selection lost'}
+Write-Host 'Foreground choice, clear and reorder OK'
 if($roundTrip.Apps.Count -ne 4 -or $roundTrip.Apps[3].Dependencies.Count -ne 1 -or $roundTrip.Apps[3].Dependencies[0] -ne $fixture.Apps[2].Name -or $roundTrip.Apps[3].Path -ne $otherExe){throw 'EXE and dependencies did not persist'}
 $saved|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
 Write-Host 'Native picker, cancel, add, replace, dependency selection and ordering OK'
