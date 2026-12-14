@@ -11,6 +11,10 @@ function Get-DashboardRows($settings,$health,$folder,$update){
  }
  $labels=[ordered]@{USB='Camera en USB';Print='Printers';NAS='Netwerkstations';Disk='Schijfruimte'}
  foreach($key in $labels.Keys){
+  if($key -in 'USB','Print'){
+   $devices=@($health.Devices|Where-Object {$_.Kind -eq $key -or ($key -eq 'Print' -and $_.Kind -eq 'Queue')})
+   if($devices.Count){$devices;continue}
+  }
   $level=-1
   $value=switch($health[$key]){
    'OK' {$level=0;'In orde'}
@@ -73,7 +77,8 @@ function Get-StatusChanges($memory,$rows,[datetime]$now,[bool]$quiet){
    if(!$record.Since){$record.Since=$now;continue}
    if(($now-$record.Since).TotalSeconds -lt 30){continue}
   }else{$record.Since=$null}
-  if($quiet -or $row.Level -eq $record.Sent){continue}
+  if($quiet -or ($row.Level -eq $record.Sent -and (!$row.Level -or $row.Code -eq $record.Code))){continue}
+  $record.Code=$row.Code
   $record.Sent=$row.Level
   $msg=if($row.Level -eq 0){'Hersteld · '+$row.Label}else{$row.Label+' · '+$row.Value}
   [pscustomobject]@{Level=$row.Level;Message=$msg}

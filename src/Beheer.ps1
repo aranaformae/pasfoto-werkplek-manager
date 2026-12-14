@@ -11,6 +11,7 @@ function Get-HealthTip($summary){
  # Windows PowerShell 5.1 NotifyIcon.Text accepts at most 63 characters.
  return ("Software {0} | USB {1}{5}Printer {2} | NAS {3}{5}Schijf {4}" -f $summary.Apps,$summary.USB,$summary.Print,$summary.NAS,$summary.Disk,[Environment]::NewLine)
 }
+. (Join-Path $PSScriptRoot 'Hardware.ps1')
 function CheckHealth([switch]$Basic,[hashtable]$Summary=@{}){
  $Summary.Programs=@{}
  $Summary.Space=@()
@@ -30,22 +31,16 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary=@{}){
   if($Summary.Disk -eq '?'){$Summary.Disk='OK'}
   '{0}: {1} {2:N1} GB vrij ({3:N0}%)' -f $prefix,$d.Name,$gb,$pct
  }
- $patterns=@($c.CameraPatterns|Where-Object {$_})
- if(!$patterns.Count){'INFO: camera nog niet geconfigureerd'}
- else{
-  try{
-   $devices=@(Get-PnpDevice -PresentOnly -ErrorAction Stop)
-   $Summary.USB='OK'
-   foreach($pattern in $patterns){
-    if($pattern.StartsWith('id:',[StringComparison]::OrdinalIgnoreCase)){
-     $found=$devices|Where-Object {$_.InstanceId -eq $pattern.Substring(3) -and $_.Status -eq 'OK'}
-    }else{
-     $found=$devices|Where-Object {$_.FriendlyName -like $pattern -and $_.Status -eq 'OK'}
-    }
-    if(!$found){$Summary.USB='Fout';'WAARSCHUWING: camera/USB ontbreekt: '+$pattern}
-    else{'OK: camera/USB aanwezig: '+$pattern}
-   }
-  }catch{if($Summary.USB -ne 'Fout'){$Summary.USB='?'};'INFO: USB-status niet beschikbaar'}
+ $Summary.Devices=@(Get-DeviceRows $c -Basic:$Basic)
+ if(!@($Summary.Devices|Where-Object Kind -eq 'USB').Count){'INFO: camera nog niet geconfigureerd'}
+ foreach($device in $Summary.Devices){
+  $kind=if($device.Kind -eq 'Queue'){'Print'}else{$device.Kind}
+  if($device.Level -gt 0){$Summary[$kind]='Fout'}
+  elseif($device.Level -lt 0 -and $Summary[$kind] -ne 'Fout'){$Summary[$kind]='?'}
+  elseif($Summary[$kind] -eq 'Uit'){$Summary[$kind]='OK'}
+  $prefix=if($device.Level -gt 0){'WAARSCHUWING'}elseif($device.Level -lt 0){'INFO'}else{'OK'}
+  $identity=if($kind -eq 'USB'){' · '+$c.CameraPatterns[$device.Number-1]}else{''}
+  "${prefix}: $($device.Label) · $($device.Value)$identity"
  }
  foreach($share in @($c.NetworkShares)){
   if(!$share){continue}
@@ -55,22 +50,6 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary=@{}){
     'OK: NAS bereikbaar: '+$share.Drive
    }else{$Summary.NAS='Fout';'WAARSCHUWING: NAS niet bereikbaar: '+$share.Drive}
   }catch{$Summary.NAS='Fout';'WAARSCHUWING: NAS niet bereikbaar: '+$share.Drive}
- }
- $names=@($c.Printers|Where-Object {$_})
- if($names.Count){
-  try{
-   $installed=@(Get-CimInstance Win32_Printer -ErrorAction Stop)
-   $Summary.Print='OK'
-   foreach($name in $names){
-    $pr=$installed|Where-Object Name -eq $name|Select-Object -First 1
-    if(!$pr -or $pr.WorkOffline -or $pr.PrinterStatus -in 6,7){
-     $Summary.Print='Fout';'WAARSCHUWING: printer niet beschikbaar: '+$name
-    }elseif($pr.PrinterStatus -eq 2 -or $null -eq $pr.PrinterStatus){
-     if($Summary.Print -ne 'Fout'){$Summary.Print='?'}
-     'INFO: printerstatus onbekend: '+$name
-    }else{'INFO: printer aanwezig: '+$name}
-   }
-  }catch{if($Summary.Print -ne 'Fout'){$Summary.Print='?'};'INFO: printerstatus niet beschikbaar'}
  }
  if($Basic){return}
  try{$os=Get-CimInstance Win32_OperatingSystem;$cpu=(Get-CimInstance Win32_Processor|Measure-Object LoadPercentage -Average).Average;$ram=100*(1-$os.FreePhysicalMemory/$os.TotalVisibleMemorySize);$Summary.Load=($cpu -ge 95 -or $ram -ge 90);$prefix=if($Summary.Load){'WAARSCHUWING'}else{'INFO'};'{0}: CPU {1:N0}% / RAM {2:N0}%' -f $prefix,$cpu,$ram}catch{'INFO: CPU/RAM onbekend'}
