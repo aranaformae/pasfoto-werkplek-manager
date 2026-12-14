@@ -6,7 +6,12 @@ mag leeg blijven. Stel de weergavenaam en het logo in via Huisstijl.
 Bij een update blijven de bestaande programma's en instellingen behouden.
 
 Het dashboard toont de status van Microsoft Defender en Smart App Control.
-Uitgeschakelde beveiliging geeft een waarschuwing. De manager wijzigt geen
+Standaard geeft uitgeschakelde beveiliging een waarschuwing.
+Wil je Smart App Control alleen als informatie zien? Ga naar Instellingen >
+Algemeen > Gedrag en haal het vinkje weg bij Smart App Control meetellen
+voor de werkplekstatus. Kies Opslaan en daarna Vernieuwen in het dashboard.
+Het groene vinkje kan terugkomen als de overige controles in orde zijn.
+Defender blijft meetellen. De manager wijzigt geen
 beveiliging. Laat bij een beleidsblokkade het programma controleren door de
 beheerder of leverancier. Automatische startpogingen voor het betreffende
 pad pauzeren. Kies na herstel Ontbrekende programma's starten.

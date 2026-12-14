@@ -1,7 +1,8 @@
 # Changelog
 
-## 3.2.1-beta.2 (in ontwikkeling)
+## 3.2.1-beta.2
 
+- Onder Algemeen kan Smart App Control alleen als informatie worden getoond. Andere waarschuwingen blijven meetellen.
 - Opstarten, afhankelijkheden, vensteracties en herstel delen één procescontrole. Gelijknamige EXE’s in verschillende mappen worden onderscheiden. Handmatig herstarten controleert de selectie en startvoorwaarden vóór het sluiten.
 - Schijfruimte wordt bij opstarten en in het dashboard gelijk beoordeeld. Een onleesbare capaciteit geeft een waarschuwing. Oude getallen in tekstvorm worden numeriek vergeleken.
 - Uitgesteld automatisch netwerkherstel blijft automatisch en respecteert onderhoud en eerdere aanmeldfouten.

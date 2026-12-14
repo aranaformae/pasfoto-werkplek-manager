@@ -17,6 +17,7 @@
   "Printers": [],
   "DonationEnabled": false,
   "TrayEnabled": true,
+  "IncludeSmartAppControl": true,
   "FocusApp": "",
   "CameraApp": "",
   "CompanyName": "Werkplek Manager",

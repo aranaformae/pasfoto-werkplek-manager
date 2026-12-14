@@ -70,7 +70,7 @@ function Start-WorkProgram($path,[switch]$Manual){
 }
 
 # Only read local status. No policy changes, file submissions or Defender settings.
-function Get-ProtectionRows {
+function Get-ProtectionRows([bool]$IncludeSmartAppControl=$true) {
  try{$status=Get-MpComputerStatus -ErrorAction Stop -WarningAction SilentlyContinue}
  catch{$status=$null}
  $level=-1
@@ -93,5 +93,9 @@ function Get-ProtectionRows {
   'Evaluation' {'Evaluatiemodus'}
   default {'Status niet beschikbaar'}
  }
- [pscustomobject]@{Key='SmartAppControl';Label='Smart App Control';Value=$text;Level=$level}
+ if(!$IncludeSmartAppControl){
+  $level=-1
+  $text+=' · telt niet mee'
+ }
+ [pscustomobject]@{Key='SmartAppControl';Label='Smart App Control';Value=$text;Level=$level;InformationOnly=(!$IncludeSmartAppControl)}
 }

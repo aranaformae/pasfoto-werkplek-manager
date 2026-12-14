@@ -67,7 +67,7 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary=@{},[switch]$WithoutNetw
  }
  if(!$WithoutNetwork){Get-ShareHealth $Summary}
  if($Basic){return}
- $Summary.Protection=@(Get-ProtectionRows)
+ $Summary.Protection=@(Get-ProtectionRows -IncludeSmartAppControl ($c.IncludeSmartAppControl -ne $false))
  foreach($row in $Summary.Protection){
   $prefix=if($row.Level -gt 0){'WAARSCHUWING'}else{'INFO'}
   "${prefix}: $($row.Label) · $($row.Value)"

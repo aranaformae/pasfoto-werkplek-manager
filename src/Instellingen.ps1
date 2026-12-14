@@ -23,6 +23,7 @@ $numbers=[ordered]@{
 $checks=[ordered]@{
  DonationEnabled='Donatiemelding van digiCamControl sluiten'
  TrayEnabled='Systeemvak inschakelen'
+ IncludeSmartAppControl='Smart App Control meetellen voor de werkplekstatus'
  AutoRecoverMissing='Ontbrekende programma''s automatisch starten'
 }
 $rows=@(foreach($name in $numbers.Keys){
@@ -43,6 +44,8 @@ $body=@"
    <WrapPanel><TextBlock VerticalAlignment="Center" Text="Stille periode voor meldingen van "/><TextBox Name="QuietStart" Width="76"/><TextBlock Text=" tot " VerticalAlignment="Center"/><TextBox Name="QuietEnd" Width="76"/></WrapPanel>
    <TextBlock Text="Gebruik 24-uursnotatie (bijv. 22:00 tot 07:00). Laat beide tijden leeg voor altijd melden." Style="{StaticResource Hint}"/>
    <CheckBox Name="DonationEnabled"/><CheckBox Name="TrayEnabled"/><CheckBox Name="AutoRecoverMissing"/>
+   <CheckBox Name="IncludeSmartAppControl"/>
+   <TextBlock Style="{StaticResource Hint}" Text="Uitgevinkt blijft de status zichtbaar als informatie. De Windows-beveiliging blijft ongewijzigd."/>
   </StackPanel></Border>
  </StackPanel></TabItem>
  <TabItem Header="Programma's"><StackPanel><Border Style="{StaticResource Card}"><StackPanel>

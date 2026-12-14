@@ -44,6 +44,23 @@ function CheckHealth([switch]$Basic,[hashtable]$Summary,[switch]$WithoutNetwork)
    if(($icon.Handle -eq $healthyIcon.Handle) -ne ($level -eq 0)){throw "Wrong status icon for $level"}
    if((Get-TrayIcon $testRows $false $true).Handle -eq $healthyIcon.Handle){throw 'Green during maintenance'}
   }
+  & {
+   function Get-MpComputerStatus($ErrorAction,$WarningAction){return $mockStatus}
+   $mockStatus=@{AntivirusEnabled=$true;RealTimeProtectionEnabled=$true;SmartAppControlState='Off'}
+   $memory=@{}
+   $normal=@(Get-ProtectionRows)
+   $null=Get-StatusChanges $memory $normal (Get-Date) $false
+   if((Get-TrayIcon $normal $false $false).Handle -eq $healthyIcon.Handle){throw 'Missing security warning'}
+   foreach($state in 'Off','Eval','On','Unknown'){
+    $mockStatus.SmartAppControlState=$state
+    $info=@(Get-ProtectionRows $false)
+    if($info[1].Value -notmatch 'telt niet mee' -or (Get-TrayIcon $info $false $false).Handle -ne $healthyIcon.Handle){throw "Informational status failed $state"}
+    if(@(Get-StatusChanges $memory $info (Get-Date) $false).Count -or $memory.ContainsKey('SmartAppControl')){throw 'Spurious recovery'}
+   }
+   $mockStatus.RealTimeProtectionEnabled=$false
+   if((Get-TrayIcon @(Get-ProtectionRows $false) $false $false).Handle -ne [Drawing.SystemIcons]::Warning.Handle){throw 'Defender warning lost'}
+   Write-Host 'Smart App Control informational mode and Defender warning OK'
+  }
   Show-Dashboard $c @() '' -Live -Inspect {
    param($panel)
    # Use the same modal WPF dispatcher loop as the tray in production.

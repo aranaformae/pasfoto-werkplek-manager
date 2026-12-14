@@ -70,6 +70,7 @@ function Read-LocalStatus($name){
 function Get-StatusChanges($memory,$rows,[datetime]$now,[bool]$quiet){
  $active=@{}
  foreach($row in $rows){
+  if($row.InformationOnly){continue}
   $key=$row.Key
   $active[$key]=$true
   if(!$memory.ContainsKey($key)){$memory[$key]=@{Sent=0;Since=$null}}

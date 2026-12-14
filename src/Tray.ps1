@@ -37,6 +37,7 @@ $script:last=@();$script:alerts=@{};$script:dashboard=@();$script:busy=$false;$s
 Set-ManagerMenu $menu $c
 $healthyIcon=[ManagerMenuRenderer]::CreateHealthyIcon()
 function Get-TrayIcon($rows,$failed,$paused){
+ $rows=@($rows|Where-Object {!$_.InformationOnly})
  if($failed -or ($rows|Where-Object {$_.Level -gt 0})){return [Drawing.SystemIcons]::Warning}
  if($paused -or !$rows.Count){return [Drawing.SystemIcons]::Information}
  foreach($row in $rows){

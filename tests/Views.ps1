@@ -38,6 +38,8 @@ Copy-Item "$app\defaults.json" "$app\config.json" -Force
 & "$app\Instellingen.ps1" -Preview {
  param($editor)
  $editor.Show()
+ if(!$editor.FindName('IncludeSmartAppControl').IsChecked){throw 'Smart App Control default lost'}
+ $editor.FindName('IncludeSmartAppControl').IsChecked=$false
  if($editor.FindName('DonationEnabled').IsVisible){throw 'Photo option visible by default'}
  $editor.FindName('Tabs').SelectedIndex=1
  Render-Page $editor 'general'
@@ -45,6 +47,7 @@ Copy-Item "$app\defaults.json" "$app\config.json" -Force
  if($editor.IsVisible){throw $editor.FindName('Feedback').Text}
 }
 $general=Get-Content "$app\config.json" -Raw|ConvertFrom-Json
+if($general.IncludeSmartAppControl -ne $false){throw 'Smart App Control preference not saved'}
 if($general.Apps -isnot [array] -or $general.Apps.Count -or $general.FocusApp -or $general.DonationEnabled){throw 'Unexpected programs after saving empty settings'}
 Write-Host 'General workstation without startup programs OK'
 $fixture|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8

@@ -28,7 +28,7 @@ function Read-WorkConfig([string]$file){
   $obj.$key=[int]$obj.$key
  }
  if($obj.LowPercent -gt 100 -or $obj.CriticalGB -gt $obj.LowGB -or $obj.MaxAppWait -lt 1 -or $obj.MinStable -gt $obj.MaxAppWait){throw 'Ongeldige schijfgrenzen of wachttijden.'}
- foreach($key in 'RepairShares','DonationEnabled','AutoRecoverMissing','TrayEnabled','UpdateNotify'){
+ foreach($key in 'RepairShares','DonationEnabled','AutoRecoverMissing','TrayEnabled','IncludeSmartAppControl','UpdateNotify'){
   if($obj.$key -isnot [bool]){throw "Ongeldige waarde voor $key."}
  }
  foreach($pair in 'Quiet','UpdateWindow'){

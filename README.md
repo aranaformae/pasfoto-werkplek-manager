@@ -1,6 +1,6 @@
 # Werkplek Manager
 
-Werkplekbeheer voor Windows 11 Pro met Windows PowerShell 5.1. De stabiele versie is [3.2.0](https://github.com/aranaformae/pasfoto-werkplek-manager/releases/tag/v3.2.0). De gepubliceerde testversie is 3.2.1-beta.1. Op main wordt 3.2.1-beta.2 voorbereid.
+Werkplekbeheer voor Windows 11 Pro met Windows PowerShell 5.1. De stabiele versie is [3.2.0](https://github.com/aranaformae/pasfoto-werkplek-manager/releases/tag/v3.2.0). De testversie is 3.2.1-beta.2.
 
 ## Eerste gebruik
 
@@ -10,7 +10,7 @@ Een nieuwe installatie start zonder programma’s. Gebruik Instellingen → Prog
 
 De manager onderscheidt ontbrekende of onbereikbare bestanden, ontbrekende startvoorwaarden, geweigerde toegang, Windows-blokkades en niet-reagerende vensters. Na een herkende beveiligingsblokkade worden automatische pogingen voor dat EXE-pad overgeslagen, ook na opnieuw aanmelden. Onder Startstatus staat lokaal per pad een foutcode met een SHA256 van het pad als bestandsnaam. Na herstel kies je Ontbrekende programma’s starten. Een geslaagde start of detectie van het actieve programma wist de foutstatus.
 
-Het dashboard leest Microsoft Defender en Smart App Control met Get-MpComputerStatus. Een uitgeschakelde beveiliging geeft een waarschuwing. Passieve modus, evaluatie en ontbrekende gegevens worden apart weergegeven. De manager verandert geen beveiligingsinstellingen. Bij netwerkproblemen geven de details de stationsletter, reden en waar beschikbaar de Windows-foutcode.
+Het dashboard leest Microsoft Defender en Smart App Control met Get-MpComputerStatus. Standaard geeft uitgeschakelde beveiliging een waarschuwing. Zet onder Instellingen → Algemeen → Gedrag **Smart App Control meetellen voor de werkplekstatus** uit om die meting alleen als informatie te tonen. Na de volgende controle telt deze niet mee voor meldingen, de waarschuwingenteller of het systeemvakpictogram. Defender blijft meetellen. Passieve modus, evaluatie en ontbrekende gegevens worden apart weergegeven. De manager verandert geen beveiligingsinstellingen. Bij netwerkproblemen geven de details de stationsletter, reden en waar beschikbaar de Windows-foutcode.
 
 ## Systeemvak
 
@@ -57,11 +57,11 @@ Installeren.ps1 kopieert Bootstrap.vbs, UpdateHost.vbs en Updater.ps1 (als Updat
 1. Gebruik X.Y.Z-beta.N met oplopende numerieke N. X.Y.Z komt daarna. Werk src/version.json, tests/Published.ps1 met de vorige versie en de SHA256 van de update-ZIP, en de documentatie bij. Controleer alle staged bestanden op lokale data en pas tools/package-files.txt bewust aan bij nieuwe bestanden.
 2. Push main zonder force. Controleer [Actions](https://github.com/aranaformae/pasfoto-werkplek-manager/actions) op dezelfde commit en controleer tags en releases inclusief concepten. Push alleen een nieuwe overeenkomende v-tag op de tip van main. De releaseworkflow gebruikt dezelfde validate.yml als main en accepteert alleen nieuwe bèta's. Bestaande releases blijven staan.
 3. De build tekent de exacte bytes van manifest.json (inclusief BOM) met RSA PKCS#1 v1.5 en SHA256. Het manifest bindt repository, versie, bestandsnaam, grootte en SHA256 van de update-ZIP. manifest.sig is binair. De scripts hebben geen Authenticode-handtekening.
-4. Controleer de [gepubliceerde release](https://github.com/aranaformae/pasfoto-werkplek-manager/releases) en voer in de gecontroleerde clone van die versie op de Mac uit met Python 3, cryptography en gh. Gebruik een nieuwe lege doelmap. Het voorbeeld hieronder geldt voor de tag v3.2.1-beta.1 na publicatie. Gebruik de bijbehorende checkout om de bronbestanden te vergelijken.
+4. Controleer de [gepubliceerde release](https://github.com/aranaformae/pasfoto-werkplek-manager/releases) en voer in de gecontroleerde clone van die versie op de Mac uit met Python 3, cryptography en gh. Gebruik een nieuwe lege doelmap. Het voorbeeld hieronder geldt voor de tag v3.2.1-beta.2 na publicatie. Gebruik de bijbehorende checkout om de bronbestanden te vergelijken.
 
 ```sh
-gh release download v3.2.1-beta.1 --dir dist/321-beta1
-python3 -I tools/verify_release.py dist/321-beta1
+gh release download v3.2.1-beta.2 --dir dist/321-beta2
+python3 -I tools/verify_release.py dist/321-beta2
 ```
 
 De beheerder controleert ook de publieke XML tegen de onafhankelijke vingerafdruk. Het script vergelijkt de bestanden met src (afgezien van regeleinden), voegt alleen UpdatePublicKey.xml toe en vergelijkt alle oorspronkelijke bestanden byte voor byte. De aparte .sha256 hoort bij de installatie-ZIP. Deel deze waarde via een vertrouwd kanaal. Het manifest geldt voor de ongewijzigde update-ZIP.
