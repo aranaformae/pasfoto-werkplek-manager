@@ -55,6 +55,34 @@ public static class Desk {
 [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
 [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h,int n);
 [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);
+[DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+[StructLayout(LayoutKind.Sequential)] struct NativeMessage { public IntPtr hwnd; public uint id; public IntPtr w,l; public uint time; public int x,y; public uint reserved; }
+[DllImport("user32.dll")] static extern bool PeekMessage(out NativeMessage message,IntPtr window,uint first,uint last,uint flags);
+[DllImport("user32.dll")] static extern bool AttachThreadInput(uint caller,uint other,bool attach);
+[DllImport("user32.dll")] static extern bool IsHungAppWindow(IntPtr window);
+[DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+static int transferring;
+public static void Transfer(IntPtr front,uint owner,IntPtr target,uint destination) {
+ if(System.Threading.Interlocked.Exchange(ref transferring,1)!=0) return;
+ // Keep the host dispatcher independent of the other application's message queue.
+ var worker=new System.Threading.Thread(delegate() {
+  try {
+   NativeMessage message;
+   PeekMessage(out message,IntPtr.Zero,0,0,0);
+   uint current=GetCurrentThreadId(), pid;
+   uint other=GetWindowThreadProcessId(front,out pid);
+   if(other==0 || owner!=pid || GetForegroundWindow()!=front || IsHungAppWindow(front)) return;
+   if(GetWindowThreadProcessId(target,out pid)==0 || destination!=pid || !IsWindowEnabled(target) || IsHungAppWindow(target)) return;
+   if(!AttachThreadInput(current,other,true)) return;
+   try {
+    if(GetForegroundWindow()==front) SetForegroundWindow(target);
+   } finally { AttachThreadInput(current,other,false); }
+  } finally { System.Threading.Interlocked.Exchange(ref transferring,0); }
+ });
+ worker.IsBackground=true;
+ worker.Start();
+ worker.Join(350);
+}
 }
 '@
 function Unlocked {
@@ -149,9 +177,7 @@ function FocusPhotos {
    if([Desk]::IsIconic($h)){[void][Desk]::ShowWindowAsync($h,9)}
    # Hand off while the startup window is still visible, then verify after hiding it.
    if([Desk]::GetForegroundWindow() -ne $h){
-    if(![Desk]::SetForegroundWindow($h)){
-     [void][Desk]::ShowWindowAsync($h,5)
-    }
+    [void][Desk]::SetForegroundWindow($h)
     Start-Sleep -Milliseconds 200
    }
    if($Mode -eq 'Startup' -and $w.IsVisible){$w.Hide();Pump}
@@ -161,13 +187,18 @@ function FocusPhotos {
     Start-Sleep -Milliseconds 200
    }
    if([Desk]::GetForegroundWindow() -ne $h -and (Unlocked) -and !(Get-Maintenance)){
-    try{
-     $element=[System.Windows.Automation.AutomationElement]::FromHandle($h)
-     if($element.Current.ProcessId -eq $a.Id -and $element.Current.IsEnabled){
-      $element.SetFocus()
+    # Only hand off from a verified, enabled program in this workstation's list.
+    $front=[Desk]::GetForegroundWindow()
+    [uint32]$ownerId=0
+    [void][Desk]::GetWindowThreadProcessId($front,[ref]$ownerId)
+    foreach($other in $c.Apps){
+     if(!$other.Enabled -or $other.Name -eq $target.Name){continue}
+     if($ownerId -in @(Get-WorkProcess -VerifiedOnly $other.Path | Select-Object -ExpandProperty Id)){
+      [Desk]::Transfer($front,$ownerId,$h,$a.Id)
       Start-Sleep -Milliseconds 200
+      break
      }
-    }catch{Log 'Vensterfocus via UI Automation niet beschikbaar.'}
+    }
    }
    $confirmed=Test-StableForeground $h {
     if(!(Unlocked) -or (Get-Maintenance)){return}
