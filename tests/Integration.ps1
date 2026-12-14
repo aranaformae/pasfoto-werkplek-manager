@@ -35,6 +35,12 @@ $c.CompanyName='Test'
 $c|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
 $hash=(Get-FileHash "$app\config.json").Hash
 & "$src\Installeren.ps1"
+foreach($name in Get-Content "$root\tools\package-files.txt"){
+ $installed=Join-Path $app $name
+ Assert ([IO.File]::Exists($installed)) "Installer skipped $name"
+ Assert ((Get-FileHash -LiteralPath $installed).Hash -eq (Get-FileHash -LiteralPath (Join-Path $src $name)).Hash) "Installer changed $name"
+}
+Write-Host 'Installer matches package allowlist OK'
 $null=New-Item -ItemType Directory $backups -Force
 Assert ((Get-FileHash $keyfile).Hash -eq (Get-FileHash "$root\release-public-key.xml").Hash) 'Installed key mismatch'
 $keyfile="$fixture\dist\UpdatePublicKey.xml"
