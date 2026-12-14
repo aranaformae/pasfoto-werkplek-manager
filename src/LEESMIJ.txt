@@ -56,6 +56,8 @@ en de Windows-sessie. Als Windows het pad afschermt, vermijdt de manager een
 dubbele start en laat hij het venster met rust. Controleer het pad en de
 startvoorwaarden als een programma wacht. Bij een ongeldige configuratie
 stopt automatische mapopruiming. Kies Instellingen voor herstel.
+Overlappen actieve mapregels elkaar, dan worden beide overgeslagen.
+Pauzeer de dubbele regel en controleer de andere met Proefcontrole.
 
 v3.2.1-beta.2 - Software-updates
 =================================

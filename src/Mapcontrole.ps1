@@ -19,6 +19,13 @@ if($Automatic){
   if((Get-Maintenance)){$totals.Paused=$true;break}
   if(!$saved.Enabled){continue}
   $totals.Active++
+  # Check the complete set before deleting from either side of a conflict.
+  $conflict=$false
+  foreach($other in $rules){
+   if(!$other.Enabled -or [object]::ReferenceEquals($saved,$other)){continue}
+   if(Test-FolderOverlap $saved.Path $other.Path){$conflict=$true;break}
+  }
+  if($conflict){$totals.Errors++;continue}
   try{
    $run=Invoke-FolderRule $saved -Automatic
    foreach($key in 'Blocked','Found','Removed','Skipped','Errors'){$totals[$key]+=$run.$key}
@@ -202,9 +209,7 @@ $f.FindName('Save').Add_Click({
   $items=$rules.Clone()
   for($j=0;$j -lt $items.Count;$j++){
    if($i -eq $j){continue}
-   $a=$items[$j].Path+'\'
-   $b=$rule.Path+'\'
-   if($a.StartsWith($b,[StringComparison]::OrdinalIgnoreCase) -or $b.StartsWith($a,[StringComparison]::OrdinalIgnoreCase)){throw 'Deze map overlapt een bestaande regel.'}
+   if(Test-FolderOverlap $items[$j].Path $rule.Path){throw 'Deze map overlapt een bestaande regel.'}
   }
   if($rule.Enabled){
    $child=if($rule.Recursive){'Inclusief submappen'}else{'Zonder submappen'}

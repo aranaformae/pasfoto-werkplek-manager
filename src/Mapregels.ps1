@@ -109,6 +109,11 @@ function New-FolderRule([string]$Path,[string]$Days,[string]$Filters,[bool]$Recu
  $dir=Get-CheckedDirectory $Path
  [pscustomobject]@{Path=$dir.FullName;Days=[int]$Days;Filters=($patterns -join ';');Recursive=$Recursive;Enabled=$Enabled;Limit=[int]$Limit;Exclude=$Exclude;ExcludeDirs=$ExcludeDirs}
 }
+function Test-FolderOverlap([string]$left,[string]$right){
+ $a=$left.TrimEnd('\')+'\'
+ $b=$right.TrimEnd('\')+'\'
+ return ($a.StartsWith($b,[StringComparison]::OrdinalIgnoreCase) -or $b.StartsWith($a,[StringComparison]::OrdinalIgnoreCase))
+}
 function Read-FolderRules($file){
  if(![IO.File]::Exists($file)){return}
  $data=Get-Content -LiteralPath $file -Raw -Encoding UTF8|ConvertFrom-Json

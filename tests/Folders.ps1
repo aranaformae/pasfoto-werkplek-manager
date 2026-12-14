@@ -143,6 +143,12 @@ if($report.Found -ne 2 -or $report.Blocked -ne 1 -or $report.Removed -or $report
 foreach($name in 'a.jpg','b.jpg','private.jpg','KeepMe\c.jpg'){
  if(![IO.File]::Exists("$cap\$name")){throw 'Partial deletion above limit'}
 }
+$nested=New-FolderRule "$cap\KeepMe" 30 '*.jpg' $false $true
+Save-FolderRules $ruleFile @($nested,$guard)
+$report=Run-Worker
+if($report.Errors -ne 2 -or $report.Removed -or ![IO.File]::Exists("$cap\KeepMe\c.jpg")){throw 'Overlapping rules bypassed exclusions'}
+if((Test-FolderOverlap $cap ($cap+'X')) -or !(Test-FolderOverlap $cap $cap.ToUpperInvariant())){throw 'Invalid path boundary'}
+Write-Host 'Overlapping active folder rules skipped in worker OK'
 $guard.Limit=2
 Save-FolderRules $ruleFile @($guard) 30
 $report=Run-Worker
