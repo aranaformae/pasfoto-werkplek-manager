@@ -79,6 +79,18 @@ Assert ($next.Core -eq $a.Core -and $a.Rank -lt $next.Rank -and $next.Rank -lt $
  Assert ($null -eq (GetRelease $settings $b)) 'Already installed version selected'
  $settings.UpdateChannel='beta'
  Assert ((GetRelease $settings $next).Version -eq '3.2.2-beta.1') 'Beta ordering failed'
+ $releases=@(
+  [pscustomobject]@{tag_name='v3.2.1-beta.9';draft=$false;prerelease=$true}
+  [pscustomobject]@{tag_name='v3.2.1';draft=$false;prerelease=$false}
+ )
+ foreach($channel in 'stable','beta'){
+  $settings.UpdateChannel=$channel
+  foreach($sourceVersion in '3.2.0','3.2.1-beta.9'){
+   Assert ((GetRelease $settings (ParseVersion $sourceVersion)).Version -eq '3.2.1') 'Stable 3.2.1 not selected'
+  }
+  Assert ($null -eq (GetRelease $settings (ParseVersion '3.2.1'))) 'Reinstall or downgrade offered'
+ }
+ Write-Host '3.2.1 selection from stable and RC2 on both channels OK'
  Write-Host 'Channel selection with local release fixtures OK'
 }
 $tmp=Join-Path ([IO.Path]::GetTempPath()) ('PWM-test-'+[guid]::NewGuid().ToString('N'));$null=New-Item -ItemType Directory $tmp
