@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.2.1
+
+- Stabiele uitgave met dezelfde applicatiecode als 3.2.1 RC2. Updaten kan rechtstreeks vanaf 3.2.0 en RC2. Instellingen en kanaalkeuze blijven behouden.
+- Nieuwe werkplekken beginnen zonder programma’s. Bestaande werkplekken behouden hun programma’s. Automatisch starten bij aanmelden en ontgrendelen kan per gebruiker uit.
+- De manager controleert de voorgrond na ontgrendeling en herkent Windows Verkenner en ShellExperienceHost. In het systeemvak kun je het voorkeursprogramma handmatig naar voren halen.
+- Het dashboard kan de status van Smart App Control afzonderlijk tonen. De instelling verandert de Windows-beveiliging niet.
+
 ## 3.2.1 RC2 (3.2.1-beta.9)
 
 - Herstelt de volgorde van bèta 7. De manager probeert eerst het gekozen venster te activeren en controleert daarna opnieuw welk proces vooraan staat.

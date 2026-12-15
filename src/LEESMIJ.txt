@@ -1,4 +1,4 @@
-﻿WERKPLEK MANAGER 3.2.1 RC2 (v3.2.1-beta.9) - Windows 11 Pro
+﻿WERKPLEK MANAGER 3.2.1 - Windows 11 Pro
 
 Nieuwe werkplekken beginnen zonder opstartprogramma's. Je kunt deze later
 toevoegen via Instellingen > Programma's > Programma toevoegen. De lijst
@@ -100,7 +100,7 @@ stopt automatische mapopruiming. Kies Instellingen voor herstel.
 Overlappen actieve mapregels elkaar, dan worden beide overgeslagen.
 Pauzeer de dubbele regel en controleer de andere met Proefcontrole.
 
-v3.2.1-beta.9 - Software-updates
+v3.2.1 - Software-updates
 =================================
 Updates via systeemvak > Software-updates.
 Geen automatische updates zonder lokaal vertrouwde UpdatePublicKey.xml in
@@ -109,7 +109,7 @@ Bestaande configuratie en ARSO blijven behouden. De updater wijzigt geen
 klantbestanden of programma's. Zie README.md in het broncodepakket.
 
 EERSTE INSTALLATIE EN UPGRADE VANAF 3.1.4
-Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.1-beta.9-installatie.zip -Algorithm SHA256
+Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.1-installatie.zip -Algorithm SHA256
 Vergelijk met het apart ontvangen controlegetal. Controleer na uitpakken ook
 Get-FileHash .\UpdatePublicKey.xml -Algorithm SHA256
 Vertrouwde SHA256 van de publieke XML (vergelijk onafhankelijk met de beheerder)
@@ -222,7 +222,7 @@ andere geopende netwerkverbindingen. De manager verbreekt deze niet.
 Verbonden betekent dat het doel klopt en de stationsmap bereikbaar is.
 Controleer afzonderlijk de benodigde lees- en schrijfrechten met testdata.
 
-VAN 3.2.0 NAAR 3.2.1 RC2 (BETA.9)
+VAN 3.2.0 OF RC2 NAAR 3.2.1
 Sluit het logboek voor de overstap. Een groen rondje met een wit vinkje
 betekent dat de werkplekcontrole geen problemen meldt. Bij een waarschuwing
 of mislukte controle verschijnt het waarschuwingspictogram. Tijdens onderhoud
@@ -231,7 +231,8 @@ Het dashboard toont tijdens vernieuwen de vorige meting. Bij een trage NAS
 verschijnt de lokale meting eerst. Kies na een time-out opnieuw Vernieuwen.
 Sluit het zoekvenster om een apparaat handmatig toe te voegen. Annuleren
 stopt alleen de proefcontrole. Bestaande automatische mapregels blijven actief.
-Kies voor de testversie Software-updates > beta > Opslaan. Kies daarna via het systeemvak
+Kies Software-updates > Stable > Opslaan voor stabiele versies. Ook Beta ontvangt
+3.2.1 en blijft daarna testversies ontvangen. Kies via het systeemvak
 Beschikbare update installeren. Laat de ingestelde programma's open.
 Controleer na de update de versie en Instellingen > Huisstijl.
 Test bij de volgende aanmelding of alle programma's één keer starten.
@@ -321,7 +322,7 @@ Bij herhaling controleer je Update.log en UpdateHistory.log in de map
 %LOCALAPPDATA%\PasfotoWerkplek.
 Na een rollback blijft de modus manual actief. Kies voor normaal gebruik
 Software-updates > stable > idle > Opslaan. De geïnstalleerde versie 3.2.0 kan
-via het bètakanaal direct bijwerken. Opnieuw installeren is overbodig.
+via Stable direct naar 3.2.1 bijwerken. Opnieuw installeren is overbodig.
 Gebruik Beschikbare update installeren voor direct bijwerken na publicatie.
 Controleer UpdateHistory.log, Backups, TrayReady.json, instellingen en de
 proces-ID's van de ingestelde programma's. Beta is alleen bedoeld voor testversies.
