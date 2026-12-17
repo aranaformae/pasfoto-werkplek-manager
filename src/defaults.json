@@ -13,6 +13,7 @@
   "LogDays": 30,
   "CameraPatterns": [],
   "NetworkShares": [],
+  "NetworkLocations": [],
   "RepairShares": true,
   "Printers": [],
   "DonationEnabled": false,

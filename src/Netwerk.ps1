@@ -5,6 +5,37 @@ function Test-ShareEntry($letter,$target){
  return $target -notmatch '[. ](\\|$)'
 }
 
+function Get-NetworkEntries($config){
+ foreach($entry in @($config.NetworkShares)+@($config.NetworkLocations)){
+  if($null -ne $entry){$entry}
+ }
+}
+function Test-NetworkEntry($entry){
+ if($entry.Drive -isnot [string]){return $false}
+ foreach($key in 'ManualOnly','IncludeStatus'){
+  if($entry.PSObject.Properties[$key] -and $entry.$key -isnot [bool]){return $false}
+ }
+ if(!$entry.Drive){return Test-ShareEntry 'Z:' $entry.Path}
+ return Test-ShareEntry $entry.Drive $entry.Path
+}
+function Get-NetworkKey($entry){
+ if($entry.Drive){return $entry.Drive.ToUpperInvariant()}
+ return $entry.Path.TrimEnd('\').ToUpperInvariant()
+}
+function Save-NetworkEntries($file,$config,$entries){
+ $keys=@{}
+ foreach($entry in $entries){
+  if(!(Test-NetworkEntry $entry)){throw 'Controleer de stationsletter en het netwerkpad.'}
+  $key=Get-NetworkKey $entry
+  if($keys.ContainsKey($key)){throw 'Deze stationsletter of UNC-verbinding bestaat al.'}
+  $keys[$key]=$true
+ }
+ # Older managers only understand monitored drive mappings.
+ $copy=$config.PSObject.Copy()
+ $copy.NetworkShares=@($entries|Where-Object {$_.Drive -and !$_.ManualOnly})
+ $copy.NetworkLocations=@($entries|Where-Object {!$_.Drive -or $_.ManualOnly})
+ Save-WorkConfig $file $copy
+}
 function Initialize-DriveCheck {
  if('PwmDrive' -as [type]){return}
  Add-Type -TypeDefinition @'
@@ -25,6 +56,58 @@ public static class PwmDrive {
  static extern int WNetAddConnection2(ref Resource resource, IntPtr password, IntPtr user, int flags);
  [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
  static extern uint GetFileAttributes(string name);
+ [DllImport("mpr.dll", CharSet=CharSet.Unicode)]
+ static extern int WNetCancelConnection2(string name,int flags,bool force);
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+ static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string path,uint access,uint sharing,IntPtr security,uint disposition,uint flags,IntPtr template);
+ // GetFileAttributes cannot reliably probe a share root. Open the directory read-only.
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]
+ static extern bool GetDiskFreeSpaceEx(string path,out ulong available,out ulong total,out ulong free);
+ public static long FreeGB(string path){
+  ulong available,total,free;
+  return GetDiskFreeSpaceEx(path+"\\",out available,out total,out free) ? (long)(available/1073741824) : -1;
+ }
+ [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
+ struct Share { public string Name; public uint Type; public string Remark; }
+ [DllImport("netapi32.dll",CharSet=CharSet.Unicode)]
+ static extern int NetShareEnum(string server,int level,out IntPtr data,int max,out int count,out int total,IntPtr resume);
+ [DllImport("netapi32.dll")] static extern int NetApiBufferFree(IntPtr data);
+ public static string[] Shares(string server){
+  IntPtr data; int count,total;
+  int rc=NetShareEnum("\\\\"+server,1,out data,-1,out count,out total,IntPtr.Zero);
+  try{
+   if(rc!=0) throw new System.ComponentModel.Win32Exception(rc);
+   var names=new System.Collections.Generic.List<string>();
+   for(int i=0;i<count;i++){
+    var s=(Share)Marshal.PtrToStructure(IntPtr.Add(data,i*Marshal.SizeOf(typeof(Share))),typeof(Share));
+    if(s.Type==0 && !s.Name.EndsWith("$")) names.Add(s.Name);
+   }
+   return names.ToArray();
+  }finally{if(data!=IntPtr.Zero) NetApiBufferFree(data);}
+ }
+ public static int ReadDirectory(string path){
+  if(path.Split('\\').Length>4){
+   uint attrs=GetFileAttributes(path);
+   if(attrs==0xffffffff) return Marshal.GetLastWin32Error();
+   if((attrs & 16)==0) return 3;
+  }
+  using(var h=CreateFile(path,1,7,IntPtr.Zero,3,0x02000000,IntPtr.Zero)){
+   if(h.IsInvalid) return Marshal.GetLastWin32Error();
+   return 0;
+  }
+ }
+ public static int Disconnect(string drive,string path){
+  if(String.IsNullOrEmpty(drive)){
+   if(path.Split('\\').Length!=4) return 87;
+   return WNetCancelConnection2(path,0,false);
+  }
+  int size=32768;
+  var name=new StringBuilder(size);
+  int rc=WNetGetConnection(drive,name,ref size);
+  if(rc!=0 && rc!=1201) return rc;
+  if(!String.Equals(name.ToString().TrimEnd('\\'),path,StringComparison.OrdinalIgnoreCase)) return 85;
+  return WNetCancelConnection2(drive,1,false);
+ }
  static readonly ConcurrentDictionary<string,int> blocked = new ConcurrentDictionary<string,int>(StringComparer.OrdinalIgnoreCase);
  public static void Reset(){blocked.Clear();}
  public static Task<int> Start(string drive, string path, bool repair){
@@ -44,6 +127,15 @@ public static class PwmDrive {
  }
  static readonly ConcurrentDictionary<string,object> locks = new ConcurrentDictionary<string,object>(StringComparer.OrdinalIgnoreCase);
  static int Check(string drive,string path,bool repair){
+  if(String.IsNullOrEmpty(drive)){
+   if(repair){
+    string[] parts=path.Split('\\');
+    var remote=new Resource { Type=1, Remote="\\\\"+parts[2]+"\\"+parts[3] };
+    int status=WNetAddConnection2(ref remote,IntPtr.Zero,IntPtr.Zero,0);
+    if(status!=0) return status;
+   }
+   return ReadDirectory(path);
+  }
   int size=32768;
   var name=new StringBuilder(size);
   int rc=WNetGetConnection(drive,name,ref size);
@@ -72,6 +164,10 @@ public static class PwmDrive {
 function Get-DriveMessage([int]$code){
  switch($code){
   0 {'Verbonden'}
+  87 {'Kies de gedeelde hoofdmap om te ontkoppelen'}
+  2401 {'Er zijn nog bestanden geopend. Sluit deze eerst'}
+  2404 {'De verbinding is in gebruik'}
+  3 {'Map niet gevonden'}
   2250 {'Niet gekoppeld. Kies Stations koppelen'}
   53 {'Netwerkpad niet gevonden. Controleer de servernaam en verbinding'}
   67 {'Gedeelde map niet gevonden. Controleer de mapnaam'}
@@ -94,17 +190,26 @@ function Get-DriveMessage([int]$code){
 function Get-ShareHealth($Summary,[switch]$Repair,[switch]$Manual,[int]$Budget=7500){
  $Summary.NAS='Uit'
  $Summary.Stations=@()
- if(!@($c.NetworkShares).Count){return}
+ $entries=@(Get-NetworkEntries $c)
+ if(!$entries.Count){return}
  Initialize-DriveCheck
  if($Manual){[PwmDrive]::Reset()}
- $jobs=@(foreach($share in $c.NetworkShares){
-  $letter=[string]$share.Drive
-  if(!(Test-ShareEntry $letter $share.Path) -or @($c.NetworkShares|Where-Object Drive -eq $letter).Count -ne 1){
+ $keys=@{}
+ foreach($item in $entries){
+  if(Test-NetworkEntry $item){$key=Get-NetworkKey $item;$keys[$key]++}
+ }
+ $number=0
+ $jobs=@(foreach($share in $entries){
+  $number++
+  if(!(Test-NetworkEntry $share) -or $keys[(Get-NetworkKey $share)] -ne 1){
    @{Letter='?';Invalid=$true}
    continue
   }
-  $letter=$letter.ToUpperInvariant()
-  @{Letter=$letter;Task=[PwmDrive]::Start($letter,$share.Path.TrimEnd('\'),[bool]$Repair)}
+  if($share.ManualOnly){continue}
+  $letter=$share.Drive.ToUpperInvariant()
+  $label=if($letter){$letter}else{"UNC $number"}
+  $counted=($share.IncludeStatus -ne $false)
+  @{Letter=$label;Informational=(!$counted);Task=[PwmDrive]::Start($letter,$share.Path.TrimEnd('\'),[bool]$Repair)}
  })
  $timeout=$Budget
  $watch=[Diagnostics.Stopwatch]::StartNew()
@@ -117,6 +222,11 @@ function Get-ShareHealth($Summary,[switch]$Repair,[switch]$Manual,[int]$Budget=7
    else{$code=1460;$Summary.Recycle=$true}
    $message=Get-DriveMessage $code
   }
+  if($job.Informational){
+   $Summary.Stations+="$letter $message (informatie)"
+   "INFO: NAS $letter $message"
+   continue
+  }
   $Summary.Stations+="$letter $message"
   if($code -gt 0){"INFO: Station $letter · Windows-fout $code"}
   if($code -eq 0){
@@ -127,4 +237,53 @@ function Get-ShareHealth($Summary,[switch]$Repair,[switch]$Manual,[int]$Budget=7
    "WAARSCHUWING: NAS $letter $message"
   }
  }
+}
+
+# Only called by the isolated helper. Never use user input in a shell command.
+function Invoke-NetworkTool($request){
+ $op=$request.Operation
+ if($op -isnot [string] -or $op -notin 'List','Browse','Test','Connect','Disconnect'){throw 'Onbekende actie.'}
+ if($op -eq 'List'){
+  $rows=@(foreach($mapping in Get-SmbMapping -ErrorAction Stop){
+   $letter=[string]$mapping.LocalPath
+   $row=[pscustomobject]@{Drive=$letter;Path=[string]$mapping.RemotePath;State=[string]$mapping.Status}
+   if(Test-NetworkEntry $row){$row}
+  })
+  return @{Items=$rows;Used=@([Environment]::GetLogicalDrives()|ForEach-Object {$_.Substring(0,2)})}
+ }
+ Initialize-DriveCheck
+ if($op -eq 'Browse'){
+  $server=$request.Server
+  if($server -isnot [string] -or $server -notmatch '^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,252}$' -or $server.EndsWith('.')){throw 'Ongeldige servernaam.'}
+  try{
+   $items=@(foreach($name in [PwmDrive]::Shares($server)){
+    $unc="\\$server\$name"
+    if(Test-ShareEntry 'Z:' $unc){$unc}
+   })
+   return @{Items=$items;Code=0}
+  }catch{return @{Code=5;Message='Delen opvragen mislukt. Controleer je rechten of vul het pad zelf in.'}}
+ }
+ if(!(Test-NetworkEntry $request)){throw 'Controleer het netwerkpad.'}
+ $drive=$request.Drive
+ $path=$request.Path.TrimEnd('\')
+ $watch=[Diagnostics.Stopwatch]::StartNew()
+ if($op -eq 'Disconnect'){
+  $code=[PwmDrive]::Disconnect($drive,$path)
+ }elseif($op -eq 'Test'){
+  $code=[PwmDrive]::ReadDirectory($path)
+ }else{
+  [PwmDrive]::Reset()
+  $code=[PwmDrive]::Start($drive,$path,$true).GetAwaiter().GetResult()
+ }
+ $ms=$watch.ElapsedMilliseconds
+ $message=Get-DriveMessage $code
+ if($code -eq 0){
+  if($op -eq 'Disconnect'){$message='Ontkoppeld'}
+  else{
+   if($op -eq 'Test'){$message='Map leesbaar'}
+   $gb=[PwmDrive]::FreeGB($path)
+   if($gb -ge 0){$message+=" · $gb GB beschikbaar"}
+  }
+ }
+ return @{Code=$code;Message=$message;Milliseconds=$ms}
 }

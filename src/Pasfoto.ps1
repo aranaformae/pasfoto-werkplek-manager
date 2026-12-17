@@ -432,7 +432,7 @@ try{
 }catch{Warn 0 'Schijfcontrole mislukt. Controleer de lokale opslag.'};Progress 1
 Say 1 'Windows voorbereiden';$r=WaitFor $c.InitialWait {$false};if((Get-Maintenance)){return};
 $networkChecks=@()
-if(@($c.NetworkShares).Count){
+if(@(Get-NetworkEntries $c | Where-Object {!$_.ManualOnly}).Count){
  Say 1 'Netwerkstations verbinden en controleren…'
  $networkChecks=@(Wait-StartupProbe StartupNetwork 5)
 }

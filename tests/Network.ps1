@@ -36,6 +36,41 @@ try{
  $settings.NetworkShares=@($settings.NetworkShares[0])
  Remove-SmbMapping -LocalPath $letter -Force -UpdateProfile
  Measure-TestDrive StartupNetwork OK
+ function Run-ToolTrial($op,$drive,$remote){
+  Start-Probe $slot NetUse 14 @{Operation=$op;Drive=$drive;Path=$remote;Server='localhost'}
+  do{Start-Sleep -Milliseconds 80;$reply=Receive-Probe $slot}until($reply)
+  if($reply.Failure -or !$reply.Scan){throw "Toolbox $op failed $($reply.Failure)"}
+  return $reply.Scan
+ }
+ $list=Run-ToolTrial List '' ''
+ if($letter -notin $list.Items.Drive){throw 'Missing Windows drive in inventory'}
+ $browse=Run-ToolTrial Browse '' ''
+ if($target -notin $browse.Items){throw "Local test share not found $($browse.Code)"}
+ if((Run-ToolTrial Disconnect $letter ($target+'-other')).Code -ne 85){throw 'Disconnected a different target'}
+ if((Run-ToolTrial Disconnect $letter $target).Code -ne 0){throw 'Disconnect failed'}
+ if(Get-SmbMapping -LocalPath $letter -ErrorAction SilentlyContinue){throw 'Drive remained mapped'}
+ if((Run-ToolTrial Test '' "$target\out").Code -ne 0){throw 'UNC read test failed'}
+ if((Run-ToolTrial Test '' "$target\missing").Code -eq 0){throw 'Missing directory accepted'}
+ if((Run-ToolTrial Connect '' $target).Code -ne 0){throw 'Deviceless connection failed'}
+ if((Run-ToolTrial Disconnect '' "$target\out").Code -ne 87){throw 'Subfolder disconnect accepted'}
+ if((Run-ToolTrial Disconnect '' $target).Code -ne 0){throw 'Deviceless disconnect failed'}
+ $settings.NetworkShares=@()
+ $settings.NetworkLocations=@(
+  [pscustomobject]@{Drive='';Path=$target;ManualOnly=$false;IncludeStatus=$true}
+  [pscustomobject]@{Drive='';Path="$target\out";ManualOnly=$false;IncludeStatus=$true}
+  [pscustomobject]@{Drive='';Path="$target\missing";ManualOnly=$true;IncludeStatus=$true}
+ )
+ Measure-TestDrive StartupNetwork OK
+ Measure-TestDrive Network OK
+ $settings.NetworkLocations[2].ManualOnly=$false
+ $settings.NetworkLocations[2].IncludeStatus=$false
+ Measure-TestDrive Network OK
+ $settings.NetworkLocations[2].IncludeStatus=$true
+ Measure-TestDrive Network Fout
+ if(Get-SmbMapping -LocalPath $letter -ErrorAction SilentlyContinue){throw 'Unexpected assigned drive'}
+ $settings.NetworkLocations=@()
+ if((Run-ToolTrial Connect $letter $target).Code -ne 0){throw 'Manual drive connection failed'}
+ Write-Host 'Net Use: SMB list, browse, test, mapped and deviceless connect, guarded disconnect, monitoring and exclusions OK'
  Write-Host 'SMB mapping: maintenance, automatic repair, cross-process access, conflict, duplicate and startup OK'
 }finally{
  Close-Probe $slot

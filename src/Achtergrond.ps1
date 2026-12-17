@@ -5,7 +5,7 @@ function Close-Probe($slot){
  try{if(!$child.HasExited){$child.Kill()}}catch{Write-Verbose 'Controleproces al gestopt.'}
  finally{$child.Dispose();$slot.Clear()}
 }
-function Start-Probe($slot,[ValidateSet('Health','Basic','StartupNetwork','RepairNetwork','Network','Connect','Camera','Printers','Shares','PreviewFolder')][string]$action,[int]$seconds=20,$request=$null){
+function Start-Probe($slot,[ValidateSet('Health','Basic','StartupNetwork','RepairNetwork','Network','Connect','Camera','Printers','Shares','NetUse','PreviewFolder')][string]$action,[int]$seconds=20,$request=$null){
  if($slot.Pending){return}
  try{
   if($slot.Process -and ($slot.Process.HasExited -or $slot.Calls -ge 60)){Close-Probe $slot}
@@ -32,7 +32,7 @@ function Start-Probe($slot,[ValidateSet('Health','Basic','StartupNetwork','Repai
   $slot.Pending=$slot.Process.StandardOutput.ReadLineAsync()
   # Use an ASCII frame even when Windows configures UTF-8 with a preamble.
   $frame=$action+"`n"
-  if($action -eq 'PreviewFolder'){
+  if($action -in 'PreviewFolder','NetUse'){
    $json=ConvertTo-Json -InputObject $request -Compress
    $frame+=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json))+"`n"
   }

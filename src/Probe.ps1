@@ -14,6 +14,10 @@ while($null -ne ($action=$reader.ReadLine())){
   $lines=@()
   $choices=@()
   switch($action){
+   'NetUse' {
+    $data=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($reader.ReadLine()))|ConvertFrom-Json
+    $scan=Invoke-NetworkTool $data
+   }
    'PreviewFolder' {
     . (Join-Path $PSScriptRoot 'Mapregels.ps1')
     $data=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($reader.ReadLine()))|ConvertFrom-Json
