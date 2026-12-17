@@ -16,7 +16,14 @@ while($null -ne ($action=$reader.ReadLine())){
   switch($action){
    'NetUse' {
     $data=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($reader.ReadLine()))|ConvertFrom-Json
-    $scan=Invoke-NetworkTool $data
+    if($data.Operation -in 'Adapters','Diagnose','Transfer'){
+     . (Join-Path $PSScriptRoot 'Netwerkdiagnose.ps1')
+     $scan=switch($data.Operation){
+      'Adapters' {Get-LocalNetworkReport}
+      'Diagnose' {Get-ServerReport $data}
+      'Transfer' {Measure-ShareTransfer $data}
+     }
+    }else{$scan=Invoke-NetworkTool $data}
    }
    'PreviewFolder' {
     . (Join-Path $PSScriptRoot 'Mapregels.ps1')

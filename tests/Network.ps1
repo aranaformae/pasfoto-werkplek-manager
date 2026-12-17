@@ -36,14 +36,29 @@ try{
  $settings.NetworkShares=@($settings.NetworkShares[0])
  Remove-SmbMapping -LocalPath $letter -Force -UpdateProfile
  Measure-TestDrive StartupNetwork OK
- function Run-ToolTrial($op,$drive,$remote){
-  Start-Probe $slot NetUse 14 @{Operation=$op;Drive=$drive;Path=$remote;Server='localhost'}
+ function Run-ToolTrial($op,$drive,$remote,$confirmed=$false){
+  Start-Probe $slot NetUse 14 @{Operation=$op;Drive=$drive;Path=$remote;Server='localhost';Confirmed=$confirmed}
   do{Start-Sleep -Milliseconds 80;$reply=Receive-Probe $slot}until($reply)
   if($reply.Failure -or !$reply.Scan){throw "Toolbox $op failed $($reply.Failure)"}
   return $reply.Scan
  }
  $list=Run-ToolTrial List '' ''
  if($letter -notin $list.Items.Drive){throw 'Missing Windows drive in inventory'}
+ $local=Run-ToolTrial Adapters '' ''
+ if(!$local.Report -or !$local.History){throw 'Missing network overview'}
+ $report=Run-ToolTrial Diagnose '' $target
+ if($report.Report -notmatch '445 bereikbaar' -or $report.Report -notmatch 'Leesbaar'){throw 'Loopback SMB diagnosis failed'}
+ $before=@([IO.Directory]::GetFiles("$target\out")|Sort-Object)
+ $transfer=Run-ToolTrial Transfer '' "$target\out" $true
+ if($transfer.Report -notmatch 'identiek'){throw 'SMB transfer failed'}
+ if(Compare-Object $before @([IO.Directory]::GetFiles("$target\out")|Sort-Object)){throw 'Unexpected file after transfer'}
+ . "$app\Netwerkdiagnose.ps1"
+ foreach($trial in @(@{Drive='';Path=$target;Confirmed=$false},@{Drive='';Path='C:\';Confirmed=$true},@{Drive='';Path=$target;Confirmed='false'})){
+  $rejected=$false
+  try{Measure-ShareTransfer ([pscustomobject]$trial)}catch{$rejected=$_.Exception.Message -like 'Bevestigde*'}
+  if(!$rejected){throw 'Unsafe transfer accepted'}
+ }
+ Write-Host 'Network toolbox: adapters, SMB 445, read, verified transfer, temporary file cleanup and consent OK'
  $browse=Run-ToolTrial Browse '' ''
  if($target -notin $browse.Items){throw "Local test share not found $($browse.Code)"}
  if((Run-ToolTrial Disconnect $letter ($target+'-other')).Code -ne 85){throw 'Disconnected a different target'}
