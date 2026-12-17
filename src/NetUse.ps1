@@ -8,7 +8,7 @@ $body=@'
 <StackPanel Name="Editor">
  <Border Style="{StaticResource Card}"><StackPanel>
   <DockPanel><Button Name="Refresh" Content="Vernieuwen" DockPanel.Dock="Right"/><TextBlock Text="Verbindingen in deze Windows-sessie" Style="{StaticResource Section}" VerticalAlignment="Center"/></DockPanel>
-  <ListView Name="Entries" Height="171" BorderThickness="0" Margin="0,6,0,6" HorizontalContentAlignment="Stretch">
+  <ListView Name="Entries" Height="119" BorderThickness="0" Margin="0,6,0,6" HorizontalContentAlignment="Stretch">
    <ListView.View><GridView>
     <GridViewColumn Header="Station" Width="85" DisplayMemberBinding="{Binding Letter}"/>
     <GridViewColumn Header="Netwerkmap" Width="368" DisplayMemberBinding="{Binding Path}"/>
@@ -27,11 +27,11 @@ $body=@'
    <StackPanel Grid.Column="1"><TextBlock Text="Netwerkpad of servernaam"/><ComboBox Name="Remote" IsEditable="True" IsTextSearchEnabled="False" ToolTip="Bijvoorbeeld \\server\map" Margin="0,4,10,4"/></StackPanel>
    <Button Name="Browse" Grid.Column="2" Content="Mappen ophalen" VerticalAlignment="Bottom"/>
   </Grid>
-  <TextBlock Text="Typ \\server\map of vul een servernaam in en kies Mappen ophalen. Testen gebruikt het pad zonder een letter toe te wijzen." Style="{StaticResource Hint}"/>
+  <TextBlock Text="Vul \\server\map in of zoek op servernaam. Toegang testen wijst geen letter toe." Style="{StaticResource Hint}"/>
   <WrapPanel Margin="0,8,0,0"><CheckBox Name="Automatic" Content="Automatisch verbinden en bewaken" Margin="0,4,22,4"/><CheckBox Name="Counted" Content="Meetellen voor werkplekstatus"/></WrapPanel>
   <TextBlock Name="PolicyHint" Style="{StaticResource Hint}"/>
   <WrapPanel Margin="0,12,0,0"><Button Name="Test" Content="Toegang testen"/><Button Name="Connect" Content="Verbinden"/><Button Name="Credentials" Content="Referentiebeheer"/></WrapPanel>
-  <TextBlock Text="Apart NAS-account? Voeg in Windows een Windows-referentie toe voor dezelfde servernaam. Verbinden wijzigt de Windows-sessie. Opslaan bewaart de regel in de manager." Style="{StaticResource Hint}"/>
+  <TextBlock Text="Verbinden geldt voor Windows. Opslaan bewaart de regel in de manager. Gebruik Referentiebeheer voor een apart NAS-account." Style="{StaticResource Hint}"/>
  </StackPanel></Border>
 </StackPanel>
 '@
@@ -68,7 +68,7 @@ function Set-NetworkForm($row){
  $ui.Disconnect.IsEnabled=[bool]$row
  $ui.PolicyHint.Text=if($c.RepairShares){'Periodiek herstel is ingeschakeld voor automatische stations.'}else{'Periodiek stationsherstel staat uit bij Hardware en netwerk.'}
 }
-function Show-NetworkRows($selection){
+function Show-NetworkRows($selection,$draft=$null){
  $ui.Entries.Items.Clear()
  $seen=@{}
  foreach($entry in $state.Saved){
@@ -94,6 +94,17 @@ function Show-NetworkRows($selection){
    if($row.Drive -eq $selection.Drive -and $row.Path -eq $selection.Path){$ui.Entries.SelectedItem=$row;break}
   }
  }
+ if($draft){
+  # Windows may omit a deviceless connection. Preserve the draft independently of the live list.
+  if($draft.Drive){
+   if(!$ui.Letter.Items.Contains($draft.Drive)){[void]$ui.Letter.Items.Add($draft.Drive)}
+   $ui.Letter.SelectedItem=$draft.Drive
+  }else{$ui.Letter.SelectedIndex=0}
+  $ui.Remote.Text=$draft.Path
+  $ui.Automatic.IsChecked=!$draft.ManualOnly
+  $ui.Counted.IsChecked=$draft.IncludeStatus
+  $ui.Counted.IsEnabled=$ui.Automatic.IsChecked
+ }
 }
 function Read-NetworkForm {
  $drive=if($ui.Letter.SelectedIndex -gt 0){[string]$ui.Letter.SelectedItem}else{''}
@@ -116,10 +127,12 @@ function Save-NetworkForm($entry){
 function Start-ToolAction($op,$entry){
  if($state.Busy){return}
  $request=@{Operation=$op;Drive=$entry.Drive;Path=$entry.Path;Server=$entry.Server}
+ $state.Draft=if($op -eq 'List' -and $state.Op -eq 'Connect'){$entry}else{$null}
  $state.Op=$op
  $state.Entry=$entry
  Set-ToolBusy $true
- Show-ManagerActivity $win 'Windows-netwerkverbindingen controleren…'
+ $progressText=@{List='Verbindingen vernieuwen…';Browse='Gedeelde mappen ophalen…';Test='Leestoegang testen…';Connect='Verbinding maken…';Disconnect='Verbinding verbreken…'}
+ Show-ManagerActivity $win $progressText[$op]
  try{
   Start-Probe $state.Slot NetUse 14 $request
   $timer.Start()
@@ -135,8 +148,8 @@ function Receive-ToolAction {
  if($state.Op -eq 'List'){
   $state.Used=@($data.Used)
   $state.Live=@($data.Items)
-  Show-NetworkRows $state.Entry
-  if($state.Entry.Path -and !$state.Selected){$ui.Remote.Text=$state.Entry.Path}
+  $selection=if($state.Draft -and $state.Selected.Managed){$state.Selected}else{$state.Entry}
+  Show-NetworkRows $selection $state.Draft
   Show-ManagerActivity $win $state.Notice
   return
  }
@@ -156,7 +169,7 @@ function Receive-ToolAction {
 $timer.Add_Tick({try{Receive-ToolAction}catch{$timer.Stop();Set-ToolBusy $false;Show-ManagerError $win 'Controle onderbroken. Vernieuw de lijst.'}})
 $ui.Entries.Add_SelectionChanged({if($ui.Entries.SelectedItem){Set-NetworkForm $ui.Entries.SelectedItem}})
 $ui.Automatic.Add_Click({$ui.Counted.IsEnabled=$ui.Automatic.IsChecked})
-$ui.New.Add_Click({$ui.Entries.SelectedIndex=-1;Set-NetworkForm $null;$ui.Feedback.Visibility='Collapsed';[void]$ui.Remote.Focus()})
+$ui.New.Add_Click({$ui.Entries.SelectedIndex=-1;Set-NetworkForm $null;$ui.Credentials.BringIntoView();$ui.Feedback.Visibility='Collapsed';[void]$ui.Remote.Focus()})
 $ui.Refresh.Add_Click({$state.Notice='Overzicht vernieuwd.';Start-ToolAction List $state.Selected})
 $ui.Credentials.Add_Click({
  try{Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\control.exe') -ArgumentList '/name Microsoft.CredentialManager' -ErrorAction Stop}

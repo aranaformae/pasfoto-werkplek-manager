@@ -1,7 +1,7 @@
 ﻿# Validate both editor input and imported legacy settings before contacting Windows.
-function Test-ShareEntry($letter,$target){
+function Test-ShareEntry($letter,$target,[switch]$AllowUNC){
  if($letter -isnot [string] -or $target -isnot [string]){return $false}
- if($letter -notmatch '^[A-Za-z]:$' -or $target -notmatch '^\\\\[a-zA-Z0-9_][a-zA-Z0-9._-]*\\[^\\/:*?"<>|\x00-\x1f]+(?:\\[^\\/:*?"<>|\x00-\x1f]+)*\\?$'){return $false}
+ if((!($AllowUNC -and !$letter) -and $letter -notmatch '^[A-Za-z]:$') -or $target -notmatch '^\\\\[a-zA-Z0-9_][a-zA-Z0-9._-]*\\[^\\/:*?"<>|\x00-\x1f]+(?:\\[^\\/:*?"<>|\x00-\x1f]+)*\\?$'){return $false}
  return $target -notmatch '[. ](\\|$)'
 }
 
@@ -15,8 +15,7 @@ function Test-NetworkEntry($entry){
  foreach($key in 'ManualOnly','IncludeStatus'){
   if($entry.PSObject.Properties[$key] -and $entry.$key -isnot [bool]){return $false}
  }
- if(!$entry.Drive){return Test-ShareEntry 'Z:' $entry.Path}
- return Test-ShareEntry $entry.Drive $entry.Path
+ return Test-ShareEntry $entry.Drive $entry.Path -AllowUNC
 }
 function Get-NetworkKey($entry){
  if($entry.Drive){return $entry.Drive.ToUpperInvariant()}
@@ -209,7 +208,7 @@ function Get-ShareHealth($Summary,[switch]$Repair,[switch]$Manual,[int]$Budget=7
   $letter=$share.Drive.ToUpperInvariant()
   $label=if($letter){$letter}else{"UNC $number"}
   $counted=($share.IncludeStatus -ne $false)
-  @{Letter=$label;Informational=(!$counted);Task=[PwmDrive]::Start($letter,$share.Path.TrimEnd('\'),[bool]$Repair)}
+  @{Letter=$label;Informational=(!$counted);Task=[PwmDrive]::Start($letter,$share.Path.TrimEnd('\'),($Repair -and [bool]$letter))}
  })
  $timeout=$Budget
  $watch=[Diagnostics.Stopwatch]::StartNew()
@@ -258,7 +257,7 @@ function Invoke-NetworkTool($request){
   try{
    $items=@(foreach($name in [PwmDrive]::Shares($server)){
     $unc="\\$server\$name"
-    if(Test-ShareEntry 'Z:' $unc){$unc}
+    if(Test-ShareEntry '' $unc -AllowUNC){$unc}
    })
    return @{Items=$items;Code=0}
   }catch{return @{Code=5;Message='Delen opvragen mislukt. Controleer je rechten of vul het pad zelf in.'}}

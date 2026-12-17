@@ -62,10 +62,10 @@ Write-Host 'General workstation without startup programs OK'
  $editor.FindName('Remote').Text='\\EXAMPLE.invalid\test\'
  Press-Button $editor 'Save'
  if($editor.FindName('Entries').Items.Count -ne 1 -or $editor.FindName('Feedback').Text -notmatch 'bestaat al'){throw 'Duplicate UNC accepted'}
- $editor.FindName('Remote').Text='\\example.invalid\other'
- $editor.FindName('Letter').SelectedItem='W:'
- $editor.FindName('Automatic').IsChecked=$true
- $editor.FindName('Counted').IsChecked=$false
+ $draft=[pscustomobject]@{Drive='W:';Path='\\example.invalid\other';ManualOnly=$false;IncludeStatus=$false}
+ $state.Used=@('W:')
+ Show-NetworkRows $draft $draft
+ if($editor.FindName('Letter').SelectedItem -ne 'W:' -or !$editor.FindName('Automatic').IsChecked -or $editor.FindName('Counted').IsChecked){throw 'Draft lost on connect'}
  Press-Button $editor 'Save'
  if($editor.FindName('Entries').Items.Count -ne 2){throw 'Drive row missing'}
  Render-Page $editor 'net-use'
