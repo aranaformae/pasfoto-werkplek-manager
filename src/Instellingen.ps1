@@ -97,7 +97,7 @@ $body=@"
    <TextBox Name="Printers" AcceptsReturn="True" Margin="0,6,0,0" Height="53" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
   </StackPanel></Border>
   <Border Style="{StaticResource Card}" Padding="16,10" Margin="0,0,0,8"><StackPanel>
-   <DockPanel><Button Name="DriveList" Content="Stations kiezen…" DockPanel.Dock="Right"/><Button Name="Credentials" Content="Referentiebeheer" DockPanel.Dock="Right" ToolTip="Open Windows-referenties voor je netwerkaccount"/><StackPanel><TextBlock Text="Netwerkstations" Style="{StaticResource Section}" Margin="0,0,0,2"/><TextBlock Text="Automatische stations. Gebruik Net Use voor UNC en handmatige verbindingen."/></StackPanel></DockPanel>
+   <DockPanel><Button Name="DriveList" Content="Stations kiezen…" DockPanel.Dock="Right"/><Button Name="Credentials" Content="Referentiebeheer" DockPanel.Dock="Right" ToolTip="Open Windows-referenties voor je netwerkaccount"/><StackPanel><TextBlock Text="Netwerkstations" Style="{StaticResource Section}" Margin="0,0,0,2"/><TextBlock Text="Letter en pad per regel, bijvoorbeeld Z:|\\server\map. Gebruik de Net Use-toolbox voor alle verbindingen."/></StackPanel></DockPanel>
    <CheckBox Name="RepairShares" Content="Ontbrekende stations bij elke periodieke controle opnieuw koppelen"/>
    <TextBlock Text="Apart netwerkaccount? Voeg in Windows een Windows-referentie toe voor de servernaam. Vul hier geen wachtwoord in." Style="{StaticResource Hint}"/>
    <TextBox Name="Shares" AcceptsReturn="True" Margin="0,6,0,0" Height="53" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
@@ -134,12 +134,7 @@ $f.FindName('LogoPath').Text=$c.LogoPath
 $f.FindName('Camera').Text=$c.CameraPatterns -join [Environment]::NewLine
 $f.FindName('Printers').Text=$c.Printers -join [Environment]::NewLine
 $f.FindName('RepairShares').IsChecked=[bool]$c.RepairShares
-$f.FindName('Credentials').Add_Click({
- try{
-  Show-ManagerActivity $f 'Kies Windows-referenties en voeg de servernaam, gebruikersnaam en het wachtwoord toe.'
-  Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\control.exe') -ArgumentList '/name Microsoft.CredentialManager' -ErrorAction Stop
- }catch{Show-ManagerError $f 'Open Referentiebeheer via het Windows-startmenu.'}
-})
+$f.FindName('Credentials').Add_Click({Open-NetworkCredentials $f})
 $f.FindName('Shares').Text=(@($c.NetworkShares|ForEach-Object {"$($_.Drive)|$($_.Path)"}) -join [Environment]::NewLine)
 $grid=$f.FindName('Programs')
 $table=[Data.DataTable]::new()
@@ -446,17 +441,8 @@ $f.FindName('Save').Add_Click({
   $c.CameraPatterns=@(Read-Lines 'Camera')
   $c.Printers=@(Read-Lines 'Printers')
   $c.RepairShares=[bool]$f.FindName('RepairShares').IsChecked
-  $letters=@{}
-  foreach($saved in $c.NetworkLocations){if($saved.Drive){$letters[$saved.Drive]=$true}}
-  $previousShares=@($c.NetworkShares)
-  $c.NetworkShares=@(foreach($line in (Read-Lines 'Shares')){
-   $parts=$line -split '\|',2
-   if($parts.Count -ne 2 -or !(Test-ShareEntry $parts[0] $parts[1])){throw 'Gebruik per regel een letter en een netwerkpad, bijvoorbeeld U:|\\server\share.'}
-   if($letters.ContainsKey($parts[0])){throw 'Gebruik iedere stationsletter maar één keer.'}
-   $letters[$parts[0]]=$true
-   $old=$previousShares|Where-Object {$_.Drive -eq $parts[0] -and $_.Path -eq $parts[1]}|Select-Object -First 1
-   if($old){$old}else{[pscustomobject]@{Drive=$parts[0];Path=$parts[1]}}
-  })
+  $entries=@(ConvertFrom-StationLines $c @(Read-Lines 'Shares'))
+  Set-NetworkEntries $c $entries
   Show-ManagerActivity $f 'Instellingen opslaan…'
   if($autoBox.IsEnabled -and $null -ne $autoBox.IsChecked -and $autoBox.IsChecked -ne $autoInitial){
    Set-ManagerAutoStart $autoBox.IsChecked {Save-WorkConfig $path $c}

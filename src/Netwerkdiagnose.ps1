@@ -22,7 +22,7 @@ function Get-LocalNetworkReport {
 
 function Get-ServerReport($request){
  $server=$request.Server
- if($server -isnot [string] -or $server -notmatch '\A[a-zA-Z0-9_][a-zA-Z0-9._-]{0,252}\z' -or $server.EndsWith('.')){throw 'Ongeldige servernaam'}
+ if(!(Test-NetworkServer $server)){throw 'Ongeldige servernaam'}
  if($request.Path -and (!(Test-NetworkEntry $request) -or $request.Path.Split('\')[2] -ne $server)){throw 'Ongeldige map'}
  $lines=@("Server   $server")
  try{

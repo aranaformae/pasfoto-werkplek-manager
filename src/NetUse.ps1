@@ -160,7 +160,9 @@ function Save-NetworkForm($entry){
   $record
  })
  if($entry){$next+=$entry}
- Save-NetworkEntries $file $c $next
+ $copy=$c.PSObject.Copy()
+ Set-NetworkEntries $copy $next
+ Save-WorkConfig $file $copy
  $state.Saved=$next
  Show-NetworkRows $entry
 }
@@ -229,12 +231,8 @@ $ui.Entries.Add_SelectionChanged({if($ui.Entries.SelectedItem){Set-NetworkForm $
 $ui.Automatic.Add_Click({$ui.Counted.IsEnabled=$ui.Automatic.IsChecked})
 $ui.New.Add_Click({$ui.Entries.SelectedIndex=-1;Set-NetworkForm $null;$ui.Credentials.BringIntoView();$ui.Feedback.Visibility='Collapsed';[void]$ui.Remote.Focus()})
 $ui.Refresh.Add_Click({$state.Notice='Overzicht vernieuwd.';Start-ToolAction List $state.Selected})
-function Open-NetworkCredentials {
- try{Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\control.exe') -ArgumentList '/name Microsoft.CredentialManager' -ErrorAction Stop}
- catch{Show-ManagerError $win 'Open Referentiebeheer via Windows.'}
-}
-$ui.Credentials.Add_Click({Open-NetworkCredentials})
-$ui.Access.Add_Click({Open-NetworkCredentials})
+$ui.Credentials.Add_Click({Open-NetworkCredentials $win})
+$ui.Access.Add_Click({Open-NetworkCredentials $win})
 function Show-ToolPage($tab){
  foreach($name in 'Maps','Check','Local'){
   $ui[$name].Background=if($name -eq $tab){'#343434'}else{'#EAEAEA'}
@@ -266,7 +264,7 @@ function Start-NetworkDiagnosis($op){
   if(!(Test-NetworkEntry $item)){Show-ManagerError $win 'Gebruik een geldig pad zoals \\server\map.';return}
   $item.Server=$item.Path.Split('\')[2]
  }
- if($item.Server -notmatch '\A[a-zA-Z0-9_][a-zA-Z0-9._-]{0,252}\z' -or $item.Server.EndsWith('.')){
+ if(!(Test-NetworkServer $item.Server)){
   Show-ManagerError $win 'Geef één servernaam, IPv4-adres of netwerkpad op.'
   return
  }
@@ -283,7 +281,7 @@ $ui.RunCheck.Add_Click({Start-NetworkDiagnosis Diagnose})
 $ui.Transfer.Add_Click({Start-NetworkDiagnosis Transfer})
 $ui.Browse.Add_Click({
  $server=($ui.Remote.Text.Trim().TrimStart('\') -split '\\')[0]
- if($server -notmatch '^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,252}$'){Show-ManagerError $win 'Vul eerst één servernaam in.';return}
+ if(!(Test-NetworkServer $server)){Show-ManagerError $win 'Vul eerst één servernaam in.';return}
  Start-ToolAction Browse @{Server=$server}
 })
 $ui.Save.Add_Click({

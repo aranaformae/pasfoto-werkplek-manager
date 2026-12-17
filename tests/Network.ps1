@@ -20,6 +20,19 @@ try{
   if(Test-ShareEntry $letter $invalid){throw 'Unsafe path accepted'}
  }
  if((Get-DriveMessage 1326) -notmatch 'referenties' -or (Get-DriveMessage 1219) -notmatch 'account'){throw 'Authentication messages missing'}
+ foreach($invalid in 'server.',"server`n",'server\map','user@server'){
+  if(Test-NetworkServer $invalid){throw 'Inconsistent server validation'}
+ }
+ $rules=[pscustomobject]@{
+  NetworkShares=@([pscustomobject]@{Drive='W:';Path=$target;IncludeStatus=$false})
+  NetworkLocations=@([pscustomobject]@{Drive='';Path=$target},[pscustomobject]@{Drive='Z:';Path=$target;ManualOnly=$true})
+ }
+ Set-NetworkEntries $rules @(ConvertFrom-StationLines $rules @("w:|$target\"))
+ if($rules.NetworkShares[0].IncludeStatus -ne $false -or $rules.NetworkLocations.Count -ne 2){throw 'Station policy lost'}
+ $duplicate=$false
+ try{Set-NetworkEntries $rules @(ConvertFrom-StationLines $rules @("z:|$target"))}catch{$duplicate=$_.Exception.Message -like '*stationsletter*'}
+ if(!$duplicate -or $rules.NetworkShares[0].Drive -ne 'W:'){throw 'Manual drive conflict not handled atomically'}
+ Write-Host 'Shared network rules: server validation, status, manual conflicts and UNC preservation OK'
  Measure-TestDrive Network Fout
  Set-Maintenance 15
  try{Measure-TestDrive RepairNetwork Fout}finally{Set-Maintenance Resume}

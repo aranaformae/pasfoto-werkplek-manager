@@ -1,8 +1,11 @@
 ﻿# Validate both editor input and imported legacy settings before contacting Windows.
+function Test-NetworkServer($server){
+ return ($server -is [string] -and $server -cmatch '\A[a-zA-Z0-9_][a-zA-Z0-9._-]{0,252}\z' -and !$server.EndsWith('.'))
+}
 function Test-ShareEntry($letter,$target,[switch]$AllowUNC){
  if($letter -isnot [string] -or $target -isnot [string]){return $false}
- if((!($AllowUNC -and !$letter) -and $letter -notmatch '^[A-Za-z]:$') -or $target -notmatch '^\\\\[a-zA-Z0-9_][a-zA-Z0-9._-]*\\[^\\/:*?"<>|\x00-\x1f]+(?:\\[^\\/:*?"<>|\x00-\x1f]+)*\\?$'){return $false}
- return $target -notmatch '[. ](\\|$)'
+ if((!($AllowUNC -and !$letter) -and $letter -notmatch '^[A-Za-z]:$') -or $target -notmatch '\A\\\\[^\\]+\\[^\\/:*?"<>|\x00-\x1f]+(?:\\[^\\/:*?"<>|\x00-\x1f]+)*\\?\z'){return $false}
+ return ($target -notmatch '[. ](\\|$)' -and (Test-NetworkServer ($target.Split('\')[2])))
 }
 
 function Get-NetworkEntries($config){
@@ -21,7 +24,17 @@ function Get-NetworkKey($entry){
  if($entry.Drive){return $entry.Drive.ToUpperInvariant()}
  return $entry.Path.TrimEnd('\').ToUpperInvariant()
 }
-function Save-NetworkEntries($file,$config,$entries){
+# Legacy text input only edits automatic drive letters. Keep manual and UNC rules intact.
+function ConvertFrom-StationLines($config,$lines){
+ foreach($line in $lines){
+  $parts=$line -split '\|',2
+  if($parts.Count -ne 2 -or !(Test-ShareEntry $parts[0] $parts[1])){throw 'Gebruik per regel een letter en een netwerkpad, bijvoorbeeld U:|\\server\share.'}
+  $old=$config.NetworkShares|Where-Object {$_.Drive -eq $parts[0] -and $_.Path.TrimEnd('\') -eq $parts[1].TrimEnd('\')}|Select-Object -First 1
+  if($old){$old}else{[pscustomobject]@{Drive=$parts[0];Path=$parts[1]}}
+ }
+ foreach($saved in $config.NetworkLocations){$saved}
+}
+function Set-NetworkEntries($config,$entries){
  $keys=@{}
  foreach($entry in $entries){
   if(!(Test-NetworkEntry $entry)){throw 'Controleer de stationsletter en het netwerkpad.'}
@@ -30,10 +43,8 @@ function Save-NetworkEntries($file,$config,$entries){
   $keys[$key]=$true
  }
  # Older managers only understand monitored drive mappings.
- $copy=$config.PSObject.Copy()
- $copy.NetworkShares=@($entries|Where-Object {$_.Drive -and !$_.ManualOnly})
- $copy.NetworkLocations=@($entries|Where-Object {!$_.Drive -or $_.ManualOnly})
- Save-WorkConfig $file $copy
+ $config.NetworkShares=@($entries|Where-Object {$_.Drive -and !$_.ManualOnly})
+ $config.NetworkLocations=@($entries|Where-Object {!$_.Drive -or $_.ManualOnly})
 }
 function Initialize-DriveCheck {
  if('PwmDrive' -as [type]){return}
@@ -253,7 +264,7 @@ function Invoke-NetworkTool($request){
  Initialize-DriveCheck
  if($op -eq 'Browse'){
   $server=$request.Server
-  if($server -isnot [string] -or $server -notmatch '^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,252}$' -or $server.EndsWith('.')){throw 'Ongeldige servernaam.'}
+  if(!(Test-NetworkServer $server)){throw 'Ongeldige servernaam.'}
   try{
    $items=@(foreach($name in [PwmDrive]::Shares($server)){
     $unc="\\$server\$name"

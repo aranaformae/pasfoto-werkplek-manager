@@ -1,6 +1,13 @@
 ﻿Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Data
 
 
+function Open-NetworkCredentials($window){
+ try{
+  Show-ManagerActivity $window 'Kies Windows-referenties en voeg de servernaam, gebruikersnaam en het wachtwoord toe.'
+  Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\control.exe') -ArgumentList '/name Microsoft.CredentialManager' -ErrorAction Stop
+ }catch{Show-ManagerError $window 'Open Referentiebeheer via het Windows-startmenu.'}
+}
+
 function New-ManagerWindow($settings,$title,$body,$actions,[int]$width=800,[int]$height=720,[string]$navigation=''){
     $version=Get-ManagerVersion
     # Only program-owned markup is parsed. User values are assigned as text below.
