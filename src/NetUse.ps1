@@ -4,13 +4,15 @@ $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'ManagerUI.ps1')
 $file=Join-Path $PSScriptRoot 'config.json'
 $c=Read-WorkConfig $file
-$body=@'
-<StackPanel Name="Editor">
- <UniformGrid Columns="3" Margin="0,0,0,12">
+$navigation=@'
+ <UniformGrid Name="Navigation" Grid.Row="1" Columns="3" Margin="24,12,24,0">
   <Button Name="Maps" Content="Net Use · Verbindingen"/>
   <Button Name="Check" Content="Netwerkdiagnose"/>
   <Button Name="Local" Content="Deze pc en historie"/>
  </UniformGrid>
+'@
+$body=@'
+<StackPanel Name="Editor">
  <StackPanel Name="Connections">
  <Border Style="{StaticResource Card}"><StackPanel>
   <DockPanel><Button Name="Refresh" Content="Vernieuwen" DockPanel.Dock="Right"/><TextBlock Text="Verbindingen in deze Windows-sessie" Style="{StaticResource Section}" VerticalAlignment="Center"/></DockPanel>
@@ -72,14 +74,16 @@ $body=@'
 </StackPanel>
 '@
 $actions='<Button Name="CancelRequest" Content="Controle stoppen" Visibility="Collapsed"/><Button Name="Close" Content="Sluiten" IsCancel="True"/><Button Name="Save" Content="Opslaan" Style="{StaticResource Primary}"/>'
-$win=New-ManagerWindow $c 'Toolbox · Netwerk' $body $actions 950 850
+$win=New-ManagerWindow $c 'Toolbox · Netwerk' $body $actions 950 850 -navigation $navigation
+$win.FindName('Headline').Visibility='Collapsed'
 $ui=@{}
-foreach($key in 'Maps','Check','Local','Connections','Diagnostics','Computer','Target','RunCheck','Transfer','Report','Adapters','Events','Reload','Access','Scroller','Editor','Entries','Refresh','Overview','New','Open','Disconnect','Remove','Heading','Letter','Remote','Browse','Automatic','Counted','PolicyHint','Test','Connect','Credentials','CancelRequest','Close','Save','Feedback'){$ui[$key]=$win.FindName($key)}
+foreach($key in 'Navigation','Maps','Check','Local','Connections','Diagnostics','Computer','Target','RunCheck','Transfer','Report','Adapters','Events','Reload','Access','Scroller','Editor','Entries','Refresh','Overview','New','Open','Disconnect','Remove','Heading','Letter','Remote','Browse','Automatic','Counted','PolicyHint','Test','Connect','Credentials','CancelRequest','Close','Save','Feedback'){$ui[$key]=$win.FindName($key)}
 $state=@{Saved=@(Get-NetworkEntries $c);Live=@();Used=@();Slot=@{};Selected=$null;Busy=$false}
 $timer=[Windows.Threading.DispatcherTimer]::new()
 $timer.Interval=[TimeSpan]::FromMilliseconds(100)
 function Set-ToolBusy($busy){
  $state.Busy=$busy
+ $ui.Navigation.IsEnabled=!$busy
  $ui.Editor.IsEnabled=!$busy
  $ui.Save.IsEnabled=!$busy
  $ui.CancelRequest.Visibility=if($busy -and $state.Op -in 'List','Test','Browse','Diagnose','Adapters'){'Visible'}else{'Collapsed'}
@@ -253,7 +257,7 @@ $ui.Maps.Add_Click({Show-ToolPage Maps})
 $ui.Check.Add_Click({Show-ToolPage Check})
 $ui.Local.Add_Click({Show-ToolPage Local})
 $ui.Reload.Add_Click({Start-ToolAction Adapters $null})
-$ui.Target.Add_TextChanged({$ui.Report.Text='Kies een test voor dit doel.'})
+$ui.Target.Add_TextChanged({$ui.Feedback.Visibility='Collapsed';$ui.Report.Text='Kies een test voor dit doel.'})
 function Start-NetworkDiagnosis($op){
  $value=$ui.Target.Text.Trim()
  $item=@{Drive='';Path='';Server=$value;Confirmed=$false}

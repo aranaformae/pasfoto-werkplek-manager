@@ -1,7 +1,7 @@
 ﻿Add-Type -AssemblyName PresentationFramework,PresentationCore,WindowsBase,System.Data
 
 
-function New-ManagerWindow($settings,$title,$body,$actions,[int]$width=800,[int]$height=720){
+function New-ManagerWindow($settings,$title,$body,$actions,[int]$width=800,[int]$height=720,[string]$navigation=''){
     $version=Get-ManagerVersion
     # Only program-owned markup is parsed. User values are assigned as text below.
     [xml]$xml=@"
@@ -50,7 +50,7 @@ function New-ManagerWindow($settings,$title,$body,$actions,[int]$width=800,[int]
   </Style>
  </Window.Resources>
  <Grid Name="Page" Background="#F4F4F4">
-  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <Border Background="#181818" BorderBrush="#DA232C" BorderThickness="0,0,0,5" Padding="26,14">
    <DockPanel>
     <Image Name="Logo" Visibility="Collapsed" DockPanel.Dock="Right" Width="128" Height="73" Stretch="Uniform" Margin="15,0,0,0"/>
@@ -61,10 +61,11 @@ function New-ManagerWindow($settings,$title,$body,$actions,[int]$width=800,[int]
     </StackPanel>
    </DockPanel>
   </Border>
-  <ScrollViewer Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,16,24,4">
+  $navigation
+  <ScrollViewer Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="24,16,24,4">
    <StackPanel MinWidth="560"><TextBlock Name="Headline" Style="{StaticResource Headline}"/>$body</StackPanel>
   </ScrollViewer>
-  <Border Grid.Row="2" Background="White" Padding="24,12,16,12" BorderBrush="#E1E1E1" BorderThickness="0,1,0,0">
+  <Border Grid.Row="3" Background="White" Padding="24,12,16,12" BorderBrush="#E1E1E1" BorderThickness="0,1,0,0">
    <StackPanel><TextBlock Name="Feedback" Foreground="#B51923" Margin="0,0,0,8" Visibility="Collapsed"/>
     <DockPanel><TextBlock DockPanel.Dock="Left" VerticalAlignment="Center" Foreground="#707070" FontSize="12" Text="v$version" Margin="0,0,14,0"/>
      <WrapPanel HorizontalAlignment="Right">$actions</WrapPanel>

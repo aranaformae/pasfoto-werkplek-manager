@@ -82,7 +82,16 @@ Write-Host 'General workstation without startup programs OK'
  }
  if($editor.FindName('Report').Text -notmatch '445'){throw "Missing diagnosis $($editor.FindName('Feedback').Text)"}
  $editor.FindName('Target').Text='example.invalid'
+ $editor.FindName('Scroller').ScrollToTop()
+ if($editor.FindName('Feedback').IsVisible){throw 'Stale feedback after target change'}
  Render-Page $editor 'network-tools'
+ Press-Button $editor 'Local'
+ $deadline=[datetime]::Now.AddSeconds(20)
+ while($state.Busy -and [datetime]::Now -lt $deadline){
+  Start-Sleep -Milliseconds 80
+  $editor.Dispatcher.Invoke([action]{},[Windows.Threading.DispatcherPriority]::Background)
+ }
+ if(!$editor.FindName('Adapters').Text -or !$editor.FindName('Events').Text){throw 'Local overview missing'}
  Press-Button $editor 'Maps'
  if($editor.FindName('Remote').Text -ne $draft.Path){throw 'Lost target on tab switch'}
  Write-Host 'Network UI: target, transfer guard, live loopback probe and navigation OK'
