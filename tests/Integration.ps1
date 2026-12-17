@@ -35,7 +35,10 @@ $c.CompanyName='Test'
 $c|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
 $hash=(Get-FileHash "$app\config.json").Hash
 & "$src\Installeren.ps1"
-foreach($name in Get-Content "$root\tools\package-files.txt"){
+$allowedFiles=@(Get-Content "$root\tools\package-files.txt")
+$installedFiles=@(Get-ChildItem -LiteralPath $app -Force|Where-Object Name -ne 'config.json'|ForEach-Object {$_.Name})
+Assert (!(Compare-Object $allowedFiles $installedFiles)) 'Unexpected file set in installed application'
+foreach($name in $allowedFiles){
  $installed=Join-Path $app $name
  Assert ([IO.File]::Exists($installed)) "Installer skipped $name"
  Assert ((Get-FileHash -LiteralPath $installed).Hash -eq (Get-FileHash -LiteralPath (Join-Path $src $name)).Hash) "Installer changed $name"

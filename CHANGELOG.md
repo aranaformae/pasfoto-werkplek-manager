@@ -2,6 +2,7 @@
 
 ## 3.3.0-beta.2
 
+- Instellingen en de toolbox controleren servernamen en dubbele stations op dezelfde manier. De keuze om een station mee te tellen blijft ook behouden bij een extra afsluitende backslash.
 - De Net Use-toolbox heeft drie pagina’s voor verbindingen, netwerkdiagnose en lokale netwerkgegevens met historie.
 - Test één server op naamomzetting, ping en SMB-bereikbaarheid. Controleer een netwerkmap op leestoegang en bekijk waar mogelijk de actieve SMB-versie.
 - Een aparte schrijftest meet na toestemming de doorvoer met een tijdelijk bestand van 8 MiB en controleert de inhoud met SHA256.

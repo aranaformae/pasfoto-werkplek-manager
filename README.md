@@ -1,6 +1,6 @@
 # Werkplek Manager
 
-Werkplekbeheer voor Windows 11 Pro met Windows PowerShell 5.1. De stabiele versie is [3.2.1](https://github.com/aranaformae/pasfoto-werkplek-manager/releases/tag/v3.2.1). De ontwikkeling van 3.3.0-beta.2 breidt de Net Use-toolbox uit met netwerkdiagnose.
+Werkplekbeheer voor Windows 11 Pro met Windows PowerShell 5.1. De stabiele versie is [3.2.1](https://github.com/aranaformae/pasfoto-werkplek-manager/releases/tag/v3.2.1). Versie 3.3.0-beta.2 breidt de Net Use-toolbox uit met netwerkdiagnose.
 
 ## Eerste gebruik
 
@@ -46,6 +46,8 @@ Open de **Net Use-toolbox** via het systeemvak. Vernieuwen leest de SMB-koppelin
 5. Uit beheer halen verwijdert de regel uit de manager. De Windows-verbinding blijft bestaan. Ontkoppelen vraagt om bevestiging en zet een automatische regel eerst op handmatig, ook als ontkoppelen mislukt. Sla open werk op. Windows mag geen bestanden geforceerd sluiten. Ontkoppel een UNC-verbinding via de gedeelde hoofdmap. Dat kan alle verbindingen zonder letter naar die share raken. Andere actieve regels en programma’s kunnen opnieuw verbinding maken.
 
 Bij fout 1219 is al een ander account voor de server actief. Controleer het account en de open verbindingen. De manager verbreekt deze niet automatisch. Een succesvolle leestest garandeert geen schrijfrechten.
+
+Instellingen en de Net Use-toolbox gebruiken dezelfde validatie en opslag in Netwerk.ps1. Netwerkdiagnose.ps1 draait via Probe.ps1 in een afzonderlijk proces. De stationskiezer blijft ook oudere Windows-stations via PowerShell en CIM tonen. De toolbox gebruikt de actuele SMB-koppelingen van Windows.
 
 Automatische stations blijven in NetworkShares. NetworkLocations bevat UNC-paden en handmatige regels. De stationslijst onder Hardware en netwerk toont alleen automatische stations met een letter. Na terugkeer naar 3.2.1 herkent de oudere manager alleen die stations. Laat de Windows-koppelingen bij rollback zo nodig handmatig herstellen.
 
