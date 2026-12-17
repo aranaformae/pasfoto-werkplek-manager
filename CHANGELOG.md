@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3.0-beta.1
+
+- De Net Use-toolbox in het systeemvak beheert netwerkstations en UNC-mappen zonder letter. Je kunt Windows-koppelingen bekijken, gedeelde mappen op een opgegeven server opvragen, de toegang testen en verbindingen maken of ontkoppelen.
+- Per verbinding kies je handmatig of automatisch beheer en of de controle meetelt voor de werkplekstatus. Referenties blijven in Windows Referentiebeheer.
+- De werkplekcontrole gebruikt voor paden zonder letter een UNC-nummer. De toolbox toont de paden lokaal. Voorheen ingestelde stations blijven behouden.
+
 ## 3.2.1
 
 - Stabiele uitgave met dezelfde applicatiecode als 3.2.1 RC2. Updaten kan rechtstreeks vanaf 3.2.0 en RC2. Instellingen en kanaalkeuze blijven behouden.

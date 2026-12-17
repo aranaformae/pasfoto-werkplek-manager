@@ -10,8 +10,8 @@ if($Channel -eq 'stable'){
  $previous='3.2.0'
  $expectedHash='223b5ebde78116e71bc2d253b6df8367a916d718f119511279a0d6d8bd127142'
 }else{
- $previous='3.2.1-beta.9'
- $expectedHash='0ac10fdaa15c2c5e1280e230e7ecaa06cd73a03484775b046f5bdaa2b584956a'
+ $previous='3.2.1'
+ $expectedHash='ad81e7d3164c6b4483cef39027b40ca3a1a4592248037e12ba8661b380c4b71c'
 }
 $zip=Join-Path $env:RUNNER_TEMP 'previous.zip'
 $src=Join-Path $env:RUNNER_TEMP 'previous'

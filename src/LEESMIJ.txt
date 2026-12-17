@@ -1,4 +1,19 @@
-﻿WERKPLEK MANAGER 3.2.1 - Windows 11 Pro
+﻿WERKPLEK MANAGER 3.3.0-beta.1 - Windows 11 Pro
+
+NET USE-TOOLBOX
+Voor de testversie kies je Software-updates > Beta > Opslaan.
+Open de Net Use-toolbox via het systeemvak. Vernieuwen leest de SMB-koppelingen van je Windows-sessie. Een map kan bereikbaar zijn zonder vermelding in die lijst.
+
+1. Kies Nieuw of selecteer een bestaande koppeling. Kies Zonder letter voor een UNC-pad, of kies een beschikbare stationsletter.
+2. Geef een vertrouwde servernaam op en kies Mappen ophalen. Alleen deze server wordt bevraagd. Typ een pad zoals \\server\map of \\server\map\submap als de server geen lijst geeft.
+3. Gebruik bij een apart account Referentiebeheer. Voeg in Windows een Windows-referentie toe voor exact dezelfde servernaam. Bewaar geen wachtwoord in het pad. Sluit Referentiebeheer en kies Toegang testen. Dit opent de map voor lezen en kan een Windows-sessie tot stand brengen.
+4. Verbinden maakt de koppeling nu. Windows onthoudt gekoppelde stationsletters. Een verbinding zonder letter geldt voor de sessie. Opslaan bewaart de regel apart in de manager. Kies Automatisch verbinden en bewaken om de regel bij opstarten en periodiek te controleren. Het bestaande periodieke stationsherstel staat onder Hardware en netwerk. Zonder Meetellen voor werkplekstatus blijft de controle informatief.
+5. Uit beheer halen verwijdert de regel uit de manager. De Windows-verbinding blijft bestaan. Ontkoppelen vraagt om bevestiging en zet een automatische regel eerst op handmatig, ook als ontkoppelen mislukt. Sla open werk op. Windows mag geen bestanden geforceerd sluiten. Ontkoppel een UNC-verbinding via de gedeelde hoofdmap. Dat kan alle verbindingen zonder letter naar die share raken. Andere actieve regels en programma’s kunnen opnieuw verbinding maken.
+
+Bij fout 1219 is al een ander account voor de server actief. Controleer het account en de open verbindingen. De manager verbreekt deze niet automatisch. Een succesvolle leestest garandeert geen schrijfrechten.
+
+Terug naar 3.2.1? De oudere manager ziet alleen de automatisch beheerde
+stations met een letter. Controleer je Windows-koppelingen na de terugkeer.
 
 Nieuwe werkplekken beginnen zonder opstartprogramma's. Je kunt deze later
 toevoegen via Instellingen > Programma's > Programma toevoegen. De lijst
@@ -100,7 +115,7 @@ stopt automatische mapopruiming. Kies Instellingen voor herstel.
 Overlappen actieve mapregels elkaar, dan worden beide overgeslagen.
 Pauzeer de dubbele regel en controleer de andere met Proefcontrole.
 
-v3.2.1 - Software-updates
+v3.3.0-beta.1 - Software-updates
 =================================
 Updates via systeemvak > Software-updates.
 Geen automatische updates zonder lokaal vertrouwde UpdatePublicKey.xml in
@@ -109,7 +124,7 @@ Bestaande configuratie en ARSO blijven behouden. De updater wijzigt geen
 klantbestanden of programma's. Zie README.md in het broncodepakket.
 
 EERSTE INSTALLATIE EN UPGRADE VANAF 3.1.4
-Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.2.1-installatie.zip -Algorithm SHA256
+Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.3.0-beta.1-installatie.zip -Algorithm SHA256
 Vergelijk met het apart ontvangen controlegetal. Controleer na uitpakken ook
 Get-FileHash .\UpdatePublicKey.xml -Algorithm SHA256
 Vertrouwde SHA256 van de publieke XML (vergelijk onafhankelijk met de beheerder)
