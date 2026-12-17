@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.3.0-beta.2
+
+- De Net Use-toolbox heeft drie pagina’s voor verbindingen, netwerkdiagnose en lokale netwerkgegevens met historie.
+- Test één server op naamomzetting, ping en SMB-bereikbaarheid. Controleer een netwerkmap op leestoegang en bekijk waar mogelijk de actieve SMB-versie.
+- Een aparte schrijftest meet na toestemming de doorvoer met een tijdelijk bestand van 8 MiB en controleert de inhoud met SHA256.
+
 ## 3.3.0-beta.1
 
 - De Net Use-toolbox in het systeemvak beheert netwerkstations en UNC-mappen zonder letter. Je kunt Windows-koppelingen bekijken, gedeelde mappen op een opgegeven server opvragen, de toegang testen en verbindingen maken of ontkoppelen.

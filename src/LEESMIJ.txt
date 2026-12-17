@@ -1,4 +1,11 @@
-﻿WERKPLEK MANAGER 3.3.0-beta.1 - Windows 11 Pro
+﻿WERKPLEK MANAGER 3.3.0-beta.2 - Windows 11 Pro
+
+NETWERKDIAGNOSE
+Open via het systeemvak de Net Use-toolbox. Kies een verbinding en ga naar Netwerkdiagnose, of vul daar een vertrouwde servernaam, IPv4-adres of UNC-pad in. Verbinding testen controleert de naamomzetting, ping en TCP-poort 445. Een geblokkeerde ping sluit SMB-toegang niet uit. Bij een netwerkpad test de manager ook de leestoegang. Dat kan Windows aanmelden bij de server. De SMB-versie verschijnt alleen als Windows de sessiegegevens beschikbaar stelt. Gebruik bij een accountconflict Referentiebeheer. Er worden geen gebruikersnamen of wachtwoorden getoond.
+
+Schrijftest starten vraagt apart toestemming voor de getoonde map. De test maakt een uniek bestand met 8 MiB willekeurige gegevens, leest het terug en vergelijkt de SHA256-hashes. Windows krijgt bij het aanmaken de opdracht het bestand bij sluiten te verwijderen. De NAS kan kopieën bewaren. Gebruik een testmap zonder automatische verwerking. De doorvoer is een indicatie met caching. De limiet is 45 seconden.
+
+Deze pc en historie toont actieve adapters, IP-adressen, gateways, DNS-servers en de laatste twaalf geregistreerde wijzigingen in de gezamenlijke netwerkstatus van de afgelopen 30 dagen. Dit is geen doorlopende pingmeting. Diagnosegegevens verschijnen alleen lokaal. De bestaande automatische bewaking en het periodieke herstel blijven apart instelbaar.
 
 NET USE-TOOLBOX
 Voor de testversie kies je Software-updates > Beta > Opslaan.
@@ -115,7 +122,7 @@ stopt automatische mapopruiming. Kies Instellingen voor herstel.
 Overlappen actieve mapregels elkaar, dan worden beide overgeslagen.
 Pauzeer de dubbele regel en controleer de andere met Proefcontrole.
 
-v3.3.0-beta.1 - Software-updates
+v3.3.0-beta.2 - Software-updates
 =================================
 Updates via systeemvak > Software-updates.
 Geen automatische updates zonder lokaal vertrouwde UpdatePublicKey.xml in
@@ -124,7 +131,7 @@ Bestaande configuratie en ARSO blijven behouden. De updater wijzigt geen
 klantbestanden of programma's. Zie README.md in het broncodepakket.
 
 EERSTE INSTALLATIE EN UPGRADE VANAF 3.1.4
-Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.3.0-beta.1-installatie.zip -Algorithm SHA256
+Controleer VOOR uitpakken met Get-FileHash .\PasfotoWerkplek-3.3.0-beta.2-installatie.zip -Algorithm SHA256
 Vergelijk met het apart ontvangen controlegetal. Controleer na uitpakken ook
 Get-FileHash .\UpdatePublicKey.xml -Algorithm SHA256
 Vertrouwde SHA256 van de publieke XML (vergelijk onafhankelijk met de beheerder)
