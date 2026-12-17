@@ -69,6 +69,23 @@ Write-Host 'General workstation without startup programs OK'
  Press-Button $editor 'Save'
  if($editor.FindName('Entries').Items.Count -ne 2){throw 'Drive row missing'}
  Render-Page $editor 'net-use'
+ Press-Button $editor 'Check'
+ if($editor.FindName('Target').Text -ne $draft.Path -or $editor.FindName('Save').IsVisible){throw 'Diagnostic target missing'}
+ $editor.FindName('Target').Text='localhost'
+ Press-Button $editor 'Transfer'
+ if($editor.FindName('Feedback').Text -notmatch 'volledig netwerkpad'){throw 'Missing consent guard'}
+ Press-Button $editor 'RunCheck'
+ $deadline=[datetime]::Now.AddSeconds(22)
+ while($state.Busy -and [datetime]::Now -lt $deadline){
+  Start-Sleep -Milliseconds 80
+  $editor.Dispatcher.Invoke([action]{},[Windows.Threading.DispatcherPriority]::Background)
+ }
+ if($editor.FindName('Report').Text -notmatch '445'){throw "Missing diagnosis $($editor.FindName('Feedback').Text)"}
+ $editor.FindName('Target').Text='example.invalid'
+ Render-Page $editor 'network-tools'
+ Press-Button $editor 'Maps'
+ if($editor.FindName('Remote').Text -ne $draft.Path){throw 'Lost target on tab switch'}
+ Write-Host 'Network UI: target, transfer guard, live loopback probe and navigation OK'
  $editor.Close()
 }
 & "$app\Instellingen.ps1" -Preview {

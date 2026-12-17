@@ -6,6 +6,12 @@ $file=Join-Path $PSScriptRoot 'config.json'
 $c=Read-WorkConfig $file
 $body=@'
 <StackPanel Name="Editor">
+ <UniformGrid Columns="3" Margin="0,0,0,12">
+  <Button Name="Maps" Content="Net Use · Verbindingen"/>
+  <Button Name="Check" Content="Netwerkdiagnose"/>
+  <Button Name="Local" Content="Deze pc en historie"/>
+ </UniformGrid>
+ <StackPanel Name="Connections">
  <Border Style="{StaticResource Card}"><StackPanel>
   <DockPanel><Button Name="Refresh" Content="Vernieuwen" DockPanel.Dock="Right"/><TextBlock Text="Verbindingen in deze Windows-sessie" Style="{StaticResource Section}" VerticalAlignment="Center"/></DockPanel>
   <ListView Name="Entries" Height="119" BorderThickness="0" Margin="0,6,0,6" HorizontalContentAlignment="Stretch">
@@ -33,12 +39,42 @@ $body=@'
   <WrapPanel Margin="0,12,0,0"><Button Name="Test" Content="Toegang testen"/><Button Name="Connect" Content="Verbinden"/><Button Name="Credentials" Content="Referentiebeheer"/></WrapPanel>
   <TextBlock Text="Verbinden geldt voor Windows. Opslaan bewaart de regel in de manager. Gebruik Referentiebeheer voor een apart NAS-account." Style="{StaticResource Hint}"/>
  </StackPanel></Border>
+ </StackPanel>
+ <StackPanel Name="Diagnostics" Visibility="Collapsed">
+  <Border Style="{StaticResource Card}"><StackPanel>
+   <TextBlock Text="Server of netwerkmap" Style="{StaticResource Section}"/>
+   <TextBlock Text="Vul een vertrouwde servernaam of een pad zoals \\server\map in. Bij een netwerkpad probeert Windows ook de map te lezen." Style="{StaticResource Hint}"/>
+   <TextBox Name="Target" Margin="0,10,0,12" Padding="8" MaxLength="1024"/>
+   <WrapPanel><Button Name="RunCheck" Style="{StaticResource Primary}" Content="Verbinding testen"/><Button Name="Access" Content="Referentiebeheer"/></WrapPanel>
+   <TextBlock Text="Controleert naamomzetting, ping, SMB-poort 445 en waar beschikbaar de SMB-versie." Style="{StaticResource Hint}"/>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}"><StackPanel>
+   <TextBlock Text="Schrijfrechten en snelheid" Style="{StaticResource Section}"/>
+   <TextBlock Style="{StaticResource Hint}" Text="Schrijft na bevestiging een tijdelijk bestand van 8 MiB en controleert de inhoud. Caching kan de snelheid beïnvloeden."/>
+   <Button Name="Transfer" Content="Schrijftest starten…" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}"><StackPanel>
+   <TextBlock Text="Testresultaat" Style="{StaticResource Section}"/>
+   <TextBlock Name="Report" TextWrapping="Wrap" LineHeight="24" Text="Kies een test. De resultaten blijven in dit venster."/>
+  </StackPanel></Border>
+ </StackPanel>
+ <StackPanel Name="Computer" Visibility="Collapsed">
+  <Border Style="{StaticResource Card}"><StackPanel>
+   <DockPanel><Button Name="Reload" DockPanel.Dock="Right" Content="Vernieuwen"/><TextBlock Text="Actieve netwerkadapters" Style="{StaticResource Section}"/></DockPanel>
+   <TextBlock Name="Adapters" TextWrapping="Wrap" LineHeight="23"/>
+  </StackPanel></Border>
+  <Border Style="{StaticResource Card}"><StackPanel>
+   <TextBlock Text="Netwerkhistorie" Style="{StaticResource Section}"/>
+   <TextBlock Text="Laatste 12 geregistreerde wijzigingen in de netwerkstatus van de werkplek." Style="{StaticResource Hint}"/>
+   <TextBlock Name="Events" TextWrapping="Wrap" LineHeight="23" Margin="0,10,0,0"/>
+  </StackPanel></Border>
+ </StackPanel>
 </StackPanel>
 '@
 $actions='<Button Name="CancelRequest" Content="Controle stoppen" Visibility="Collapsed"/><Button Name="Close" Content="Sluiten" IsCancel="True"/><Button Name="Save" Content="Opslaan" Style="{StaticResource Primary}"/>'
-$win=New-ManagerWindow $c 'Net Use-toolbox' $body $actions 950 850
+$win=New-ManagerWindow $c 'Toolbox · Netwerk' $body $actions 950 850
 $ui=@{}
-foreach($key in 'Editor','Entries','Refresh','Overview','New','Open','Disconnect','Remove','Heading','Letter','Remote','Browse','Automatic','Counted','PolicyHint','Test','Connect','Credentials','CancelRequest','Close','Save','Feedback'){$ui[$key]=$win.FindName($key)}
+foreach($key in 'Maps','Check','Local','Connections','Diagnostics','Computer','Target','RunCheck','Transfer','Report','Adapters','Events','Reload','Access','Scroller','Editor','Entries','Refresh','Overview','New','Open','Disconnect','Remove','Heading','Letter','Remote','Browse','Automatic','Counted','PolicyHint','Test','Connect','Credentials','CancelRequest','Close','Save','Feedback'){$ui[$key]=$win.FindName($key)}
 $state=@{Saved=@(Get-NetworkEntries $c);Live=@();Used=@();Slot=@{};Selected=$null;Busy=$false}
 $timer=[Windows.Threading.DispatcherTimer]::new()
 $timer.Interval=[TimeSpan]::FromMilliseconds(100)
@@ -46,7 +82,7 @@ function Set-ToolBusy($busy){
  $state.Busy=$busy
  $ui.Editor.IsEnabled=!$busy
  $ui.Save.IsEnabled=!$busy
- $ui.CancelRequest.Visibility=if($busy -and $state.Op -in 'List','Test','Browse'){'Visible'}else{'Collapsed'}
+ $ui.CancelRequest.Visibility=if($busy -and $state.Op -in 'List','Test','Browse','Diagnose','Adapters'){'Visible'}else{'Collapsed'}
 }
 function Set-NetworkForm($row){
  $state.Selected=$row
@@ -126,15 +162,16 @@ function Save-NetworkForm($entry){
 }
 function Start-ToolAction($op,$entry){
  if($state.Busy){return}
- $request=@{Operation=$op;Drive=$entry.Drive;Path=$entry.Path;Server=$entry.Server}
+ $request=@{Operation=$op;Drive=$entry.Drive;Path=$entry.Path;Server=$entry.Server;Confirmed=$entry.Confirmed}
  $state.Draft=if($op -eq 'List' -and $state.Op -eq 'Connect'){$entry}else{$null}
  $state.Op=$op
  $state.Entry=$entry
  Set-ToolBusy $true
- $progressText=@{List='Verbindingen vernieuwen…';Browse='Gedeelde mappen ophalen…';Test='Leestoegang testen…';Connect='Verbinding maken…';Disconnect='Verbinding verbreken…'}
+ $progressText=@{Adapters='Netwerkgegevens ophalen…';Diagnose='Server en SMB controleren…';Transfer='Tijdelijk bestand schrijven en controleren…';List='Verbindingen vernieuwen…';Browse='Gedeelde mappen ophalen…';Test='Leestoegang testen…';Connect='Verbinding maken…';Disconnect='Verbinding verbreken…'}
  Show-ManagerActivity $win $progressText[$op]
  try{
-  Start-Probe $state.Slot NetUse 14 $request
+  $limit=if($op -eq 'Transfer'){45}else{14}
+  Start-Probe $state.Slot NetUse $limit $request
   $timer.Start()
  }catch{Set-ToolBusy $false;Show-ManagerError $win 'De netwerkcontrole kon niet starten.'}
 }
@@ -143,8 +180,25 @@ function Receive-ToolAction {
  if(!$result){return}
  $timer.Stop()
  Set-ToolBusy $false
+ if($result.Failure -and $state.Op -in 'Transfer','Diagnose','Adapters'){
+  Show-ManagerError $win ($result.Failure+'. Controleer het netwerk en probeer opnieuw.')
+  return
+ }
  if($result.Failure){Show-ManagerError $win ($result.Failure+'. Vernieuw de lijst om de actuele status te zien.');return}
  $data=$result.Scan
+ if($state.Op -eq 'Adapters'){
+  $ui.Adapters.Text=$data.Report
+  $ui.Events.Text=$data.History
+  Show-ManagerActivity $win 'Netwerkgegevens bijgewerkt.'
+  return
+ }
+ if($state.Op -in 'Transfer','Diagnose'){
+  if($data.Failure){Show-ManagerError $win $data.Failure;return}
+  $ui.Report.Text=$data.Report
+  $ui.Report.BringIntoView()
+  Show-ManagerActivity $win 'Test afgerond. Bekijk het resultaat.'
+  return
+ }
  if($state.Op -eq 'List'){
   $state.Used=@($data.Used)
   $state.Live=@($data.Items)
@@ -171,10 +225,58 @@ $ui.Entries.Add_SelectionChanged({if($ui.Entries.SelectedItem){Set-NetworkForm $
 $ui.Automatic.Add_Click({$ui.Counted.IsEnabled=$ui.Automatic.IsChecked})
 $ui.New.Add_Click({$ui.Entries.SelectedIndex=-1;Set-NetworkForm $null;$ui.Credentials.BringIntoView();$ui.Feedback.Visibility='Collapsed';[void]$ui.Remote.Focus()})
 $ui.Refresh.Add_Click({$state.Notice='Overzicht vernieuwd.';Start-ToolAction List $state.Selected})
-$ui.Credentials.Add_Click({
+function Open-NetworkCredentials {
  try{Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\control.exe') -ArgumentList '/name Microsoft.CredentialManager' -ErrorAction Stop}
  catch{Show-ManagerError $win 'Open Referentiebeheer via Windows.'}
-})
+}
+$ui.Credentials.Add_Click({Open-NetworkCredentials})
+$ui.Access.Add_Click({Open-NetworkCredentials})
+function Show-ToolPage($tab){
+ foreach($name in 'Maps','Check','Local'){
+  $ui[$name].Background=if($name -eq $tab){'#343434'}else{'#EAEAEA'}
+  if($name -eq $tab){$ui[$name].Foreground='White'}else{$ui[$name].ClearValue([Windows.Controls.Control]::ForegroundProperty)}
+  $ui[$name].FontWeight=if($name -eq $tab){'Bold'}else{'Normal'}
+ }
+ $ui.Connections.Visibility=if($tab -eq 'Maps'){'Visible'}else{'Collapsed'}
+ $ui.Save.Visibility=$ui.Connections.Visibility
+ $ui.Diagnostics.Visibility=if($tab -eq 'Check'){'Visible'}else{'Collapsed'}
+ $ui.Computer.Visibility=if($tab -eq 'Local'){'Visible'}else{'Collapsed'}
+ $ui.Feedback.Visibility='Collapsed'
+ $ui.Scroller.ScrollToTop()
+ if($tab -eq 'Check' -and $ui.Remote.Text -ne $state.LastRemote){
+  $ui.Target.Text=$ui.Remote.Text
+  $state.LastRemote=$ui.Remote.Text
+ }
+ if($tab -eq 'Local'){Start-ToolAction Adapters $null}
+}
+$ui.Maps.Add_Click({Show-ToolPage Maps})
+$ui.Check.Add_Click({Show-ToolPage Check})
+$ui.Local.Add_Click({Show-ToolPage Local})
+$ui.Reload.Add_Click({Start-ToolAction Adapters $null})
+$ui.Target.Add_TextChanged({$ui.Report.Text='Kies een test voor dit doel.'})
+function Start-NetworkDiagnosis($op){
+ $value=$ui.Target.Text.Trim()
+ $item=@{Drive='';Path='';Server=$value;Confirmed=$false}
+ if($value.StartsWith('\\')){
+  $item.Path=$value.TrimEnd('\')
+  if(!(Test-NetworkEntry $item)){Show-ManagerError $win 'Gebruik een geldig pad zoals \\server\map.';return}
+  $item.Server=$item.Path.Split('\')[2]
+ }
+ if($item.Server -notmatch '\A[a-zA-Z0-9_][a-zA-Z0-9._-]{0,252}\z' -or $item.Server.EndsWith('.')){
+  Show-ManagerError $win 'Geef één servernaam, IPv4-adres of netwerkpad op.'
+  return
+ }
+ if($op -eq 'Transfer'){
+  if(!$item.Path){Show-ManagerError $win 'Geef voor de schrijftest een volledig netwerkpad op.';return}
+  $prompt="Een nieuw tijdelijk bestand van 8 MiB schrijven in $($item.Path)? Windows krijgt de opdracht het bij sluiten te verwijderen. De NAS kan een kopie in een back-up of prullenbak bewaren."
+  if([Windows.MessageBox]::Show($win,$prompt,'Schrijftest','YesNo','Question','No') -ne 'Yes'){return}
+  $item.Confirmed=$true
+ }
+ $ui.Report.Text=''
+ Start-ToolAction $op $item
+}
+$ui.RunCheck.Add_Click({Start-NetworkDiagnosis Diagnose})
+$ui.Transfer.Add_Click({Start-NetworkDiagnosis Transfer})
 $ui.Browse.Add_Click({
  $server=($ui.Remote.Text.Trim().TrimStart('\') -split '\\')[0]
  if($server -notmatch '^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,252}$'){Show-ManagerError $win 'Vul eerst één servernaam in.';return}
@@ -210,9 +312,10 @@ $ui.Disconnect.Add_Click({
 })
 $ui.CancelRequest.Add_Click({$timer.Stop();Close-Probe $state.Slot;Set-ToolBusy $false;Show-ManagerActivity $win 'Controle gestopt.'})
 $win.Add_Closing({param($sender,$eventArgs)
- if($state.Busy -and $state.Op -in 'Connect','Disconnect'){$eventArgs.Cancel=$true;Show-ManagerActivity $win 'Wacht tot de wijziging klaar is.'}
+ if($state.Busy -and $state.Op -in 'Connect','Disconnect','Transfer'){$eventArgs.Cancel=$true;Show-ManagerActivity $win 'Wacht tot de wijziging klaar is.'}
 })
 $win.Add_Closed({$timer.Stop();Close-Probe $state.Slot})
+Show-ToolPage Maps
 Show-NetworkRows $null
 if($Preview){& $Preview $win}else{
  $win.Add_ContentRendered({$state.Notice='Overzicht vernieuwd.';Start-ToolAction List $null})

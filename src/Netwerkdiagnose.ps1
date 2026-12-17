@@ -4,9 +4,9 @@ function Get-LocalNetworkReport {
   if($nic.OperationalStatus -ne 'Up' -or $nic.NetworkInterfaceType -eq 'Loopback'){continue}
   try{
    $info=$nic.GetIPProperties()
-   $ips=@($info.UnicastAddresses|ForEach-Object {$_.Address.IPAddressToString})
-   $routers=@($info.GatewayAddresses|ForEach-Object {$_.Address.IPAddressToString})
-   $dns=@($info.DnsAddresses|ForEach-Object {$_.IPAddressToString})
+   $ips=@($info.UnicastAddresses|ForEach-Object {$_.Address.ToString()})
+   $routers=@($info.GatewayAddresses|ForEach-Object {$_.Address.ToString()})
+   $dns=@($info.DnsAddresses|ForEach-Object {$_.ToString()})
    $nic.Name
    'IP   '+($ips -join ', ')
    'Gateway   '+($routers -join ', ')
@@ -28,7 +28,7 @@ function Get-ServerReport($request){
  try{
   $addresses=[Net.Dns]::GetHostAddresses($server)
   if(!$addresses.Count){throw 'Geen adres'}
-  $lines+='Naamomzetting   '+($addresses.IPAddressToString -join ', ')
+  $lines+='Naamomzetting   '+(($addresses|ForEach-Object {$_.ToString()}) -join ', ')
  }catch{return @{Report=($lines+"Geen IP-adres gevonden. Controleer de naam, DNS en VPN.") -join [Environment]::NewLine}}
  $ping=[Net.NetworkInformation.Ping]::new()
  try{
