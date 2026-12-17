@@ -1,4 +1,4 @@
-﻿param([ValidateSet('Tray','Settings','Updates','Folders','Cleanup')][string]$Mode='Tray')
+﻿param([ValidateSet('Tray','Settings','Updates','Network','Folders','Cleanup')][string]$Mode='Tray')
 $ErrorActionPreference='Stop'
 $base=Join-Path $env:LOCALAPPDATA 'PasfotoWerkplek'
 $log=Join-Path $base 'Opstart.log'
@@ -8,7 +8,7 @@ try{
  [void][IO.Directory]::CreateDirectory($base)
  . (Join-Path $PSScriptRoot 'Configuratie.ps1')
  if($Mode -ne 'Cleanup'){HostLog "Start v$(Get-ManagerVersion -Technical); PID=$PID; sessie=$((Get-Process -Id $PID).SessionId)"}
- $target=if($Mode -eq 'Tray'){'Tray.ps1'}elseif($Mode -eq 'Updates'){'UpdateMenu.ps1'}elseif($Mode -in 'Folders','Cleanup'){'Mapcontrole.ps1'}else{'Instellingen.ps1'}
+ $target=if($Mode -eq 'Tray'){'Tray.ps1'}elseif($Mode -eq 'Network'){'NetUse.ps1'}elseif($Mode -eq 'Updates'){'UpdateMenu.ps1'}elseif($Mode -in 'Folders','Cleanup'){'Mapcontrole.ps1'}else{'Instellingen.ps1'}
  $settingsLock=$null
  if($Mode -ne 'Tray'){ $settingsLock=[Threading.Mutex]::new($false,'Local\PasfotoWerkplek-settings');try{$settingsOwned=$settingsLock.WaitOne(0)}catch [Threading.AbandonedMutexException]{$settingsOwned=$true};if(!$settingsOwned){$settingsLock.Dispose();exit 0} }
  foreach($name in @($target,'Beheer.ps1')){

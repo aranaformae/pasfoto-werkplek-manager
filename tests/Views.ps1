@@ -50,6 +50,36 @@ $general=Get-Content "$app\config.json" -Raw|ConvertFrom-Json
 if($general.IncludeSmartAppControl -ne $false){throw 'Smart App Control preference not saved'}
 if($general.Apps -isnot [array] -or $general.Apps.Count -or $general.FocusApp -or $general.DonationEnabled){throw 'Unexpected programs after saving empty settings'}
 Write-Host 'General workstation without startup programs OK'
+& "$app\NetUse.ps1" -Preview {
+ param($editor)
+ $editor.Show()
+ if($editor.FindName('Letter').SelectedIndex -ne 0){throw 'Default UNC choice missing'}
+ $editor.FindName('Remote').Text='\\example.invalid\test'
+ $editor.FindName('Automatic').IsChecked=$true
+ Press-Button $editor 'Save'
+ if($editor.FindName('Entries').Items.Count -ne 1){throw $editor.FindName('Feedback').Text}
+ Press-Button $editor 'New'
+ $editor.FindName('Remote').Text='\\EXAMPLE.invalid\test\'
+ Press-Button $editor 'Save'
+ if($editor.FindName('Entries').Items.Count -ne 1 -or $editor.FindName('Feedback').Text -notmatch 'bestaat al'){throw 'Duplicate UNC accepted'}
+ $editor.FindName('Remote').Text='\\example.invalid\other'
+ $editor.FindName('Letter').SelectedItem='W:'
+ $editor.FindName('Automatic').IsChecked=$true
+ $editor.FindName('Counted').IsChecked=$false
+ Press-Button $editor 'Save'
+ if($editor.FindName('Entries').Items.Count -ne 2){throw 'Drive row missing'}
+ Render-Page $editor 'net-use'
+ $editor.Close()
+}
+& "$app\Instellingen.ps1" -Preview {
+ param($editor)
+ $editor.Show()
+ Press-Button $editor 'Save'
+ if($editor.IsVisible){throw $editor.FindName('Feedback').Text}
+}
+$toolConfig=Read-WorkConfig "$app\config.json"
+if($toolConfig.NetworkLocations.Count -ne 1 -or $toolConfig.NetworkShares.Count -ne 1 -or $toolConfig.NetworkShares[0].IncludeStatus -ne $false){throw 'Network settings round-trip failed'}
+Write-Host 'Net Use WPF: UNC, duplicate, drive and settings round-trip OK'
 $fixture|ConvertTo-Json -Depth 20|Set-Content "$app\config.json" -Encoding UTF8
 & "$app\Instellingen.ps1" -Preview {
  param($dialog)
@@ -216,7 +246,7 @@ Show-ManagerReport $fixture 'Werkplekstatus' @('OK  digiCamControl','OK  ID Phot
 }
 & "$app\Tray.ps1" -Preview {
  param($popup)
- if($popup.Items.Count -ne 23){throw 'Missing menu actions'}
+ if($popup.Items.Count -ne 24 -or !($popup.Items|Where-Object Text -eq 'Net Use-toolbox...')){throw 'Missing menu actions'}
  $trialPrograms=@(foreach($a in $fixture.Apps){
   [pscustomobject]@{Name=$a.Name;Result='Venster reageert';Running=$true;Attempts=1;Seconds=2.5}
  })

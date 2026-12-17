@@ -55,7 +55,7 @@ function AddTrayItem([int]$icon,[string]$text,[scriptblock]$action){
  $it.AutoSize=$false
  $it.Size=[Drawing.Size]::new(342,33)
  $it.Margin=[Windows.Forms.Padding]::new(0,0,12,0)
- if($icon -in 0xe713,0xe8b7,0xe895,0xe721,0xe896,0xe74e,0xe768,0xe7a7,0xe7c4){
+ if($icon -in 0xe713,0xe8b7,0xe895,0xe721,0xe896,0xe74e,0xe768,0xe7a7,0xe7c4,0xe839){
   $it.Add_Click({
    $label=$this.Text.TrimEnd('.')
    if(!$Preview){$tray.ShowBalloonTip(1500,'Werkplek Manager',"$label…",[Windows.Forms.ToolTipIcon]::Info)}
@@ -126,7 +126,7 @@ function Scan([switch]$Connect,[switch]$Auto) {
   $script:localResult=$null
   $script:networkResult=$null
   Start-Probe $script:localSlot Health 25
-  if(@($c.NetworkShares).Count){
+  if(@(Get-NetworkEntries $c | Where-Object {!$_.ManualOnly}).Count){
    $op=if($Connect -and !$Auto){'Connect'}elseif($Auto -and ($Connect -or $c.RepairShares)){'RepairNetwork'}else{'Network'}
    Start-Probe $script:networkSlot $op 10
   }else{$script:networkResult=@{Summary=@{NAS='Uit'};Lines=@()}}
@@ -311,6 +311,7 @@ AddTrayItem 0xe7c4 'Voorkeursprogramma naar voorgrond' {
 $focusItem=$menu.Items[$menu.Items.Count-1]
 AddTrayItem 0xe72c 'Programma veilig herstarten...' {RestartApp;Scan}
 $restartItem=$menu.Items[$menu.Items.Count-1]
+AddTrayItem 0xe839 'Net Use-toolbox...' {Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\wscript.exe') -WorkingDirectory $base -ArgumentList ('//B //NoLogo "'+(Join-Path $PSScriptRoot 'TaskHost.vbs')+'" Network')}
 AddTrayItem 0xe968 'Netwerkstations opnieuw verbinden' {ShowStatus -Connect}
 AddTrayItem 0xe722 'Camera, printer en USB controleren' {ShowStatus}
 [void]$menu.Items.Add([Windows.Forms.ToolStripSeparator]::new())
